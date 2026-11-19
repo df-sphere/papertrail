@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.4.1
+# Papertrail — local paper collaboration, 0.4.4
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -116,9 +116,31 @@ revisions remain editable and offer **Switch to LaTeX**. PDF extraction cannot
 recover original LaTeX, equations, figures or layout; review converted content.
 Scanned PDFs without selectable text need pasted source. No uploaded build script runs.
 
-**Compile preview** opens the PDF without publishing. Optionally enable
-**Auto-compile after 3 seconds** to build after typing stops. Errors retain the draft
-and last good preview; obsolete compile responses cannot mark newer source as compiled.
+**Compile preview** opens a temporary PDF without publishing. **Follow edited line**
+opens the page corresponding to the cursor's source line, including after a new
+compile. **Go to current edit** jumps there manually. Turn following off to keep your
+chosen PDF page while editing and recompiling; if the new PDF is shorter, the page
+is clamped to its last page. The preview stays visible alongside long source on desktop.
+Use **Hide PDF preview / View temporary PDF** to close or reopen it.
+
+Enable **Continuous preview · after 3 seconds idle** to compile when typing stops.
+Errors retain the draft and last good PDF and show diagnostics. **Done** stays
+available to retry compilation; changing the source clears the old error. It opens
+commit review only after a successful current build, and **Commit changes** remains
+blocked until then. A failed retry also requires recompilation even if that same
+source had previously compiled. **Done** also works when corrections restore the
+starting text; it is disabled only while loading or another action is in progress,
+with that reason shown beside it. Missing title/body produce validation messages.
+Branch-name issues are explained in commit review and can be corrected there.
+Converting a PDF-only paper to editable LaTeX is a publishable change even if you
+keep the extracted text unchanged. For an existing source document with no changes,
+review explicitly explains why there is nothing to commit; **Back to editing** lets
+you make a change. A missing commit comment also has a visible explanation.
+Obsolete compile responses
+cannot mark newer source as compiled or move the preview to an obsolete location.
+The server also requires successful compilation of the submitted LaTeX before
+adding an artifact, commit or branch, including direct agent/API calls and root on
+master. A previously successful preview cannot authorize invalid later edits.
 **Done** requires a successful preview and asks for a **Commit comment**.
 **View diff**, beside **Commit changes**, compares title, format and source with the
 pinned starting revision (converted text for PDF-only papers). **Back to editing** keeps
@@ -158,6 +180,16 @@ settings, bounded diagnostics and PDF hash. New LaTeX Git trees include standalo
 time and repeat passes make preview and committed PDF identical. Common records and
 export retain the PDF; rebuilding Git never requires compilation. This is a bounded
 single-file preview service, not a general-purpose or production build farm.
+
+Temporary previews use [Tectonic's SyncTeX option](https://tectonic-typesetting.github.io/book/latest/ref/v1cli.html)
+to associate source lines with PDF pages. A bounded adapter reads only manuscript
+line/page records from its version-1 map, up to 4 MB decompressed; it neither opens
+referenced paths nor exposes package paths. Source whitespace and line numbering
+are preserved (line endings normalized to LF). Blank lines and commands without
+rendered text use the closest mapped line; a line spanning pages selects its first
+page. This is page navigation, not exact word highlighting. Unsupported/missing
+maps and Markdown retain manual page controls. Maps are temporary; retained source
+and PDFs remain the canonical artifacts.
 
 ## Compare any two commits
 
@@ -324,11 +356,14 @@ python3 paper_platform/agent_client.py edit PAPER_UUID edit.json --request-id NE
 
 The envelope contains `branch`, `expected_head`, `document`, `description` and
 `note`; optionally supply `new_branch` to create a new branch from that base.
-`document` has `format: "markdown"`, `title` and `body`. Maximum sizes are 240
+`document` has `format: "latex"` (or `"markdown"`), `title` and `body`. Maximum sizes are 240
 characters for the title, 100,000 characters/2,000 newlines for body text and 1,000
 characters for the commit comment. A no-op save is rejected. The preview endpoint
 `POST /api/papers/PAPER_UUID/edit/preview/` accepts `branch`, `expected_head` and
-`document`, returning PDF bytes without publishing a revision.
+`document`, returning PDF bytes without publishing a revision. Optionally send
+`"include_source_map": true` to receive JSON with `pdf_base64`, `pdf_sha256` and
+`source_map: [{"line": 7, "page": 2}, ...]`. Lines refer to the submitted body,
+starting at 1; PDF pages start at 1. An unavailable map is an empty array.
 
 Use `PAPER_API_URL` or `--url` for the service address. The client accepts HTTP
 only for loopback; use HTTPS for remote access. Its token is read from the
@@ -443,15 +478,25 @@ branch creation, saved conflict decisions, stale review recomputation, reviewed
 completion, restoring an old snapshot, and a 390-pixel mobile viewport. Screenshots
 and a summary are in `test-results/`.
 Browser tests create and remove their own synthetic temporary runtime.
-Version 0.4.1 validation: **64 backend tests, 14 frontend unit tests and 27 Chromium scenarios pass**;
+Version 0.4.4 validation: **19 frontend unit tests and 30 Chromium scenarios pass**;
+the schema/security contract test also passes. The unchanged publication backend
+last passed all 71 tests in 0.4.2. The new regression covers Done retry after errors,
+correction, and recovery after a failed check of previously compiled source.
+Another regression restores imported text after a compile failure and saves its
+conversion to a new branch, then commits an edit on that branch. Validation covers
+empty source, invalid branch names, publication comparison and explicit no-op messages;
 browser validation is recorded in `test-results/browser-summary.json` and `../SUMMARY.txt`.
-TypeScript/Vite builds successfully; it reports the 714 kB PDF-containing application
+TypeScript/Vite builds successfully; it reports the 729 kB PDF-containing application
 chunk as larger than its default warning limit. Run the focused text-loading unit
 tests with `bash paper_platform/dev.sh unit`; `test` and `check` also include them.
 The added checks cover PDF preview/publication identity, required commit comments,
 atomic new-branch editing, source/Git recovery, stale draft recovery, root-only
 master writes through every endpoint, root-only merges, cancelled drafts and the
 editor at desktop and mobile widths.
+LaTeX checks also cover failed commits after successful previews on existing/new
+branches, root and agent calls, real three-page source maps, preserved blank lines,
+bounded/corrupt maps, cursor navigation, continuous compilation, manual page retention,
+shorter PDF page clamping, and failed builds keeping the last good temporary PDF.
 Automatic text loading tests cover wrapped titles, retained multi-page text, unmatched
 metadata, empty/oversized PDFs and opening/cancelling without creating a change.
 

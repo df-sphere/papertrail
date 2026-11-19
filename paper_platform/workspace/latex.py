@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from django.conf import settings
 from .archive import ArchiveError
+from .source_mapping import read_source_pages
 
 ROOT = Path(settings.BASE_DIR) / '.runtime' / 'latex'
 LIMITS = {'wall_seconds': 20, 'cpu_seconds': 10, 'memory_mb': 768, 'file_mb': 12, 'total_mb': 48}
@@ -47,7 +48,7 @@ def compile_latex(title, body):
                     '--ro-bind', str(compiler), '/tectonic', '--ro-bind', str(ROOT / 'cache'), '/cache',
                     '--bind', str(work), '/work', '--dev', '/dev', '--proc', '/proc',
                     '--dir', '/config', '--remount-ro', '/', '--chdir', '/work',
-                    '/tectonic', '--untrusted', '--only-cached', '--keep-logs', '--color', 'never', '--reruns', '1', 'manuscript.tex']
+                    '/tectonic', '--untrusted', '--only-cached', '--keep-logs', '--synctex', '--color', 'never', '--reruns', '1', 'manuscript.tex']
             with (work / 'compiler-output.txt').open('wb') as output:
                 try:
                     process = subprocess.Popen(args, stdout=output, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -77,8 +78,9 @@ def compile_latex(title, body):
             data = pdf.read_bytes()
             if not data.startswith(b'%PDF-') or len(data) > 12 * 1024 * 1024:
                 raise ArchiveError('LaTeX output is not a PDF within the 12 MB limit.')
+            mapping = read_source_pages(work, body, manuscript_tex({'title': title, 'body': ''}).decode().count('\n') - 1)
             return data, {'engine': 'tectonic-0.17.0', 'engine_sha256': hashlib.sha256(compiler.read_bytes()).hexdigest(),
                           'bundle_indexes': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / 'cache' / 'tectonic' / 'bundles' / 'data').glob('*.index'))},
                           'adapter': 'latex-v1', 'offline': True, 'untrusted': True, 'limits': LIMITS,
-                          'source_date_epoch': 946684800, 'reruns': 1,
-                          'input_sha256': hashlib.sha256(source).hexdigest(), 'log': log}
+                          'source_date_epoch': 946684800, 'reruns': 1, 'synctex': True,
+                          'input_sha256': hashlib.sha256(source).hexdigest(), 'log': log}, mapping

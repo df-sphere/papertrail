@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.4.1",
+    "version": "0.4.4",
     "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Offline isolated LaTeX previews supported; no general execution or chatbot endpoints."
   },
   "servers": [
@@ -1867,7 +1867,7 @@
             }
           },
           "400": {
-            "description": "Invalid data"
+            "description": "Invalid draft or failed compilation; no commit, branch or artifact is added. A successful earlier preview never authorizes changed source."
           },
           "401": {
             "description": "Missing or revoked credential"
@@ -1922,12 +1922,53 @@
         "summary": "Render a private draft without publishing artifacts or history",
         "responses": {
           "200": {
-            "description": "Draft PDF; no publication",
+            "description": "Temporary draft; no publication. JSON only when include_source_map is true; otherwise PDF bytes.",
             "content": {
               "application/pdf": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pdf_base64": {
+                      "type": "string",
+                      "contentEncoding": "base64"
+                    },
+                    "pdf_sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "source_map": {
+                      "type": "array",
+                      "description": "Optional page map: one-based body source lines and PDF pages. Empty for Markdown or unavailable maps.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "page": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "page"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "pdf_base64",
+                    "pdf_sha256",
+                    "source_map"
+                  ]
                 }
               }
             }
@@ -1963,6 +2004,11 @@
                   },
                   "document": {
                     "$ref": "#/components/schemas/ManuscriptSource"
+                  },
+                  "include_source_map": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Return JSON with a base64 PDF and source-line/page associations instead of raw PDF bytes."
                   }
                 },
                 "required": [

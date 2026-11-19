@@ -15,6 +15,18 @@ import { getDocument } from "pdfjs-dist";
 import type { Branch } from "./Review";
 import { editablePdfText, pageText } from "./manuscriptText";
 import { toLatex, sourceDiff, type Source } from "./latexSource";
+import {
+  hasManuscriptChanges,
+  manuscriptProblem,
+  branchProblem,
+} from "./editorValidation";
+import {
+  sourceLine,
+  pageForLine,
+  type DraftPreview,
+  type PdfNavigation,
+  type SourcePage,
+} from "./previewNavigation";
 
 export type { Source } from "./latexSource";
 type RecordData = {
@@ -41,8 +53,8 @@ type Props = {
   root: boolean;
   username: string;
   request: Request;
-  preview: (body: unknown) => Promise<Blob>;
-  renderPdf: (url: string) => ReactNode;
+  preview: (body: unknown) => Promise<DraftPreview>;
+  renderPdf: (url: string, navigation?: PdfNavigation) => ReactNode;
   close: () => void;
   committed: (record: RecordData) => Promise<void>;
 };
@@ -89,9 +101,15 @@ export function PaperEditor({
     [showDiff, setShowDiff] = useState(false),
     [autoCompile, setAutoCompile] = useState(false),
     [compiling, setCompiling] = useState(false);
+  const [mapping, setMapping] = useState<SourcePage[]>([]),
+    [activeLine, setActiveLine] = useState(1),
+    [followEdits, setFollowEdits] = useState(true),
+    [navigation, setNavigation] = useState<PdfNavigation>(),
+    [failedSignature, setFailedSignature] = useState("");
   const [latest, setLatest] = useState<RecordData | null>(null),
     [reviewed, setReviewed] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null),
+    header = useRef<HTMLElement>(null),
     titlearea = useRef<HTMLTextAreaElement>(null),
     live = useRef(true),
     objectUrl = useRef(""),
@@ -114,12 +132,44 @@ export function PaperEditor({
       body !== initialText.body);
   const protectedMaster = !root && branch === "master";
   const target = newBranch ? name : branch;
-  const valid =
-    title.trim() &&
-    body.trim() &&
-    (!newBranch ||
-      (/^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/.test(name) &&
-        !name.startsWith("review/")));
+  const sourceProblem = manuscriptProblem(source);
+  const destinationProblem = branchProblem(
+    newBranch,
+    name,
+    branches.map((b) => b.name),
+  );
+  const changedFromPublication =
+    !!base &&
+    (description !== base.state.description ||
+      hasManuscriptChanges(
+        base.state.title,
+        base.state.manuscript?.source,
+        source,
+      ));
+  const doneBlocker =
+    loadingText || !base
+      ? "Loading manuscript…"
+      : compiling
+        ? "Compiling draft…"
+        : busy
+          ? "Finishing the current action…"
+          : "";
+  const commitProblem =
+    sourceProblem ||
+    destinationProblem ||
+    (protectedMaster && !newBranch
+      ? "Master is protected. Choose a new working branch."
+      : "") ||
+    (stale && !newBranch
+      ? "This branch changed. Compare the latest revision or choose a new branch."
+      : "") ||
+    (!changedFromPublication
+      ? "No paper changes to commit. Use Back to editing to make a change."
+      : "") ||
+    (previewed !== signature || failedSignature === signature
+      ? "Compile this draft successfully before committing."
+      : "") ||
+    (!note.trim() ? "Add a commit comment to enable Commit changes." : "");
   async function loadBranch(value: string) {
     setBusy(true);
     setLoadingText(true);
@@ -166,6 +216,10 @@ export function PaperEditor({
       setShowDiff(false);
       setPreviewed("");
       setPdf("");
+      setMapping([]);
+      setNavigation(undefined);
+      setActiveLine(1);
+      setFailedSignature("");
       setSwitchTo("");
     } catch (e) {
       if (live.current) setError((e as Error).message);
@@ -183,6 +237,18 @@ export function PaperEditor({
       live.current = false;
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
+  }, []);
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const resize = new ResizeObserver(() =>
+      element.parentElement?.style.setProperty(
+        "--editor-header-height",
+        `${element.offsetHeight}px`,
+      ),
+    );
+    resize.observe(element);
+    return () => resize.disconnect();
   }, []);
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -209,6 +275,13 @@ export function PaperEditor({
     return () => window.removeEventListener("resize", resize);
   }, [body, title, step, loadingText, showPreview]);
   useEffect(() => {
+    if (failedSignature && failedSignature !== signature) {
+      setFailedSignature("");
+      setError("");
+      lastAttempt.current = "";
+    }
+  }, [signature, failedSignature]);
+  useEffect(() => {
     if (
       !autoCompile ||
       step !== "edit" ||
@@ -228,6 +301,21 @@ export function PaperEditor({
     }, 3000);
     return () => window.clearTimeout(timer);
   }, [autoCompile, step, busy, compiling, loadingText, signature, previewed]);
+  const editPage =
+    previewed === signature ? pageForLine(mapping, activeLine) : null;
+  function goToEdit() {
+    if (editPage && pdf)
+      setNavigation((previous) => ({
+        page: editPage,
+        request: (previous?.request || 0) + 1,
+      }));
+  }
+  useEffect(() => {
+    if (followEdits) goToEdit();
+  }, [followEdits, activeLine, previewed, signature, mapping, pdf]);
+  function trackSelection(element: HTMLTextAreaElement) {
+    setActiveLine(sourceLine(element.value, element.selectionStart));
+  }
   async function makePreview() {
     if (!base) return false;
     const sequence = ++compileSequence.current;
@@ -235,10 +323,11 @@ export function PaperEditor({
     setCompiling(true);
     setError("");
     try {
-      const blob = await preview({
+      const result = await preview({
         branch,
         expected_head: base.id,
         document: source,
+        include_source_map: true,
       });
       if (
         !live.current ||
@@ -247,13 +336,17 @@ export function PaperEditor({
       )
         return false;
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-      objectUrl.current = URL.createObjectURL(blob);
+      objectUrl.current = URL.createObjectURL(result.pdf);
       setPdf(objectUrl.current);
       setPreviewed(signature);
+      setMapping(result.sourceMap);
+      setFailedSignature("");
       return true;
     } catch (e) {
-      if (live.current && currentSignature.current === signature)
+      if (live.current && currentSignature.current === signature) {
+        setFailedSignature(signature);
         setError((e as Error).message);
+      }
       throw e;
     } finally {
       if (live.current && compileSequence.current === sequence)
@@ -317,6 +410,7 @@ export function PaperEditor({
   }
   async function save() {
     if (!base) return;
+    if (commitProblem) throw new Error(commitProblem);
     const envelope = {
       branch,
       expected_head: base.id,
@@ -349,7 +443,7 @@ export function PaperEditor({
       aria-modal="true"
       aria-label="Edit paper"
     >
-      <header className="paper-editor-header">
+      <header className="paper-editor-header" ref={header}>
         <div>
           <span className="eyebrow">
             {step === "edit" ? "WORKING DRAFT" : "REVIEW & COMMIT"}
@@ -366,9 +460,13 @@ export function PaperEditor({
                 <input
                   type="checkbox"
                   checked={autoCompile}
-                  onChange={(e) => setAutoCompile(e.target.checked)}
+                  aria-label="Continuous preview (after 3 seconds idle)"
+                  onChange={(e) => {
+                    setAutoCompile(e.target.checked);
+                    if (e.target.checked) setShowPreview(true);
+                  }}
                 />
-                Auto-compile after 3 seconds
+                Continuous preview · after 3 seconds idle
               </label>
               <button
                 disabled={
@@ -387,9 +485,9 @@ export function PaperEditor({
                 <Eye size={15} />
                 {compiling ? "Compiling…" : "Compile preview"}
               </button>
-              {showPreview && (
-                <button onClick={() => setShowPreview(false)}>
-                  Hide PDF preview
+              {(showPreview || pdf) && (
+                <button onClick={() => setShowPreview(!showPreview)}>
+                  {showPreview ? "Hide PDF preview" : "View temporary PDF"}
                 </button>
               )}
             </>
@@ -409,10 +507,19 @@ export function PaperEditor({
           {step === "edit" ? (
             <button
               className="primary"
-              disabled={busy || compiling || !valid || !dirty}
+              disabled={!!doneBlocker}
+              aria-describedby={
+                doneBlocker ? "editor-action-status" : undefined
+              }
               onClick={() =>
                 void act(async () => {
-                  if (previewed !== signature && !(await makePreview())) return;
+                  if (sourceProblem) throw new Error(sourceProblem);
+                  if (
+                    (previewed !== signature ||
+                      failedSignature === signature) &&
+                    !(await makePreview())
+                  )
+                    return;
                   setShowDiff(false);
                   setStep("commit");
                 })
@@ -432,13 +539,9 @@ export function PaperEditor({
               </button>
               <button
                 className="primary"
-                disabled={
-                  busy ||
-                  !valid ||
-                  !note.trim() ||
-                  previewed !== signature ||
-                  (protectedMaster && !newBranch) ||
-                  (stale && !newBranch)
+                disabled={busy || !!commitProblem}
+                aria-describedby={
+                  commitProblem ? "editor-commit-status" : undefined
                 }
                 onClick={() => void act(save)}
               >
@@ -447,10 +550,26 @@ export function PaperEditor({
               </button>
             </>
           )}
+          {step === "edit" && doneBlocker && (
+            <small id="editor-action-status" role="status">
+              {doneBlocker}
+            </small>
+          )}
         </div>
       </header>
+      {step === "commit" && commitProblem && (
+        <p className="editor-notice" id="editor-commit-status" role="status">
+          {commitProblem}
+        </p>
+      )}
       {error && (
         <div className="banner error" role="alert">
+          {failedSignature === signature && (
+            <strong>
+              This draft cannot be committed until it compiles successfully.
+              {"\n"}
+            </strong>
+          )}
           {error}
         </div>
       )}
@@ -520,7 +639,11 @@ export function PaperEditor({
         )}
         <small>
           {base ? "Starting at " + base.id.slice(0, 8) : "Loading branch…"} ·{" "}
-          {dirty ? "Unsaved changes" : "No changes yet"}
+          {dirty
+            ? "Unsaved changes"
+            : changedFromPublication
+              ? "Editable source ready to save"
+              : "No changes yet"}
         </small>
       </div>
       {protectedMaster && (
@@ -652,8 +775,8 @@ export function PaperEditor({
                 </p>
                 {imported && (
                   <p className="editor-notice">
-                    The text was loaded from the PDF. Check its formatting in
-                    the preview before committing.
+                    This commit adds editable LaTeX source converted from the
+                    PDF. Check its formatting in the preview before committing.
                   </p>
                 )}
                 <dl>
@@ -694,7 +817,11 @@ export function PaperEditor({
                     className="paper-title-input"
                     aria-label="Paper title"
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onFocus={() => setActiveLine(0)}
+                    onChange={(e) => {
+                      setTitle(e.target.value);
+                      setActiveLine(0);
+                    }}
                     maxLength={240}
                     disabled={busy}
                   />
@@ -776,7 +903,13 @@ export function PaperEditor({
                     }
                     aria-label="Manuscript text"
                     value={body}
-                    onChange={(e) => setBody(e.target.value)}
+                    onChange={(e) => {
+                      setBody(e.target.value);
+                      trackSelection(e.currentTarget);
+                    }}
+                    onSelect={(e) => trackSelection(e.currentTarget)}
+                    onClick={(e) => trackSelection(e.currentTarget)}
+                    onKeyUp={(e) => trackSelection(e.currentTarget)}
                     maxLength={100000}
                     disabled={busy}
                     spellCheck={mode !== "latex"}
@@ -799,7 +932,7 @@ export function PaperEditor({
             <section className="editor-preview">
               <div className="section-heading">
                 <div>
-                  <h3>PDF preview</h3>
+                  <h3>Temporary PDF preview</h3>
                   <small>
                     {compiling
                       ? "Compiling current draft…"
@@ -818,8 +951,32 @@ export function PaperEditor({
                   Update preview
                 </button>
               </div>
+              <div className="preview-follow-controls">
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={followEdits}
+                    onChange={(e) => setFollowEdits(e.target.checked)}
+                  />
+                  Follow edited line
+                </label>
+                <button disabled={!editPage || !pdf} onClick={goToEdit}>
+                  Go to current edit
+                </button>
+                <small>
+                  {editPage && pdf
+                    ? `${activeLine === 0 ? "Title" : `Source line ${activeLine}`} · page ${editPage}`
+                    : previewed === signature && mode === "latex"
+                      ? "Page mapping unavailable; use the page controls."
+                      : "Compile the current draft to follow its edited line."}
+                </small>
+              </div>
+              <p className="preview-draft-note">
+                Temporary preview; nothing is added to a branch until you commit
+                a successfully compiled draft.
+              </p>
               {pdf ? (
-                renderPdf(pdf)
+                renderPdf(pdf, navigation)
               ) : base.state.manuscript ? (
                 renderPdf(
                   `/api/papers/${paperId}/artifacts/${base.state.manuscript.sha256}/`,

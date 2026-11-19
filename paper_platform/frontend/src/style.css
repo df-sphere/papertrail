@@ -1409,6 +1409,43 @@ td small {
 .editor-preview .section-heading {
   margin-bottom: 1rem;
 }
+.preview-follow-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.preview-follow-controls small {
+  width: 100%;
+  color: #607b78;
+}
+.preview-draft-note {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #607b78;
+}
+@media (min-width: 901px) {
+  .editor-preview {
+    position: sticky;
+    top: calc(var(--editor-header-height, 100px) + 1rem);
+    max-height: calc(100dvh - var(--editor-header-height, 100px) - 2rem);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .editor-preview > .pdf {
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+  }
+  .editor-preview .pdf-pages {
+    min-height: 100px;
+  }
+  .editor-preview .pdf-tools,
+  .editor-preview .pdf-search {
+    flex-shrink: 0;
+  }
+}
 .editor-placeholder {
   padding: 5rem 2rem;
   text-align: center;

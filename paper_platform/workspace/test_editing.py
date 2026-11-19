@@ -1,4 +1,5 @@
 import copy
+import base64
 import shutil
 import subprocess
 from pathlib import Path
@@ -165,6 +166,53 @@ class EditingTests(RuntimeMixin, TestCase):
         self.assertIn('Undefined control sequence',result.json()['detail'])
         self.assertEqual(len(self.archive.records()),2)
         self.assertEqual(self.archive.head('draft/alice'),saved)
+
+    def test_successful_preview_cannot_authorize_invalid_source_on_any_branch(self):
+        source = self.latex_source('A valid draft before an invalid edit.')
+        saved = self.edit(document=source).json()
+        before = {p: p.read_bytes() for p in self.archive.path.rglob('*') if p.is_file()}
+        bad = self.latex_source(r'\undefinedPaperCommand')
+        # Includes direct agent/API calls, root-owned agents and human root/master.
+        for client, branch, head, new_branch in (
+            (self.client, 'draft/alice', saved['id'], None),
+            (self.agents[0], 'draft/alice', saved['id'], None),
+            (self.agents[1], 'draft/alice', saved['id'], None),
+            (self.root_client, 'master', self.initial['id'], None),
+            (self.client, 'master', self.initial['id'], 'draft/invalid'),
+        ):
+            with self.subTest(branch=branch, new_branch=new_branch, client=client):
+                preview = client.post(self.url+'edit/preview/', self.envelope(branch=branch, expected_head=head, document=source), format='json')
+                self.assertEqual(preview.status_code, 200, preview.content[:200])
+                result = self.edit(client, branch=branch, expected_head=head, new_branch=new_branch, document=bad)
+                self.assertEqual(result.status_code, 400, result.content[:200])
+                self.assertIn('Undefined control sequence', result.json()['detail'])
+                self.assertEqual(self.archive.head(branch)['id'], head)
+                self.assertEqual({p: p.read_bytes() for p in self.archive.path.rglob('*') if p.is_file()}, before)
+        self.assertEqual(len(self.archive.records()), 2)
+
+    def test_temporary_latex_preview_maps_preserved_source_lines_to_pages(self):
+        body = '\n\n\\documentclass{article}\n\\begin{document}\nFirst page.\n\\newpage\nSecond page.\n\\newpage\nThird page.\n\\end{document}\n'
+        source = {'format': 'latex', 'title': 'Two\nline title', 'body': body}
+        preview = self.client.post(self.url+'edit/preview/', self.envelope(document=source, include_source_map=True), format='json')
+        self.assertEqual(preview.status_code, 200, preview.content[:500])
+        result = preview.json()
+        pdf = base64.b64decode(result['pdf_base64'], validate=True)
+        self.assertEqual(fingerprint(pdf), result['pdf_sha256'])
+        self.assertEqual({p['line']: p['page'] for p in result['source_map']}, {5: 1, 7: 2, 9: 3})
+        self.assertEqual(preview['Cache-Control'], 'private, no-store')
+        self.assertEqual(len(self.archive.records()), 1)
+        self.assertFalse((self.archive.path/'artifacts').exists())
+        legacy = self.client.post(self.url+'edit/preview/', self.envelope(document=source), format='json')
+        self.assertEqual(legacy.content, pdf)
+        saved = self.edit(document=source).json()['state']['manuscript']
+        self.assertEqual(saved['source'], source)
+        self.assertEqual(saved['sha256'], result['pdf_sha256'])
+
+    def test_markdown_preview_has_no_latex_source_map(self):
+        preview = self.client.post(self.url+'edit/preview/', self.envelope(include_source_map=True), format='json')
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json()['source_map'], [])
+        self.assertTrue(base64.b64decode(preview.json()['pdf_base64']).startswith(b'%PDF-'))
 
     def test_latex_cannot_read_host_files_or_download_missing_packages(self):
         secret=Path(self.temp.name)/'private-fixture.tex';secret.write_text('HOST_SECRET_SENTINEL')

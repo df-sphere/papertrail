@@ -1,5 +1,57 @@
 # Paper platform plan
 
+## 2026-11-18 — Commit preview and editor fixes — application 0.4.4
+
+Purpose: user-requested source snapshot for the completed 0.4.2–0.4.4 work.
+
+- [x] Review source/docs and recorded passing validation; check whitespace.
+- [x] Confirm runtime credentials/data and generated output remain excluded.
+- [x] Prepare the source snapshot and canonical history for the requested commit.
+
+## 2026-11-18 — Remove silent Done blockers — application 0.4.4
+
+Purpose: allow corrected drafts to compile/review, including converted PDF source restored to its starting text.
+
+- [x] Reproduce correction back to imported source with Done blocked, then commit the conversion in a browser test.
+- [x] Separate unsaved typing from changes to the published manuscript; validate fields with visible explanations.
+- [x] Keep only active operations/loading as Done blockers, verify compile/commit guards, update the preview and history.
+
+Validation: new regression fails on 0.4.3 after correction restores imported text;
+all 30 Chromium scenarios pass on the fix. The regression performs real synthetic
+commits on new/existing branches, checks master unchanged, and covers invalid branch
+names, empty text and explicit no-op explanations. 19 unit tests, build and the
+schema/security contract test pass. Preview retained on port 8766, session 14191.
+
+## 2026-11-18 — Retry Done after a compile error — application 0.4.3
+
+Purpose: let users correct a failed draft and retry Done without weakening commit validation.
+
+- [x] Reproduce the blocked Done path and cover correction/retry in the browser.
+- [x] Keep Done available for compilation retries; clear obsolete compile errors on edits.
+- [x] Verify successful compilation is still required before Commit, rebuild the live preview and log results.
+
+Validation: new browser regression failed on 0.4.2's disabled Done, then all 29
+Chromium scenarios passed with the fix. Corrections clear old diagnostics; a
+failed check of previously compiled source must be retried before commit review.
+16 frontend unit tests, build and the schema/security contract test pass.
+Backend publication logic is unchanged. Preview retained on port 8766, session 20557.
+
+## 2026-11-18 — Follow edits in temporary compiled preview — application 0.4.2
+
+Purpose: enforce compile-before-commit and show the current editing location in the temporary PDF.
+
+- [x] Verify failed LaTeX cannot publish to existing/new branches, including agents/root.
+- [x] Generate a bounded source-line/page map during isolated compilation.
+- [x] Add follow-edits navigation and clear continuous-preview controls with idle compilation.
+- [x] Test multi-page navigation, paused/continuous preview, stale responses and failed builds.
+- [x] Update docs/history and retain the running local preview. No new source commit requested.
+
+Validation: 71 backend tests, 16 frontend unit tests, TypeScript/Vite build and
+28 Chromium scenarios pass. Final parser/schema changes pass five focused checks.
+Live temporary PDF correctly maps three source lines to pages without changing
+history; assets and demo prefill verified. Preview retained on port 8766, session
+61632. Navigation targets pages; blank/non-rendered lines use their closest match.
+
 ## 2026-11-18 — Commit the completed platform — application 0.4.1
 
 Purpose: user explicitly requested a source commit after implementation validation.

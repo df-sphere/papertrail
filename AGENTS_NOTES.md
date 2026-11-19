@@ -1,13 +1,14 @@
 # Continuation notes
 
 - 2026-11-18 paper platform work in THIS workspace: see paper_platform/README.md,
-  SUMMARY.txt and PLAN.md. Application 0.4.1 is separate from scientific versions.
-  64 backend tests, 14 frontend unit tests, build and 27 Chromium scenarios pass.
+  SUMMARY.txt and PLAN.md. Application 0.4.4 is separate from scientific versions.
+  19 frontend unit tests, build, 30 Chromium scenarios and schema/security test pass.
+  Publication backend unchanged; last full 71-test run passed in 0.4.2.
   Comparisons show only results matching current selectors; delayed replies are ignored.
   Added checksum-pinned Tectonic 0.17.0 and ~44 MB offline package cache; no npm/pip
-  dependency additions. Build warns about the 724 kB PDF-containing bundle.
+  dependency additions. Build warns about the 729 kB PDF-containing bundle.
   Screenshots are in paper_platform/test-results/. Follow-up: preview NOW running
-  on login-ice-gnr-1.pace.gatech.edu loopback port 8766, retained session 16431,
+  on login-ice-gnr-1.pace.gatech.edu loopback port 8766, retained session 14191,
   latest assets and Alice prefill verified. Port 8765 belongs to a different Python
   service; leave it alone. User has connected successfully through SSH forwarding.
   User authorized continuation and requested automatic demo credentials: branches,
@@ -19,13 +20,32 @@
   Deletion decisions also need human root. Schema-1 archive bytes/Git IDs remain intact;
   schema-2 records add branch events and multiple parents. See README for API/CLI.
   Edit paper supports branch selection, full LaTeX source and existing Markdown,
-  Compile preview, optional three-second auto-compile, Done -> required comment,
+  Compile preview, optional three-second Continuous preview, Done -> required comment,
   and View diff beside Commit. PDF-only source is escaped into a LaTeX template,
   with \papertitle supplied from the title field. Conversion cannot recover original
   LaTeX/layout. Existing Markdown offers Switch to LaTeX. Title/format/source diffs
   compare the pinned starting revision; PDF-only comparison uses converted text.
   Only successful current previews allow review/commit; failed/stale responses keep
-  draft and last good PDF. Builds use bubblewrap namespaces, read-only compiler/cache,
+  draft and last good PDF. Done now remains available for explicit compilation retries
+  after a failure; editing clears previous compile diagnostics/failed-attempt state.
+  A failed recheck of previously compiled source must compile again before review.
+  Done now disables only for active operations/loading, with a visible reason.
+  Source/branch/no-op validation no longer silently disables Done. Correcting back
+  to imported text can compile/review and save its new LaTeX source. Unsaved typing
+  and changes to the published source are distinct; only the latter gate Commit.
+  Review explains missing comment, invalid destination or truly unchanged source.
+  Actual synthetic new/existing branch commits after this correction are covered.
+  Commit remains guarded. The server
+  gate also rejects direct invalid LaTeX edits on all branches even after a valid
+  earlier preview, without adding artifacts or changing heads. Follow edited line
+  and Go to current edit use a bounded temporary SyncTeX version-1 line/page map;
+  following defaults on. Turn it off to preserve manual PDF page during recompile.
+  Blank/non-rendered lines use the nearest map entry; multi-page lines target first
+  occurrence, unavailable maps leave manual controls. Desktop preview stays visible
+  while long source scrolls. Optional include_source_map=true preview API returns
+  base64 PDF plus source_map and digest; default raw PDF response is unchanged.
+  Source leading/trailing whitespace is preserved; CRLF/CR normalize to LF.
+  Builds use bubblewrap namespaces, read-only compiler/cache,
   no host homes/data/network, Tectonic untrusted/offline flags and resource limits.
   Setup: bash paper_platform/dev.sh latex-setup (trusted fixture fetches packages).
   Compiler root .runtime/latex is independent of PAPER_RUNTIME; tests use the real
@@ -35,7 +55,9 @@
   standalone manuscript.tex; old Markdown Git identities remain unchanged.
   Known limits: single file, cached standard packages, no figure/bibliography upload.
   Live preview compile verified without publishing; live-preview-check.json and
-  browser-summary.json in test-results. Latest JS index-DwYo1eqd.js. Live diff check confirms unchanged history;
+  browser-summary.json in test-results. Latest JS index--NbRGFlR.js, CSS index-C0Vc8IwY.css.
+  live-follow-check.json confirms correct three-page mapping and unchanged history.
+  Desktop/mobile follow-preview screenshots are in test-results. Live diff check confirms unchanged history;
   commit-comparison.png and commit-comparison-mobile.png visually inspected.
   Git diff beside the global revision controls compares any retained pair in the
   current paper. From/To branch and commit selectors include reachable ancestors,

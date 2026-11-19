@@ -1,3 +1,99 @@
+2026-11-18 — Paper platform 0.4.4 — User-requested source commit
+Prepared the requested source snapshot covering 0.4.2–0.4.4: temporary PDF page
+following, continuous compilation, compile-gate regressions, source-map API and
+the two Done/commit recovery fixes, with tests and documentation. Reviewed changed
+paths and ignore rules; runtime credentials/data, dependencies, generated assets
+and test output remain excluded. Validation carried forward from the unchanged
+implementation: 30 browser scenarios without page errors, 19 frontend unit tests,
+build and schema/security contract test pass. Full 71-backend run passed in 0.4.2.
+Git whitespace check passes. This source-control operation changes no application
+behavior; the local preview remains running on port 8766, session 14191.
+
+2026-11-18 — Paper platform 0.4.4 — Remove remaining silent Done restrictions
+User reported the compile error clearing while Done remained disabled. Reproduced
+the remaining case on 0.4.3: invalid imported LaTeX is corrected back to its opening
+text, clearing the failure but making the editor's dirty flag false. Done still
+required dirty/valid, so it could not compile/review; branch-name validation also
+silently disabled it. The prior fix had removed only the failed-compile condition.
+Done now disables only during loading/active operations and displays that reason.
+Missing manuscript fields produce explicit validation on Done. Commit review shows
+the reason for invalid destinations, missing comments, stale/protected targets or
+actual unchanged published source. Commit eligibility compares canonical draft
+source/title to the published snapshot, separately from unsaved typing. A PDF-only
+paper can therefore save converted LaTeX even when its extracted text is unchanged.
+Actual source no-ops still cannot publish. Compile success and root/branch rules
+remain enforced; no backend publication changes or relaxed compiler checks.
+Added unit coverage for source/publication comparison, normalization and validation.
+New browser regression fails on old assets after correction, then passes through
+actual new-branch conversion commit and an existing-branch title commit on the fix.
+Also covers empty text, missing branch name, explicit no-op restriction and unchanged
+master. All 30 Chromium scenarios pass without page errors; 19 unit tests, build,
+and schema/security contract test pass. Full backend suite last passed 71 tests in
+0.4.2; publication code is unchanged. README, schema metadata, PLAN, VERSIONS and
+notes updated. Preview restarted on port 8766, retained session 14191. Assets
+index--NbRGFlR.js/index-C0Vc8IwY.css and live temporary compile verified; common
+history unchanged. Results in paper_platform/test-results/browser-summary.json and
+live-follow-check.json. No source commit, dependency, scientific or external changes.
+Existing single-file compiler and 729 kB bundle warning remain. Browser refresh is
+needed for the new editor; preserve unsaved text before refreshing.
+
+2026-11-18 — Paper platform 0.4.3 — Recover Done after compilation errors
+User reported Done remaining disabled after a compile failure and further editing.
+Removed the failed-source condition from Done's disabled state: Done is the compile
+retry action, while Commit retains the successful-current-preview requirement.
+Source changes clear obsolete compile diagnostics and failed-attempt state. Done
+also recompiles after a failed check of the same previously successful source;
+otherwise that old successful preview could incorrectly skip the retry and leave
+commit review blocked. Unchanged/incomplete drafts and busy operations still disable
+Done. Server compile/publication and branch/root policies are unchanged.
+Added a browser regression reproducing disabled Done on the old 0.4.2 assets, then
+verified repeated failed retries, corrected source, cleared diagnostics, successful
+review, required comment, preserved comment after back/retry, temporary compiler
+failure recovery and unchanged history on cancellation. Updated existing failure
+tests to allow retry while still preventing commit review for invalid source.
+Validation: 29 Chromium scenarios pass without page errors, 16 frontend unit tests
+pass, TypeScript/Vite build and schema/security contract test pass. Full 71-backend
+suite last passed in 0.4.2; publication logic unchanged and not rerun for this UI fix.
+README, schema/version metadata, PLAN, VERSIONS and continuation notes updated.
+Preview restarted on port 8766, retained session 20557; latest assets
+index-D40_saxj.js/index-C0Vc8IwY.css. Test artifacts in paper_platform/test-results/.
+Source changes remain uncommitted; no dependency or scientific changes. Existing
+single-file compiler and 727 kB bundle warning remain. Refresh loads the fix; keep
+unsaved draft text before reloading the browser.
+
+2026-11-18 — Paper platform 0.4.2 — Compile gate and temporary PDF navigation
+Added Follow edited line (default on), Go to current edit, Hide/View temporary PDF,
+and explicit Continuous preview after three seconds idle. The temporary PDF follows
+the active source line's mapped page after compilation or cursor movement. Turning
+following off preserves manual page choices across recompiles; shorter PDFs clamp
+to the last page. Desktop preview stays visible while long source scrolls. Failed
+builds keep the draft/last good PDF, show diagnostics and disable Done until fixed.
+Existing server compile-before-publication gate verified for direct calls by human
+editors, agents, root-owned agents and root/master: invalid source after a valid
+preview cannot create an artifact, branch or commit or move an existing head.
+Tectonic now emits SyncTeX. A bounded page-only version-1 adapter reads manuscript
+line/page associations, strips generated title offsets, ignores package paths and
+limits decompression to 4 MB. Preview API optionally returns PDF/base64, digest and
+source map; raw-PDF default remains compatible. Source leading/trailing whitespace
+is preserved, with normalized line endings. Maps are temporary, not common records.
+Validation: 71 backend tests pass (40.026s), 16 frontend unit tests pass, build passes,
+28 Chromium scenarios pass without page errors. Final parser/schema adjustments
+pass five focused tests. Real compiler checks cover multiline title offsets, exact
+three-page mapping, source/PDF identity and no preview publication. Browser checks
+cover source following, idle updates, manual navigation, shorter PDFs, failed builds,
+stale responses, existing editor/branch/diff/root behavior and mobile layout.
+Desktop/mobile follow screenshots inspected; final 28-scenario rerun passes after
+making the mobile capture wait for PDF rendering.
+Preview restarted on port 8766, retained session 61632. Live synthetic 4,866-byte
+three-page preview maps lines 3/5/7 to pages 1/2/3; history unchanged. Latest assets
+index-DIM_EbV8.js/index-C0Vc8IwY.css and demo prefill verified. Results/screenshots in
+paper_platform/test-results/, including live-follow-check.json and browser-summary.json.
+README, OpenAPI, PLAN, VERSIONS and notes updated. Source changes remain uncommitted
+after previous requested source commit 07c46b8. No dependency, scientific data/job or
+external deployment changes. Remaining limits: page navigation uses nearest mapped
+line (first page for a line spanning pages); unsupported/missing maps use manual
+controls. Existing single-file/cached-package and 727 kB bundle-size limits remain.
+
 2026-11-18 — Paper platform 0.4.1 — User-requested source commit
 User requested committing the completed platform changes. The project had no local
 Git history and inherited the unrelated home-directory configuration repository.

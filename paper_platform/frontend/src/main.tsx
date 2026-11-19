@@ -29,6 +29,7 @@ import "./style.css";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
+import type { PdfNavigation, SourcePage } from "./previewNavigation";
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 type Actor = { label: string; kind: string };
@@ -173,23 +174,56 @@ function Modal({
   );
 }
 
-function Pdf({ url }: { url: string }) {
+function Pdf({
+  url,
+  navigation,
+  preservePage = false,
+}: {
+  url: string;
+  navigation?: PdfNavigation;
+  preservePage?: boolean;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const scroll = useRef<HTMLDivElement>(null),
+    pageRef = useRef(1),
+    navigationRef = useRef(navigation),
+    appliedRequest = useRef(-1),
+    loadedUrl = useRef(""),
+    currentDoc = useRef<pdfjs.PDFDocumentProxy | null>(null);
   const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null),
     [page, setPage] = useState(1),
     [zoom, setZoom] = useState(1),
     [error, setError] = useState(""),
     [query, setQuery] = useState(""),
     [searchResult, setSearchResult] = useState("");
+  pageRef.current = page;
+  navigationRef.current = navigation;
+  currentDoc.current = doc;
   useEffect(() => {
     setDoc(null);
-    setPage(1);
+    loadedUrl.current = "";
+    if (!preservePage) setPage(1);
     setError("");
+    setSearchResult("");
     const task = pdfjs.getDocument({ url });
     let live = true;
     task.promise
       .then((d) => {
-        if (live) setDoc(d);
+        if (!live) return;
+        const target = navigationRef.current;
+        const follow = target && target.request !== appliedRequest.current;
+        setPage(
+          Math.min(
+            d.numPages,
+            Math.max(
+              1,
+              follow ? target.page : preservePage ? pageRef.current : 1,
+            ),
+          ),
+        );
+        if (follow) appliedRequest.current = target.request;
+        loadedUrl.current = url;
+        setDoc(d);
       })
       .catch((e) => {
         if (live) setError(String(e));
@@ -199,6 +233,21 @@ function Pdf({ url }: { url: string }) {
       void task.destroy();
     };
   }, [url]);
+  useEffect(() => {
+    if (
+      !doc ||
+      loadedUrl.current !== url ||
+      !navigation ||
+      navigation.request === appliedRequest.current
+    )
+      return;
+    appliedRequest.current = navigation.request;
+    setPage(Math.min(doc.numPages, Math.max(1, navigation.page)));
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [doc, url, navigation]);
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [page]);
   useEffect(() => {
     if (!doc) return;
     let live = true;
@@ -236,20 +285,26 @@ function Pdf({ url }: { url: string }) {
   async function search() {
     if (!doc || !query.trim()) return;
     setSearchResult("Searching…");
-    for (let i = 1; i <= doc.numPages; i++) {
-      const content = await (await doc.getPage(i)).getTextContent();
-      const text = content.items
-        .map((x) => ("str" in x ? x.str : ""))
-        .join(" ");
-      if (text.toLowerCase().includes(query.toLowerCase())) {
-        setPage(i);
-        setSearchResult(`Match on page ${i}`);
-        return;
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        const content = await (await doc.getPage(i)).getTextContent();
+        if (currentDoc.current !== doc) return;
+        const text = content.items
+          .map((x) => ("str" in x ? x.str : ""))
+          .join(" ");
+        if (text.toLowerCase().includes(query.toLowerCase())) {
+          setPage(i);
+          setSearchResult(`Match on page ${i}`);
+          return;
+        }
       }
+      setSearchResult(
+        "No matching text. Scanned pages may lack searchable text.",
+      );
+    } catch {
+      if (currentDoc.current === doc)
+        setSearchResult("Could not search this PDF. Please try again.");
     }
-    setSearchResult(
-      "No matching text. Scanned pages may lack searchable text.",
-    );
   }
   return (
     <div className="pdf">
@@ -258,7 +313,7 @@ function Pdf({ url }: { url: string }) {
           <button
             className="icon"
             aria-label="Previous page"
-            disabled={page === 1}
+            disabled={!doc || page === 1}
             onClick={() => setPage(page - 1)}
           >
             <ChevronLeft size={17} />
@@ -312,7 +367,7 @@ function Pdf({ url }: { url: string }) {
         <button type="submit">Find</button>
         <small role="status">{searchResult}</small>
       </form>
-      <div className="pdf-pages">
+      <div className="pdf-pages" ref={scroll}>
         {error ? (
           <p role="alert">{error}</p>
         ) : !doc ? (
@@ -1339,7 +1394,9 @@ function App() {
           username={session.user.username}
           request={api}
           close={() => setEditing(false)}
-          renderPdf={(url) => <Pdf url={url} />}
+          renderPdf={(url, navigation) => (
+            <Pdf url={url} navigation={navigation} preservePage />
+          )}
           preview={async (body) => {
             const response = await fetch(
               `/api/papers/${paperId}/edit/preview/`,
@@ -1357,7 +1414,15 @@ function App() {
               const result = await response.json();
               throw new Error(result.detail || "Could not render the draft");
             }
-            return response.blob();
+            const result: { pdf_base64: string; source_map: SourcePage[] } =
+              await response.json();
+            const bytes = Uint8Array.from(atob(result.pdf_base64), (char) =>
+              char.charCodeAt(0),
+            );
+            return {
+              pdf: new Blob([bytes], { type: "application/pdf" }),
+              sourceMap: result.source_map,
+            };
           }}
           committed={async (r) => {
             setEditing(false);

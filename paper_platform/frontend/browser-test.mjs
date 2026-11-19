@@ -763,6 +763,132 @@ Keep original evidence and record the review decision.
 \[ E = mc^2 \]
 \end{document}`;
   await check(
+    "correcting imported LaTeX back to its starting text allows Done and a real commit, with explicit validation",
+    async () => {
+      const before = (await api(`papers/${pid}/history/`)).items.length;
+      const master = await api(`papers/${pid}/?branch=master`);
+      await page
+        .getByRole("button", { name: "Edit paper", exact: true })
+        .click();
+      let editor = page.getByRole("dialog", {
+        name: "Edit paper",
+        exact: true,
+      });
+      let body = editor.getByLabel("Manuscript text", { exact: true });
+      await page.waitForFunction(() =>
+        document
+          .querySelector('textarea[aria-label="Manuscript text"]')
+          ?.value.includes("fictional study"),
+      );
+      const original = await body.inputValue();
+      await body.fill(
+        original.replace(
+          "\\end{document}",
+          "\\undefinedPaperCommand\n\\end{document}",
+        ),
+      );
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Undefined control sequence" })
+        .waitFor();
+      await body.fill(original);
+      await editor.getByRole("alert").waitFor({ state: "detached" });
+      const done = editor.getByRole("button", { name: "Done", exact: true });
+      assert.ok(
+        await done.isEnabled(),
+        "Corrected imported source must remain compilable even when it matches the opening text",
+      );
+      await editor.getByLabel("Draft branch name", { exact: true }).fill("");
+      assert.ok(
+        await done.isEnabled(),
+        "Branch validation must explain the problem instead of disabling Done",
+      );
+      await done.click();
+      await editor.getByLabel("Commit comment", { exact: true }).waitFor();
+      await editor
+        .getByText("Enter a name for the new branch.", { exact: true })
+        .waitFor();
+      const commit = editor.getByRole("button", {
+        name: "Commit changes",
+        exact: true,
+      });
+      assert.ok(await commit.isDisabled());
+      await editor
+        .getByLabel("Draft branch name", { exact: true })
+        .fill("draft/corrected-import");
+      await editor
+        .getByLabel("Commit comment", { exact: true })
+        .fill("Save corrected converted LaTeX source");
+      await commit.click();
+      await editor.waitFor({ state: "detached" });
+      const saved = await api(`papers/${pid}/?branch=draft/corrected-import`);
+      assert.equal(saved.state.manuscript.source.body, original);
+      assert.equal(saved.state.manuscript.source.format, "latex");
+      assert.equal(
+        (await api(`papers/${pid}/history/`)).items.length,
+        before + 1,
+      );
+      assert.equal((await api(`papers/${pid}/?branch=master`)).id, master.id);
+      // An actual no-op can still be reviewed, with an explicit commit restriction.
+      await page
+        .getByRole("button", { name: "Edit paper", exact: true })
+        .click();
+      editor = page.getByRole("dialog", { name: "Edit paper", exact: true });
+      body = editor.getByLabel("Manuscript text", { exact: true });
+      await body.waitFor();
+      await body.fill("");
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Add manuscript text before continuing." })
+        .waitFor();
+      await body.fill(original);
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await editor
+        .getByText(
+          "No paper changes to commit. Use Back to editing to make a change.",
+          { exact: true },
+        )
+        .waitFor();
+      assert.ok(
+        await editor
+          .getByRole("button", { name: "Commit changes", exact: true })
+          .isDisabled(),
+      );
+      await editor
+        .getByRole("button", { name: "Back to editing", exact: true })
+        .click();
+      await editor
+        .getByLabel("Paper title", { exact: true })
+        .fill("Corrected imported manuscript");
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await editor
+        .getByLabel("Commit comment", { exact: true })
+        .fill("Update the converted manuscript title");
+      await editor
+        .getByRole("button", { name: "Commit changes", exact: true })
+        .click();
+      await editor.waitFor({ state: "detached" });
+      const amended = await api(`papers/${pid}/?branch=draft/corrected-import`);
+      assert.equal(amended.state.title, "Corrected imported manuscript");
+      assert.equal(amended.parent, saved.id);
+      assert.equal(
+        (await api(`papers/${pid}/history/`)).items.length,
+        before + 2,
+      );
+      await page
+        .getByLabel("Workspace branch", { exact: true })
+        .selectOption("master");
+      await page
+        .getByRole("heading", {
+          name: "Reviewed urban canopy cooling",
+          exact: true,
+        })
+        .waitFor();
+    },
+  );
+  await check(
     "opening a PDF-only paper shows its title and body without creating a draft change",
     async () => {
       const before = (await api(`papers/${pid}/history/`)).items.length;
@@ -799,7 +925,7 @@ Keep original evidence and record the review decision.
       assert.ok(
         await editor
           .getByRole("button", { name: "Done", exact: true })
-          .isDisabled(),
+          .isEnabled(),
       );
       await editor.screenshot({
         path: resolve(output, "paper-editor-text.png"),
@@ -922,6 +1048,103 @@ Keep original evidence and record the review decision.
     },
   );
   await check(
+    "Done retries failed compilation and recovers after corrections without allowing invalid commits",
+    async () => {
+      const before = (await api(`papers/${pid}/history/`)).items.length;
+      await page
+        .getByRole("button", { name: "Edit paper", exact: true })
+        .click();
+      const editor = page.getByRole("dialog", {
+        name: "Edit paper",
+        exact: true,
+      });
+      const body = editor.getByLabel("Manuscript text", { exact: true });
+      const done = editor.getByRole("button", { name: "Done", exact: true });
+      const corrected = manuscriptBody.replace(
+        "sampling protocol",
+        "corrected retry protocol",
+      );
+      const broken = corrected.replace(
+        "\\end{document}",
+        "\\undefinedPaperCommand\n\\end{document}",
+      );
+      await body.fill(broken);
+      await done.click();
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Undefined control sequence" })
+        .waitFor();
+      assert.ok(await body.isEditable());
+      assert.ok(
+        await done.isEnabled(),
+        "Done must remain available to retry a failed compilation",
+      );
+      const retryResponse = page.waitForResponse(
+        (r) => r.url().endsWith("/edit/preview/") && r.status() === 400,
+      );
+      await done.click();
+      await retryResponse;
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Undefined control sequence" })
+        .waitFor();
+      assert.equal(
+        await editor.getByLabel("Commit comment", { exact: true }).count(),
+        0,
+      );
+      await body.fill(corrected);
+      await editor.getByRole("alert").waitFor({ state: "detached" });
+      assert.ok(await done.isEnabled());
+      await done.click();
+      const comment = editor.getByLabel("Commit comment", { exact: true });
+      await comment.waitFor();
+      const commit = editor.getByRole("button", {
+        name: "Commit changes",
+        exact: true,
+      });
+      assert.ok(await commit.isDisabled());
+      await comment.fill("Corrected the draft after the compilation error");
+      assert.ok(await commit.isEnabled());
+      // A later failed check of previously compiled source must also be retried.
+      await editor
+        .getByRole("button", { name: "Back to editing", exact: true })
+        .click();
+      const previewPath = `**/api/papers/${pid}/edit/preview/`;
+      await page.route(previewPath, (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Temporary compiler unavailability" }),
+        }),
+      );
+      await editor
+        .getByRole("button", { name: "Compile preview", exact: true })
+        .click();
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Temporary compiler unavailability" })
+        .waitFor();
+      await page.unroute(previewPath);
+      assert.ok(await done.isEnabled());
+      const recovered = page.waitForResponse(
+        (r) => r.url().endsWith("/edit/preview/") && r.status() === 200,
+      );
+      await done.click();
+      await recovered;
+      await comment.waitFor();
+      assert.equal(
+        await comment.inputValue(),
+        "Corrected the draft after the compilation error",
+      );
+      assert.ok(await commit.isEnabled());
+      await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+      await editor
+        .getByRole("button", { name: "Discard draft", exact: true })
+        .click();
+      assert.equal((await api(`papers/${pid}/history/`)).items.length, before);
+    },
+  );
+  await check(
     "idle LaTeX compilation updates preview and failed builds preserve the draft and last good PDF",
     async () => {
       const before = (await api(`papers/${pid}/history/`)).items.length;
@@ -935,7 +1158,9 @@ Keep original evidence and record the review decision.
       const body = editor.getByLabel("Manuscript text", { exact: true });
       await body.waitFor();
       await editor
-        .getByLabel("Auto-compile after 3 seconds", { exact: true })
+        .getByLabel("Continuous preview (after 3 seconds idle)", {
+          exact: true,
+        })
         .check();
       const changed = manuscriptBody.replace(
         "sampling protocol",
@@ -946,7 +1171,9 @@ Keep original evidence and record the review decision.
       const goodPdf = await editor.locator(".editor-preview canvas").count();
       assert.ok(goodPdf > 0);
       await editor
-        .getByLabel("Auto-compile after 3 seconds", { exact: true })
+        .getByLabel("Continuous preview (after 3 seconds idle)", {
+          exact: true,
+        })
         .uncheck();
       const broken = changed.replace(
         "\\end{document}",
@@ -968,10 +1195,16 @@ Keep original evidence and record the review decision.
         await editor.locator(".editor-preview canvas").count(),
         goodPdf,
       );
-      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      assert.ok(
+        await editor
+          .getByRole("button", { name: "Done", exact: true })
+          .isEnabled(),
+      );
       await editor
-        .getByRole("alert")
-        .filter({ hasText: "Undefined control sequence" })
+        .getByText(
+          "This draft cannot be committed until it compiles successfully.",
+          { exact: true },
+        )
         .waitFor();
       assert.equal(
         await editor.getByLabel("Commit comment", { exact: true }).count(),
@@ -985,6 +1218,153 @@ Keep original evidence and record the review decision.
       await editor.screenshot({
         path: resolve(output, "paper-editor-latex.png"),
       });
+      await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+      await editor
+        .getByRole("button", { name: "Discard draft", exact: true })
+        .click();
+      assert.equal((await api(`papers/${pid}/history/`)).items.length, before);
+    },
+  );
+  await check(
+    "temporary PDF follows the edited source page, recompiles after idle, and preserves manual navigation when following is off",
+    async () => {
+      const before = (await api(`papers/${pid}/history/`)).items.length;
+      await page
+        .getByRole("button", { name: "Edit paper", exact: true })
+        .click();
+      const editor = page.getByRole("dialog", {
+        name: "Edit paper",
+        exact: true,
+      });
+      const body = editor.getByLabel("Manuscript text", { exact: true });
+      const source =
+        "\\documentclass{article}\n\\begin{document}\nFirst page text.\n\\newpage\nSecond page text.\n\\newpage\n" +
+        "% A source comment\n".repeat(45) +
+        "Third page text.\n\\end{document}";
+      const caretAt = async (text) =>
+        body.evaluate((el, text) => {
+          el.focus();
+          const offset = el.value.indexOf(text) + text.length;
+          el.setSelectionRange(offset, offset);
+          el.dispatchEvent(
+            new KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }),
+          );
+        }, text);
+      const waitPage = async (n) => {
+        await editor.getByText("Matches this draft", { exact: true }).waitFor();
+        await editor
+          .locator(`.editor-preview canvas[aria-label="Manuscript page ${n}"]`)
+          .waitFor();
+        await editor
+          .locator(".editor-preview .pdf-tools")
+          .getByText(`${n} / 3`, { exact: true })
+          .waitFor();
+      };
+      await body.fill(source);
+      await caretAt("Third page text.");
+      await editor
+        .getByRole("button", { name: "Compile preview", exact: true })
+        .click();
+      await waitPage(3);
+      assert.match(
+        await editor
+          .locator(".editor-preview a[download]")
+          .getAttribute("href"),
+        /^blob:/,
+      );
+      await caretAt("Second page text.");
+      await waitPage(2);
+      await editor
+        .getByLabel("Continuous preview (after 3 seconds idle)", {
+          exact: true,
+        })
+        .check();
+      await caretAt("Second page text.");
+      await body.pressSequentially(" Added here.");
+      await waitPage(2);
+      await editor.getByLabel("Follow edited line", { exact: true }).uncheck();
+      await editor
+        .getByRole("button", { name: "Next page", exact: true })
+        .click();
+      await waitPage(3);
+      await caretAt("Second page text.");
+      await body.pressSequentially(" Another edit.");
+      await waitPage(3);
+      await editor
+        .getByRole("button", { name: "Go to current edit", exact: true })
+        .click();
+      await waitPage(2);
+      await editor.getByLabel("Follow edited line", { exact: true }).check();
+      await caretAt("Third page text.");
+      await waitPage(3);
+      // The preview remains alongside the active text while long source scrolls.
+      await editor.evaluate((el) => {
+        el.scrollTop = 900;
+      });
+      const headerBox = await editor
+        .locator(".paper-editor-header")
+        .boundingBox();
+      const previewBox = await editor.locator(".editor-preview").boundingBox();
+      assert.ok(previewBox.y >= headerBox.y + headerBox.height);
+      assert.ok(
+        previewBox.y + previewBox.height <= page.viewportSize().height + 1,
+      );
+      await editor.screenshot({
+        path: resolve(output, "paper-editor-follow.png"),
+      });
+      await editor.getByLabel("Follow edited line", { exact: true }).uncheck();
+      await body.fill(
+        "\\documentclass{article}\n\\begin{document}\nOnly one page now.\n\\end{document}",
+      );
+      await editor.getByText("Matches this draft", { exact: true }).waitFor();
+      await editor
+        .locator(".editor-preview .pdf-tools")
+        .getByText("1 / 1", { exact: true })
+        .waitFor();
+      // A failed idle compile keeps the last PDF but cannot advance to a commit.
+      await body.fill(
+        "\\documentclass{article}\n\\begin{document}\n\\undefinedPaperCommand\n\\end{document}",
+      );
+      await editor
+        .getByRole("alert")
+        .filter({ hasText: "Undefined control sequence" })
+        .waitFor();
+      assert.ok(
+        await editor
+          .getByRole("button", { name: "Done", exact: true })
+          .isEnabled(),
+      );
+      await editor
+        .locator(".editor-preview .pdf-tools")
+        .getByText("1 / 1", { exact: true })
+        .waitFor();
+      await editor
+        .getByRole("button", { name: "Hide PDF preview", exact: true })
+        .click();
+      await editor
+        .getByRole("button", { name: "View temporary PDF", exact: true })
+        .click();
+      await editor.locator(".editor-preview canvas").waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await editor.locator(".editor-preview").scrollIntoViewIfNeeded();
+      await editor
+        .locator(".editor-preview .pdf-tools")
+        .getByText("1 / 1", { exact: true })
+        .waitFor();
+      await page.waitForFunction(
+        () => document.querySelector(".editor-preview canvas")?.width > 500,
+      );
+      await editor.screenshot({
+        path: resolve(output, "paper-editor-follow-mobile.png"),
+      });
+      assert.ok(
+        await page.evaluate(
+          () =>
+            document.querySelector(".paper-editor-overlay").scrollWidth <=
+            innerWidth,
+        ),
+      );
+      await page.setViewportSize({ width: 1440, height: 1000 });
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
       await editor
         .getByRole("button", { name: "Discard draft", exact: true })

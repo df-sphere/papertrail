@@ -1,4 +1,5 @@
 import hashlib
+import base64
 import json
 import logging
 from datetime import timedelta
@@ -351,8 +352,14 @@ def edit_preview_view(request, paper_id):
     archive = access(request, paper_id, edit=True)
     branch = branch_name(request.data.get('branch', 'master'))
     _, base = base_record(archive, archive.records(), branch, request.data.get('expected_head'))
-    data = render_pdf(document(request.data.get('document')), base['state']['synthetic'])
-    response = HttpResponse(data, content_type='application/pdf')
+    source = document(request.data.get('document'))
+    data = render_pdf(source, base['state']['synthetic'])
+    if request.data.get('include_source_map') is True:
+        from .latex import compile_latex
+        mapping = compile_latex(source['title'], source['body'])[2] if source['format'] == 'latex' else []
+        response = Response({'pdf_base64': base64.b64encode(data).decode('ascii'), 'source_map': mapping, 'pdf_sha256': fingerprint(data)})
+    else:
+        response = HttpResponse(data, content_type='application/pdf')
     response['Cache-Control'] = 'private, no-store'
     return response
 

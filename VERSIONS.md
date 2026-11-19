@@ -1,5 +1,28 @@
 # Application versions
 
+- 0.4.4 — 2026-11-18: Done compiles/reviews without silent change-count or branch-name
+  restrictions. Converted PDF source is compared against published source for commit
+  eligibility; restoring imported text can still save its LaTeX conversion. Missing
+  fields, invalid destinations and actual no-op commits have visible explanations.
+  Regression reproduces the remaining blocked-Done case on 0.4.3, then saves real
+  synthetic commits on new/existing branches. 30 browser scenarios, 19 unit tests,
+  build and schema/security contract test pass.
+
+- 0.4.3 — 2026-11-18: Done can retry a failed compilation, including temporary
+  failures after a prior successful build. Editing clears old failure diagnostics;
+  commit review/publication still require a successful current build. Browser
+  regression reproduces the blocked retry on 0.4.2. All 29 Chromium scenarios,
+  16 frontend unit tests, build and schema/security contract test pass.
+
+- 0.4.2 — 2026-11-18: Temporary compiled PDFs follow the active LaTeX source line
+  to its rendered page. Manual jump, optional following and three-second continuous
+  preview; manual page choices survive recompilation when following is off.
+  Failed builds retain the draft/PDF and block Done. Server compile gate verified
+  for existing/new branches, root and agents, even after a prior valid preview.
+  Bounded temporary SyncTeX page maps and optional JSON preview API; source line
+  whitespace preserved. 71 backend tests, 16 frontend unit tests and 28 Chromium
+  scenarios pass; build and live preview verified without changing history.
+
 - 0.4.1 — 2026-11-18: Git diff between independently selected commits across any
   paper branch, including inherited/review history. Exact Git source/raw patch,
   formatted workspace differences, PDF version links, swap and patch download.

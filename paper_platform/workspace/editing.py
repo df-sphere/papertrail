@@ -29,7 +29,9 @@ def document(value):
     if not isinstance(value, dict) or value.get('format', 'markdown') not in ('markdown', 'latex'):
         raise ArchiveError('Expected a Markdown or LaTeX manuscript')
     title = text_value(value.get('title'), 240)
-    body = text_value(value.get('body'), 100000).replace('\r\n', '\n').replace('\r', '\n')
+    text_value(value.get('body'), 100000)
+    # Preserve source lines exactly for source-to-PDF navigation and Git history.
+    body = value['body'].replace('\r\n', '\n').replace('\r', '\n')
     if any(ord(c) < 32 and c not in '\n\t' for c in title + body):
         raise ArchiveError('Manuscript contains unsupported control characters')
     if body.count('\n') > 2000:
