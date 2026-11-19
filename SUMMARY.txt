@@ -1,0 +1,261 @@
+2026-11-18 — Paper platform 0.4.1 — User-requested source commit
+User requested committing the completed platform changes. The project had no local
+Git history and inherited the unrelated home-directory configuration repository.
+Prepared a dedicated project repository and initial source snapshot covering the
+platform, tests, lockfiles, API/schema and project task/history documents. Root
+ignore rules exclude local session material and environment files; application
+ignore rules exclude runtime accounts/tokens, compiler caches, virtual environment,
+node_modules, built assets and test output. No parent-home repository changes.
+Validation carried forward from the unchanged tested implementation: 64 backend,
+14 frontend unit and 27 Chromium scenarios pass; build and live preview verified.
+This source-control step introduces no application behavior change or deployment.
+The local preview and its application-managed paper repositories remain separate.
+
+2026-11-18 — Paper platform 0.4.1 — Compare any two commits, verified and live
+Added Git diff beside global branch/revision controls, available from every tab.
+Independent From/To branch and commit selectors compare any retained pair in one
+paper, including inherited history, merge parents and review branches. All branches
+shows full paginated history; Swap reverses direction without changing the workspace.
+Actual Git source patches, readable formatted workspace JSON, exact raw Git patch
+and download, and both PDF version links are available. Binary PDFs compare by hash.
+Equal files show no content differences; large previews explicitly report truncation.
+Read-only compare API and agent CLI enforce current paper membership/token scope,
+resolve full retained IDs, disable external diff/textconv, and rebuild a missing
+private Git index without altering common history. No compile, merge or publication.
+Validation: 64 backend tests pass (66.799s), 14 frontend unit tests pass, TypeScript/
+Vite build passes, 27 Chromium scenarios pass with no page errors. New tests cover
+unrelated branches, reversed/add/delete/empty diffs, PDF-only artifacts, reviewers,
+agent scope, other-paper/invalid-ID rejection, index recovery, exact Git patch bytes,
+truncation including Unicode, disabled external tools, inherited/151-commit choices,
+raw download, review branch selection, unchanged history and mobile layout.
+Browser caught a brief stale diff during selection swaps; fixed by matching rendered
+result IDs to current selectors as well as ignoring obsolete responses. Final rerun
+passes. Inspected commit-comparison.png and commit-comparison-mobile.png; exact
+synthetic download retained in test-results/commit-comparison.diff.
+Local preview retained on port 8766, restarted backend session 16431. Live comparison
+of existing revisions 1 and 8 preserves history; live-diff-check.json records this.
+Latest assets index-DwYo1eqd.js/index-BvhO6yv0.css verified. README, OpenAPI schema,
+PLAN, VERSIONS and notes updated. No source commit, new dependency, scientific run,
+real-data import or external deployment. Existing 724 kB bundle warning remains;
+Git previews cap at 256 KiB, formatted workspace at 262144 characters. Full history
+export remains available. Root-only master/merge policy and editor flow preserved.
+
+2026-11-18 — Paper platform 0.4.0 — LaTeX compile preview and commit diff live
+Implemented requested full LaTeX editing, Compile preview, optional compilation after
+three seconds idle, and View diff beside Commit changes after Done. Title, source
+format and lines compare against pinned base (converted text for PDF-only papers).
+Legacy Markdown remains editable with Switch to LaTeX. PDF-only text is escaped
+into a complete template; original LaTeX/layout cannot be recovered from extraction.
+Compiled source/PDF publish atomically with required comment; root/master and merge
+policies, branches, cancellation, stale-draft recovery and legacy Git IDs preserved.
+New LaTeX Git trees include standalone manuscript.tex. Compiler/build configuration,
+source/base/PDF checksums and bounded diagnostics retained in common snapshots.
+Installed checksum-verified Tectonic 0.17.0 static binary, ~44 MB standard-package cache.
+User builds run offline/untrusted inside bubblewrap with no host homes/data/network,
+clean environment, read-only executable/cache, one build at a time, bounded CPU,
+memory, duration/output. No unsafe fallback; setup downloads only trusted fixture
+packages. Build errors retain last good PDF; outdated responses cannot match new typing.
+Validation: 55 backend tests and 11 frontend unit tests pass; TypeScript/Vite build
+passes; 25 Chromium scenarios pass without page errors. Real compiler tests cover
+preview/commit byte identity across independent builds, source/Git/export recovery,
+invalid input, forbidden host reads/shell escape, missing packages and timeout.
+Browser covers automatic compilation, diagnostics, retained preview/draft, delayed
+response while typing, diff/title changes, required comments and mobile layout.
+Inspected paper-editor-latex.png and paper-editor-diff.png. One combined check's build
+process ended with exit 143 after tests passed; standalone final build completed.
+Local preview restarted with existing data on port 8766, retained session 75522.
+Live authenticated LaTeX preview produced a 9,411-byte PDF without changing history;
+latest assets index-DvbYORxe.js/index-B-5UAs7N.css and Alice prefill verified.
+README, schema/OpenAPI, PLAN, VERSIONS and notes updated; browser-summary.json and
+live-preview-check.json record validation. No source commit, scientific run or data
+import. Remaining: single-file/cached-package limit, source attachments and lossless
+source import, existing 718 kB frontend bundle warning, production isolation/operations.
+
+2026-11-18 — Paper platform 0.3.1 — Direct text editing verified and live
+Completed the requested correction: Edit paper immediately loads actual title/body
+from retained source or PDF text, with no separate import click. Recognized PDF
+title lines are shown once in the title field; unrelated metadata does not remove
+body text. Single-column paper layout, auto-growing title/body fields, no workspace
+description in manuscript editing. PDF preview is optional during editing and shown
+when reviewing the commit. Branch choice, commit comment and root policy preserved.
+Validation: seven frontend unit tests pass; TypeScript/Vite build passes; 23 Chromium
+scenarios pass without page errors. New browser regression verifies populated PDF
+title/body, hidden metadata/preview controls, disabled Done before actual edits,
+and cancel without a commit. Existing source loading, branch switching, stale-draft
+recovery, root master writes and mobile regression pass. Inspected paper-editor-text.png.
+Live loopback preview serves index-Ce8zyrGg.js and index-DP3TEOm1.css on port 8766.
+Existing session 25203 retained; no backend restart needed. No backend publication
+changes (49 tests last passed in 0.3.0), new dependency, source commit or data import.
+README, PLAN.md, VERSIONS.md and continuation notes updated. Existing 714 kB bundle
+warning remains. Scanned PDFs without selectable text still require pasted source;
+automatic conversion does not provide lossless rich-layout or LaTeX editing.
+
+2026-11-18 — Paper platform 0.3.1 — Automatic manuscript text loading implemented
+User reported an empty edit view and requested the paper text/title directly.
+Editor now loads retained source or automatically extracts text from a PDF-only
+revision. Recognized title lines are separated from body text without using
+unmatched PDF metadata as a replacement title. Added loading/error states and a
+baseline so opening/cancelling an unchanged paper creates no draft change or commit.
+Removed workspace-description editing from this view; title/body use a single-column
+document layout and auto-growing fields. PDF preview is optional during editing
+and remains visible at commit review. Branch/root protections are unchanged.
+Seven frontend unit tests pass for text/title extraction and failure cases.
+Build/browser regression running; no backend publication changes or source commit.
+
+2026-11-18 — Paper platform 0.3.0 — Editor and protected-master milestone complete
+Implemented Edit paper -> select existing/new branch -> draft and preview -> Done
+-> required commit comment -> Commit changes. Cancelling publishes nothing; new
+branch plus content is one record. Stale drafts remain available for a separate
+branch or explicit comparison against newer work. Source, PDF, author and note are
+retained together in common snapshots; new edited Git trees include manuscript.md.
+User's additional policy enforced: only human root appends to master or completes
+any merge. Owners and agents (including root-owned agents) use working branches.
+Empty-paper creation initializes master; subsequent commits are protected. Root
+requires current paper access. Existing histories/credentials/preview data retained.
+Validation: 49 backend tests pass (17.533s); TypeScript/Vite build passes; 22 Chromium
+scenarios pass with no page errors. Browser verifies PDF import, searchable regenerated
+preview, Done/comment/back flow, exactly one publication, existing branch selection,
+concurrent agent writes, stale-draft fork recovery, cancel/mobile and root master edit.
+Inspected paper-editor-desktop.png and paper-editor-mobile.png in test-results/.
+Fixed PDF deterministic output configuration, PDF.js argument compatibility, preview
+blob/font CSP support and PDF aspect ratio. Tests also preserve legacy Git IDs and
+rebuild edited manuscript.md from common records. API schema and agent CLI edit added.
+Local preview retained on login-ice-gnr-1.pace.gatech.edu:8766, session 25203; live
+HTML verified with index-CXZdZZjf.js. Alice demo prefill remains enabled. README,
+PLAN.md, VERSIONS.md and continuation notes updated. No source commit, external
+deployment, real-paper import, new dependency or scientific compute. Limitations:
+bounded Markdown text/headings editor; PDF conversion needs review and does not
+preserve rich layout, figures, tables or scanned text. No LaTeX compiler. Existing
+712 kB PDF-containing bundle warning remains. Production/cluster work still pending.
+
+2026-11-18 — Paper platform 0.3.0 — Editing and protected master implemented; UI checks pending
+User requested Edit -> Done -> commit comment, existing/new branch choice, common
+paper storage with per-paper Git, and human-root-only master commits and merges.
+Added a bounded Markdown text/headings editor, explicit PDF text import, PDF preview,
+draft/commit steps, new-branch atomic publication, stale draft recovery and cancellation.
+Source is retained with its generated PDF in common snapshots; new Git trees also
+contain manuscript.md. API protects master writes (including comments/uploads) and
+all merge completion from non-root humans and every agent, including root-owned agents.
+Empty-paper creation still establishes the initial master record; later commits are
+protected. Existing histories remain unchanged. Only local synthetic data involved.
+48 backend tests pass after fixing deterministic PDF generation; one extra root-agent
+merge test added and final run pending. Browser suite updated for working branches,
+root-controlled integration and the new editor. TypeScript caught an obsolete PDF.js
+option, removed; final build/browser verification pending. No LaTeX compiler is installed.
+Optional editor-format question was unanswered; stated bounded text/headings assumption.
+No source commit, external deployment, real manuscript import or scientific jobs.
+
+2026-11-18 — Paper platform 0.2.0 — Branch/merge milestone complete; preview retained
+Completed branch-aware UI, full-snapshot restoration, connected history graph,
+durable conflict review and owner-confirmed merges through the shared human/agent
+API. Final validation: 38 backend tests pass (7.291s), TypeScript/Vite build passes,
+17 Chromium scenarios pass without page errors. Browser coverage includes Alice
+prefill, independent branch changes, saved choices/discussion across reloads, stale
+review recomputation, completed three-parent merge and historical restore preserving
+later master work. Corrected selector ambiguity in the browser tests and branch
+labels in the UI. Inspected screenshots, including branch-history.png; passing
+summary is paper_platform/test-results/browser-summary.json. Older failure.png and
+server.log there are retained diagnostics from the earlier selector failures.
+Live preview restarted on 127.0.0.1:8766, retained session 84915 on
+login-ice-gnr-1.pace.gatech.edu. Verified current asset index-DQ3lBTJ7.js and anonymous
+session response with Alice username/password prefilled, without printing secrets.
+User can refresh and click Sign in; existing preview data/credentials preserved.
+README, openapi.json, agent client, PLAN.md, VERSIONS.md and continuation notes updated.
+No dependencies added; existing 699 kB PDF-containing bundle warning remains.
+No source commit, real manuscript import, external sharing or scientific compute.
+Limits: single-host synthetic preview; multiple lowest common merge ancestors are
+rejected. PostgreSQL/network-volume/production deployment untested. Next stages:
+manuscript comparisons/region annotations, cluster connector, isolated Dev/chat;
+sharing, real content, model-provider and compute approvals remain unresolved.
+
+2026-11-18 — Paper platform 0.2.0 — Branch/merge backend verified; browser checks underway
+Implemented immutable schema-2 branch events and multi-parent records, preserving
+schema-1 bytes and Git IDs. Added branch-aware reads/writes, restore-to-new-branch,
+durable merge reviews, conflict choices/reasons, discussion, human-owner completion,
+root-only deletion decisions, stale-head rejection and review refresh. Three-parent
+merges retain target, source and review history. 38 backend tests pass (7.291s),
+including independent branch writers, sequential merges, reply retention through
+deletion and export/restore of completed review decisions. Frontend branch selector,
+graph and review UI implemented; build passes with the existing large-PDF-bundle
+warning. Browser suite passed its first 14 cases then found an ambiguous source
+selector label; corrected and final regression pending. Demo prefill already
+verified. README, API schema and agent client updated. Preview on 8766 is retained;
+final restart is still needed for the latest Python changes. No scientific work,
+real data import, public deployment or source commit.
+
+2026-11-18 — Paper platform 0.2.0 — Demo prefill implemented; branch milestone started
+User said "nice continue" and requested automatic test credentials. Added demo_login
+to the session response only for an explicit PAPER_DEMO_LOGIN flag, DEBUG mode,
+anonymous loopback requests and the current valid non-superuser Alice fixture.
+Only Alice username/password are returned; root and agent credentials stay private.
+Login fields now prefill and still use the normal login/CSRF flow. serve enables the
+flag by default for the local preview; PAPER_DEMO_LOGIN=0 disables it. 23 backend
+tests and frontend build pass. Preview restarted on 8766 in retained session 4492.
+Continuing the next described milestone: backward-compatible branch records,
+branch-aware views, and explicit reviewed merges. PLAN.md records scope and policy.
+
+2026-11-18 — Paper platform 0.1.0 — Remote preview access diagnosed and started
+User reported http://127.0.0.1:8765 did not work. Host verified as
+login-ice-gnr-1.pace.gatech.edu. Outside-sandbox inspection found port 8765 already
+listening; HTTP HEAD returned BaseHTTP/Python 3.9 and 501, not the Django app.
+Left that service untouched. Sandboxed network checks were misleading/blocked;
+repeated checks with approved network access. Added optional `serve [port]` to
+dev.sh and started Papertrail on 127.0.0.1:8766 in retained exec session 4386.
+Verified HTTP GET 200 and Papertrail HTML with the expected built asset URLs.
+Server left running for the user's requested preview. User-side SSH forwarding
+is still required; no tool can configure the user's computer from this session.
+Documented SSH/VS Code forwarding, exact-host requirement, and port conflicts in
+README.md. No public binding, external deployment, research changes or source commit.
+
+2026-11-18 — Paper platform 0.1.0 — Stage 1 local foundation complete
+Final validation: 22 Django/API/archive tests pass (2.517s); TypeScript/Vite build
+passes; 13 Chromium browser scenarios pass with no browser page errors. Browser
+coverage includes PDF rendering/search/zoom/upload, human-agent comment exchange,
+stale draft retention, task/experiment discussion targets, current/historical
+views, empty/unrelated paper creation, token creation/revocation and mobile layout.
+Screenshots: paper_platform/test-results/workspace-desktop.png and workspace-mobile.png;
+browser-summary.json records the passing count. npm audit reports zero vulnerabilities.
+Corrected browser selectors to distinguish submitted comments from draft text;
+kept save controls disabled through post-save refresh and rejected overflowing JSON
+numbers cleanly. Final backend tests include recovery dry-run and orphan-history
+ownership rejection. Build warns about the 687 kB PDF-containing application bundle.
+Documentation: paper_platform/README.md, openapi.json and agent_client.py. PLAN.md,
+VERSIONS.md and continuation notes updated. Start local preview with
+bash paper_platform/dev.sh serve; random fixture credentials are in
+paper_platform/.runtime/preview/demo-access.json. Test servers were stopped and
+their temporary synthetic runtimes removed. No source commit, deployment, real
+manuscript import, research change or scientific job. PostgreSQL/production HTTPS
+and network-volume locking remain untested. Full branching/merging, integrated
+chatbot, isolated Dev and cluster execution remain later milestones.
+
+2026-11-18 — Paper platform 0.1.0 — Foundation implemented; final browser regression pending
+Implemented Django/DRF API, human login/profile, paper roles, scoped expiring/revocable
+agents, React review UI, versioned PDFs, generic experiments/metrics, discussions,
+Pending and full-snapshot historical views. Official records use append-only JSON
+and immutable artifacts, with separate rebuildable bare Git objects and DB indexes.
+Export/restore includes dry-run validation, preserved Git IDs and repeat-import checks.
+Validation: 22 backend tests pass; TypeScript/Vite build passes; npm audit reports
+zero vulnerabilities after pinning patched PDF.js 6.2.108. Initial 10 Chromium
+scenarios pass, including human/API round trip, stale draft retention and mobile.
+Expanded browser regression now running. README, agent_client.py and OpenAPI added.
+Local setup succeeded under paper_platform/.runtime/preview/ with synthetic fixtures;
+credentials in its owner-readable demo-access.json. Earlier incomplete synthetic
+setup remains under .runtime/{accounts.sqlite3,common,private}; ancestor directory
+sync error was fixed by syncing only newly created directory entries. Do not use
+that incomplete fixture. No real research, scientific job, external sharing or
+source commit occurred. Parent Git root is the home directory and ignores this
+workspace; its ignore rules were left unchanged. No preview server intentionally
+left running; browser tests own their temporary server. Next: final browser result,
+screenshots and status/history update. Production, branches/merges, Dev/chat and
+cluster connector remain future stages; PostgreSQL is configured but untested here.
+
+2026-11-18 — Paper platform 0.1.0 — Stage 1 implementation started
+User approved the proposed local Stage 1 implementation twice ("yes continue").
+This checkout contains the handoff documents; no earlier SUMMARY.txt exists here.
+This new log records work in this checkout and does not reconstruct prior research.
+Scope: synthetic papers, shared API, humans/agents, durable commits, review UI,
+tests and local preview. Application location: paper_platform/.
+No research data, scientific jobs, external sharing or source commits authorized.
+Validation: initial git status clean; Python 3.13.5 and Node 22 available;
+Django/PostgreSQL/Docker not installed. Implementation and checks in progress.
+Next: build the foundation, demonstrate export/reconstruction and document limits.

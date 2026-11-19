@@ -1,0 +1,418 @@
+import hashlib
+import json
+import logging
+from datetime import timedelta
+from pathlib import Path
+from uuid import uuid4
+from django.conf import settings
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash, get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import JsonResponse, FileResponse, Http404, HttpResponse
+from django.middleware.csrf import get_token
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from django.views.decorators.http import require_POST
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.exceptions import PermissionDenied, NotFound
+from rest_framework.views import exception_handler as drf_exception_handler
+from .archive import Archive, ArchiveError, Conflict, initial_state, immutable_write, fingerprint, uid, text_value, branch_name, branch_heads, ancestors
+from .merging import MergeReview
+from .editing import base_record, commit_edit, document, render_pdf
+from .auth import attribution, issue_agent
+from .models import Paper, Membership, Agent, LoginAttempt
+
+logger = logging.getLogger(__name__)
+
+
+def exception_handler(error, context):
+    if isinstance(error, ArchiveError):
+        return Response({'detail': str(error)}, status=error.status)
+    if isinstance(error, ValidationError):
+        return Response({'detail': ' '.join(error.messages)}, status=400)
+    return drf_exception_handler(error, context)
+
+
+def human_only(request):
+    if isinstance(request.auth, Agent):
+        raise PermissionDenied('This operation requires a human account')
+
+
+def require_root(request):
+    if not attribution(request).get('deletion_admin'):
+        raise PermissionDenied('Only the human root account can commit to master or complete a merge')
+
+
+def protect_branch(request, branch):
+    branch = branch_name(branch)
+    if branch == 'master':
+        require_root(request)
+    return branch
+
+
+def access(request, paper_id, edit=False, owner=False):
+    paper_id = uid(paper_id)
+    membership = Membership.objects.filter(paper_id=paper_id, user=request.user).first()
+    if not membership:
+        raise NotFound('Paper not found')
+    if isinstance(request.auth, Agent) and paper_id not in request.auth.paper_ids:
+        raise NotFound('Paper not found')
+    if edit and membership.role not in ('owner', 'editor'):
+        raise PermissionDenied('Editing requires an editor or owner role')
+    if owner and (membership.role != 'owner' or isinstance(request.auth, Agent)):
+        raise PermissionDenied('Only a human paper owner can manage membership')
+    return Archive(paper_id)
+
+
+def index_record(record):
+    if record['branch'] != 'master':
+        return
+    Paper.objects.update_or_create(id=record['paper_id'], defaults={'title': record['state']['title'], 'head': record['id']})
+
+
+def accept_record(record):
+    # The immutable record is authoritative even if this disposable index fails.
+    try:
+        index_record(record)
+    except Exception:
+        logger.exception('Disposable index update failed for accepted commit %s', record['id'])
+    return record
+
+
+def envelope(request):
+    return request.data.get('expected_head'), request.headers.get('Idempotency-Key', ''), text_value(request.data.get('note'), 1000)
+
+
+def demo_credentials(request):
+    """Explicit loopback preview convenience; never expose other fixture secrets."""
+    if not settings.DEBUG or not settings.DEMO_LOGIN or request.user.is_authenticated:
+        return None
+    if request.META.get('REMOTE_ADDR') not in ('127.0.0.1', '::1'):
+        return None
+    try:
+        fixture = json.loads((settings.RUNTIME / 'demo-access.json').read_text())
+        password = fixture['alice']
+        user = get_user_model().objects.filter(username='alice', is_active=True, is_superuser=False).first()
+        if isinstance(password, str) and user and user.check_password(password):
+            return {'username': 'alice', 'password': password}
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
+@ensure_csrf_cookie
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def session_view(request):
+    return Response({'user': {'username': request.user.username, 'label': request.user.get_full_name() or request.user.username, 'root': request.user.username == 'root' and request.user.is_superuser} if request.user.is_authenticated else None, 'csrf': get_token(request), 'local_preview': settings.DEBUG, 'demo_login': demo_credentials(request)})
+
+
+@require_POST
+@csrf_protect
+def login_view(request):
+    try:
+        body = json.loads(request.body)
+        username, password = str(body.get('username', ''))[:150], str(body.get('password', ''))[:1000]
+    except (ValueError, AttributeError):
+        return JsonResponse({'detail': 'Invalid login request'}, status=400)
+    key = fingerprint((request.META.get('REMOTE_ADDR', '') + '|' + username).encode())
+    now = timezone.now()
+    with transaction.atomic():
+        attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(key=key, defaults={'started_at': now})
+        if now - attempt.started_at > timedelta(minutes=15):
+            attempt.failures, attempt.started_at = 0, now
+        if attempt.failures >= 8:
+            return JsonResponse({'detail': 'Too many attempts. Try again after 15 minutes.'}, status=429)
+        user = authenticate(request, username=username, password=password)
+        if not user:
+            attempt.failures += 1
+            attempt.save()
+            return JsonResponse({'detail': 'Invalid username or password'}, status=401)
+        attempt.delete()
+    login(request, user)
+    return JsonResponse({'username': user.username})
+
+
+@api_view(['POST'])
+def logout_view(request):
+    human_only(request)
+    logout(request)
+    return Response({'ok': True})
+
+
+@api_view(['PATCH'])
+def account_view(request):
+    human_only(request)
+    user = request.user
+    if not user.check_password(str(request.data.get('current_password', ''))):
+        raise PermissionDenied('Current password required')
+    password = request.data.get('password')
+    if password:
+        validate_password(password, user)
+        user.set_password(password)
+        Agent.objects.filter(owner=user).update(active=False)
+    if 'name' in request.data:
+        user.first_name = text_value(request.data['name'], 80)
+        user.last_name = ''
+    user.save()
+    update_session_auth_hash(request, user)
+    return Response({'ok': True})
+
+
+@api_view(['GET', 'POST'])
+def agents_view(request):
+    human_only(request)
+    if request.method == 'POST':
+        name = text_value(request.data.get('name'), 80)
+        if any(x in name for x in ('\n', '\r', '<', '>')):
+            raise ArchiveError('Invalid agent name')
+        papers = request.data.get('paper_ids')
+        if not isinstance(papers, list) or not papers:
+            raise ArchiveError('Select at least one paper')
+        papers = sorted({uid(p) for p in papers})
+        for p in papers:
+            access(request, p)
+        agent, token = issue_agent(request.user, name, papers)
+        return Response({'id': str(agent.id), 'name': name, 'token': token, 'expires_at': agent.expires_at}, status=201)
+    return Response(list(Agent.objects.filter(owner=request.user).values('id', 'name', 'active', 'expires_at', 'paper_ids')))
+
+
+@api_view(['POST'])
+def revoke_agent(request, agent_id):
+    human_only(request)
+    if not Agent.objects.filter(id=agent_id, owner=request.user).update(active=False):
+        raise NotFound()
+    return Response({'ok': True})
+
+
+@api_view(['GET', 'POST'])
+def papers_view(request):
+    if request.method == 'POST':
+        human_only(request)
+        paper_id = uid(request.data.get('id'))
+        archive = Archive(paper_id)
+        uid(request.headers.get('Idempotency-Key', ''))
+        state = initial_state(request.data.get('title'), str(request.data.get('description', '')), request.data.get('synthetic') is True)
+        # Serialize identifier claims as well as content publication. Security
+        # grants cannot be reconstructed by claiming an existing archived UUID.
+        with archive.lock():
+            existing = Membership.objects.filter(paper_id=paper_id)
+            owns = existing.filter(user=request.user, role='owner').exists()
+            if (existing.exists() or archive.records()) and not owns:
+                raise PermissionDenied('Identifier already used')
+            Membership.objects.get_or_create(paper_id=paper_id, user=request.user, defaults={'role': 'owner'})
+        record = archive.publish(None, request.headers.get('Idempotency-Key', ''), attribution(request), 'Created paper workspace', {'type': 'create', 'state': state}, initial=state)
+        return Response(accept_record(record), status=201)
+    papers = []
+    for membership in Membership.objects.filter(user=request.user):
+        if isinstance(request.auth, Agent) and str(membership.paper_id) not in request.auth.paper_ids:
+            continue
+        archive = Archive(membership.paper_id)
+        if not (archive.path / 'commits').exists():
+            continue
+        head = archive.head()
+        papers.append({'id': head['paper_id'], 'title': head['state']['title'], 'head': head['id'], 'synthetic': head['state']['synthetic'], 'role': membership.role})
+    return Response(papers)
+
+
+@api_view(['GET'])
+def paper_view(request, paper_id):
+    archive = access(request, paper_id)
+    records = archive.records()
+    branch = branch_name(request.query_params.get('branch', 'master'), internal=True)
+    head = archive.head(branch, records)
+    reachable = ancestors(records, head['id'])
+    commit = request.query_params.get('commit')
+    record = next((r for r in records if r['id'] == commit and commit in reachable), None) if commit else head
+    if not record:
+        raise NotFound('Commit not found')
+    return Response({**record, 'current_head': head['id'], 'current_branch': branch, 'branch_history': sorted(reachable)})
+
+
+@api_view(['GET'])
+def history_view(request, paper_id):
+    archive = access(request, paper_id)
+    records = archive.records()
+    try:
+        after = max(0, int(request.query_params.get('after', 0)))
+    except ValueError:
+        raise ArchiveError('Invalid history cursor')
+    eligible = records
+    if request.query_params.get('branch'):
+        reachable = ancestors(records, archive.head(request.query_params['branch'], records)['id'])
+        eligible = [r for r in records if r['id'] in reachable]
+    selected = [r for r in eligible if r['sequence'] > after][:100]
+    return Response({'items': [{k: v for k, v in r.items() if k not in ('state', 'request_hash', 'request_id')} for r in selected], 'next': selected[-1]['sequence'] if selected and any(r['sequence'] > selected[-1]['sequence'] for r in eligible) else None})
+
+
+@api_view(['GET'])
+def compare_view(request, paper_id):
+    from .comparing import compare_records
+    archive = access(request, paper_id)
+    records = archive.records()
+    by_id = {r['id']: r for r in records}
+    before, after = (by_id.get(request.query_params.get(side)) for side in ('from', 'to'))
+    if not before or not after:
+        raise NotFound('Select two retained commits from this paper')
+    response = Response(compare_records(archive, records, before, after))
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@api_view(['GET', 'POST'])
+def branches_view(request, paper_id):
+    archive = access(request, paper_id, edit=request.method == 'POST')
+    if request.method == 'POST':
+        expected, key, note = envelope(request)
+        return Response(accept_record(archive.fork(request.data.get('name'), request.data.get('base_commit'), request.data.get('from_branch', 'master'), expected, attribution(request), note, key)), status=201)
+    return Response([{'name': name, 'head': head['id'], 'sequence': head['sequence'], 'review': name.startswith('review/')} for name, head in branch_heads(archive.records()).items()])
+
+
+@api_view(['GET', 'POST'])
+def merges_view(request, paper_id):
+    archive = access(request, paper_id, edit=request.method == 'POST')
+    reviews = MergeReview(archive)
+    if request.method == 'GET':
+        return Response(reviews.list())
+    result = reviews.create(request.data.get('source_branch'), request.data.get('target_branch', 'master'), request.data.get('source_head'), request.data.get('target_head'), attribution(request), text_value(request.data.get('note'), 1000), request.headers.get('Idempotency-Key', ''))
+    return Response(accept_record(result), status=201)
+
+
+@api_view(['GET', 'POST'])
+def merge_view(request, paper_id, proposal_id):
+    action = request.data.get('action') if request.method == 'POST' else None
+    archive = access(request, paper_id, edit=request.method == 'POST' and action != 'comment')
+    if action == 'complete':
+        require_root(request)
+    reviews = MergeReview(archive)
+    if request.method == 'GET':
+        return Response(reviews.detail(proposal_id))
+    actor, note, key = attribution(request), text_value(request.data.get('note'), 1000), request.headers.get('Idempotency-Key', '')
+    if action == 'complete':
+        result = reviews.complete(proposal_id, request.data.get('expected_review'), request.data.get('expected_source'), request.data.get('expected_target'), request.data.get('confirm_review'), actor, note, key)
+    else:
+        payload = request.data.get('payload', {})
+        if not isinstance(payload, dict):
+            raise ArchiveError('Expected a structured review payload')
+        result = reviews.update(proposal_id, request.data.get('expected_review'), action, payload, actor, note, key)
+    return Response(accept_record(result))
+
+
+@api_view(['POST'])
+def change_view(request, paper_id):
+    command = request.data.get('command')
+    if not isinstance(command, dict):
+        raise ArchiveError('Expected a structured command')
+    # Binary publication can only enter through the validated upload endpoint.
+    if command.get('type') in ('manuscript', 'create'):
+        raise ArchiveError('Use the manuscript upload or paper creation endpoint')
+    archive = access(request, paper_id, edit=command.get('type') not in ('comment', 'resolve'))
+    branch = protect_branch(request, request.data.get('branch', 'master'))
+    expected, request_id, note = envelope(request)
+    record = archive.publish(expected, request_id, attribution(request), note, command, branch=branch)
+    return Response(accept_record(record))
+
+
+@api_view(['POST'])
+def manuscript_view(request, paper_id):
+    archive = access(request, paper_id, edit=True)
+    branch = protect_branch(request, request.data.get('branch', 'master'))
+    upload = request.FILES.get('file')
+    if not upload or upload.size > 12 * 1024 * 1024:
+        raise ArchiveError('Upload a PDF no larger than 12 MB')
+    data = upload.read()
+    if not data.startswith(b'%PDF-') or b'%%EOF' not in data[-2048:]:
+        raise ArchiveError('Invalid PDF header or trailer')
+    digest = fingerprint(data)
+    artifact = {'sha256': digest, 'size': len(data), 'name': Path(upload.name).name[:200], 'media_type': 'application/pdf'}
+    expected, request_id, note = envelope(request)
+    uid(request_id)
+    immutable_write(archive.path / 'artifacts' / digest, data)
+    return Response(accept_record(archive.publish(expected, request_id, attribution(request), note, {'type': 'manuscript', 'artifact': artifact}, branch=branch)))
+
+
+@api_view(['GET'])
+def artifact_view(request, paper_id, digest):
+    archive = access(request, paper_id)
+    if not any(digest in r['state']['artifacts'] for r in archive.records()):
+        raise NotFound('Artifact is not published')
+    response = HttpResponse(archive.artifact(digest), content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="manuscript.pdf"'
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@api_view(['POST'])
+def edit_preview_view(request, paper_id):
+    archive = access(request, paper_id, edit=True)
+    branch = branch_name(request.data.get('branch', 'master'))
+    _, base = base_record(archive, archive.records(), branch, request.data.get('expected_head'))
+    data = render_pdf(document(request.data.get('document')), base['state']['synthetic'])
+    response = HttpResponse(data, content_type='application/pdf')
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@api_view(['POST'])
+def edit_paper_view(request, paper_id):
+    archive = access(request, paper_id, edit=True)
+    branch = branch_name(request.data.get('branch', 'master'))
+    new_branch = request.data.get('new_branch')
+    if new_branch is None:
+        protect_branch(request, branch)
+    elif branch_name(new_branch) == 'master':
+        require_root(request)
+    expected, key, note = envelope(request)
+    result = commit_edit(archive, branch, expected, new_branch, request.data.get('document'), request.data.get('description', ''), attribution(request), note, key)
+    return Response(accept_record(result))
+
+
+@api_view(['GET', 'POST'])
+def members_view(request, paper_id):
+    access(request, paper_id, owner=True)
+    if request.method == 'POST':
+        role = request.data.get('role')
+        if role not in ('editor', 'reviewer'):
+            raise ArchiveError('Choose editor or reviewer')
+        user = get_user_model().objects.filter(username=request.data.get('username'), is_active=True).first()
+        if not user:
+            raise ArchiveError('Account does not exist; provisioning is administrator-managed')
+        old = Membership.objects.filter(paper_id=paper_id, user=user).first()
+        if old and old.role == 'owner':
+            raise ArchiveError('Owner membership cannot be replaced')
+        Membership.objects.update_or_create(paper_id=paper_id, user=user, defaults={'role': role})
+    return Response(list(Membership.objects.filter(paper_id=paper_id).values('user__username', 'role')))
+
+
+@api_view(['GET'])
+def export_view(request, paper_id):
+    bundle = access(request, paper_id).export()
+    response = Response(bundle)
+    response['Content-Disposition'] = f'attachment; filename="paper-{paper_id}.json"'
+    return response
+
+
+@api_view(['GET'])
+def schema_view(request):
+    from .schema import SCHEMA
+    return Response(SCHEMA)
+
+
+def frontend(request):
+    dist = (settings.BASE_DIR / 'frontend' / 'dist').resolve()
+    name = request.path.lstrip('/')
+    target = (dist / name).resolve()
+    if not target.is_relative_to(dist):
+        raise Http404()
+    if name.startswith('assets/'):
+        if not target.is_file():
+            raise Http404()
+        return FileResponse(target.open('rb'))
+    index = dist / 'index.html'
+    if not index.exists():
+        return HttpResponse('Build the frontend first: npm --prefix frontend run build', status=503)
+    return FileResponse(index.open('rb'), content_type='text/html')

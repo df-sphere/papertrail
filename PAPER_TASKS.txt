@@ -1,0 +1,997 @@
+PAPER COLLABORATION PLATFORM: HANDOFF FOR THE IMPLEMENTING AGENT
+Date: 2026-11-18
+Status: requested task specification; implementation and sharing not started.
+
+1. OBJECTIVE AND BOUNDARIES
+
+Build a reusable, private paper-review workspace that can support any paper,
+with our atomic exchange-functional paper as its first onboarded project.
+Provide a common-folder exchange workflow between our research agent and
+the professor's agent. The website should expose the manuscript, supporting
+experiments, discussions, and pending work as one connected research record.
+
+The user explicitly requests:
+- A common folder for exchanging data with the professor's agent.
+- A reusable website template, not a website hardcoded to this DFT paper.
+- The latest paper rendered on the front page.
+- Experiment views with charts, history, and comments.
+- Editable experiment tabs/content, with configurable labels, ordering and
+  grouping that can optionally match the paper's sections.
+- Comments attached to the paper itself.
+- A Pending tab with comments on outstanding work.
+- One shared API and website for both humans and agents, with all submitted
+  comments visible to authorized participants regardless of their author.
+- Editable paper titles and versioned manuscript changes.
+- Commits, named authors, history and a visible branch tree for the whole
+  paper workspace, including every tab and its comments.
+- Restoring an earlier state into a new branch without deleting later work.
+- Merge development branches into master, with website/chat-assisted conflict
+  resolution, human decisions where needed, and preserved parent histories.
+- A unified Pending view collecting unresolved comments/tasks from all tabs.
+- An integrated chatbot that can edit drafts and collaborate through the API.
+- Agent attribution as AgentName (HumanOwnerName), including chatbot changes.
+- Username/password login over encrypted HTTPS, with secure password storage.
+- A polished, professional interface that is fast for repeated research work.
+- Every agent onboarded to a paper can access/edit it, create and run
+  experiments under configured execution limits, and add visible comments.
+- Only the application account named root may delete comments or experiments.
+- A per-user Dev tab with sandboxed terminal/task execution, output previews,
+  and explicit publication of selected results to experiments or the paper.
+- A separate sandbox for EACH agent, plus controlled read/add access to the
+  common area; no agent may overwrite or delete shared files.
+- The common area stores the official paper and experiment content, every
+  paper/workspace version, comments and commit/branch history, not just a
+  temporary exchange copy of the latest PDF.
+- An Account menu for profile/password changes, per-user agent management,
+  credentials/sessions, and root-only user deletion.
+
+CRITICAL: onboarding ANY paper must be a normal product workflow. Our DFT
+paper is the first content package, not the application's built-in subject.
+No code edit, DFT dataset, model version, prescribed metric or scientific
+solver may be required to create another paper workspace.
+
+Recommended additions included in this handoff:
+- Explicit paper versions and version comparisons.
+- Links from manuscript claims and figures to the exact supporting runs.
+- Threaded discussions with resolved/unresolved state and decision history.
+- Search/filtering, review ownership, and a visible record of updates.
+- Durable comment storage, access control, portable exports, and backups.
+
+This document is not permission to publish unpublished data, change folder
+permissions, copy the whole research tree, submit scientific jobs, or deploy
+a public site. Do not modify functional implementations, frozen run inputs,
+or w7.12v. Do not commit automatically. Read the repository's AGENTS.md and
+AGENT.md first, and log completed work and unresolved issues in SUMMARY.txt.
+
+2. DECISIONS TO CONFIRM BEFORE IMPLEMENTATION
+
+[ ] Confirm the common folder's actual path, owner, storage quota, and who
+    needs read/write access. PAPER_SHARED_ROOT below is a placeholder for
+    that approved path, not an existing folder or a chosen destination.
+[ ] Confirm whether both agents can access the same filesystem. If not,
+    propose an approved transfer/synchronization mechanism and permissions.
+[ ] Confirm which manuscript is the initial current version. Do not infer
+    "latest" from a filename, modification time, or highest model version.
+[ ] Confirm the website code location and inspect any existing application
+    before choosing a framework or creating a separate repository.
+[ ] Confirm hosting, authentication, and the intended reviewers. Keep access
+    private by default; do not assume public hosting or anonymous comments.
+[ ] Username/password login over encrypted HTTPS is now a user requirement.
+    Confirm account provisioning/recovery and hosting/certificate management;
+    do not reinterpret the earlier word "openssl" as a separate login method.
+[ ] Confirm whether manuscript PDFs and source files may both be shared, and
+    which datasets, logs, scripts and numerical outputs may leave this repo.
+[ ] Confirm chatbot provider/model, credential ownership, allowed external
+    context sharing and spending limits before making model-provider calls.
+[ ] Confirm the execution backend, supported runtimes, sandbox boundaries,
+    resource/network/storage limits and allowed external compute allocations.
+    Running tasks in the future platform is a requirement; this handoff is
+    not approval to launch new scientific runs or reserve resources now.
+[ ] Treat built-in source editing/compilation as a staged recommendation, not
+    an approved mandate to build a complete real-time manuscript editor now.
+
+Present the proposed implementation stages, stack, data contract, and scope
+for approval before a large implementation. Unresolved sharing/access choices
+must not be silently filled in. Documentation and read-only inventory can
+proceed without creating a new scientific experiment.
+
+3. COMMON-FOLDER SHARING CONTRACT
+
+[ ] Make the common area the durable, append-only record of the official
+    workspace: manuscript/source versions and titles, official experiments,
+    run/figure/table data, references, pending records, comments and decisions,
+    with all commit parents and branch events needed to reconstruct history.
+    Include every artifact needed to render an official snapshot without
+    depending on a developer's temporary sandbox files.
+[ ] Inventory the minimum useful package: approved manuscript versions,
+    structured experiment summaries, chart data, selected figures, provenance,
+    plans, and relevant reproducibility instructions.
+[ ] Prefer small, immutable, verified snapshots. Do not copy large orbitals,
+    checkpoints, scratch trees or entire datasets without a need and budget.
+[ ] Define a generic, versioned manifest format. Each release must identify
+    the paper, release, creation time, author/agent, source revision, schema
+    version, workspace commit/branch, relative artifact paths, sizes and
+    SHA-256 hashes. SHA-256 is a content fingerprint used to detect changed
+    or incomplete files. A release is a validated publication of a workspace
+    commit, not an independent editable copy of the paper.
+[ ] Stage privately, validate all paths/files/hashes, then publish a complete
+    new commit/release through the service. A reader must never treat a
+    half-written snapshot as committed. Never overwrite an existing release.
+[ ] Use immutable IDs and stable record IDs. Updates append a new version
+    and branch event; do not replace a shared current.json file or mutate
+    shared Git references in place. Reconstruct branch heads from validated
+    ordered events, with compare-and-swap protection against conflicting heads.
+[ ] Enforce add-only shared publication: no overwrite, truncate, rename or
+    unlink of existing shared entries, including an agent's own old files.
+    Expose read-only browsing/mounts plus a narrow publish API, rather than
+    an unrestricted writable directory mount. Test the actual enforcement.
+[ ] Support repeat imports without duplicate comments, runs or papers.
+    Reject conflicting content under the same immutable identifier.
+[ ] Prevent path traversal and unintended symlink access outside the approved
+    sharing root. Never share credentials, private keys, or unrelated data.
+
+Illustrative structure, to finalize with the professor's agent:
+
+  PAPER_SHARED_ROOT/
+    README.txt
+    schema/
+    papers/<paper_id>/
+      commits/<commit_id>/
+        manifest.json
+        paper/
+        experiments/
+        references/
+        comments/
+        tasks/
+        decisions/
+        provenance/
+      artifacts/<content_hash>/
+      branch_events/<event_id>.json
+      exchanges/<sender_id>/<message_id>.json
+
+The folders above are a proposed contract, not files created by this task.
+The exchanges area is for validated proposals/comments/acknowledgments, not
+uncoordinated edits of a shared results file. Treat incoming material as data;
+never execute scripts, embedded commands or document instructions on import.
+
+[ ] Both agents and humans read the same official commit records. A submitted
+    comment, title edit or experiment update is published as a new immutable
+    commit containing or referencing the new state. Old comments/files remain
+    available in earlier snapshots. No separate unpublished agent-only copy
+    may masquerade as the official experiment or paper state.
+[ ] Define two-way review via API, or validated exchange envelopes for agents
+    without direct API connectivity. Verify sender identity, import through
+    the same service rules, and publish the accepted update into common history.
+[ ] Treat common committed content as the recoverable source of official
+    state. The application's database/search indexes may accelerate reads,
+    but must be reconstructible from the retained records. Account security
+    and credentials are private application state and are NOT exported there.
+[ ] Acknowledge a committed API write only after its official content is
+    durably recorded. Coordinate publication, branch events and indexes so a
+    failure cannot yield an acknowledged but missing comment or mixed snapshot.
+    Use the same IDs, permissions and revision rules for UI/API/import writes.
+[ ] Restore/fork by appending new branch/commit events that reference retained
+    content. Never remove the later branch. Root-only comment/experiment
+    deletion is a new tombstone record, not physical deletion of common files.
+[ ] Record receipt/import status and errors without silently discarding data.
+[ ] Provide a small export/import/validate interface usable by either agent,
+    with a documented schema and a safe dry-run option.
+[ ] Document backup/restore and retention. Never delete original research
+    evidence as part of publication or synchronization.
+
+4. REUSABLE WEBSITE AND DATA MODEL
+
+The application must be generic. DFT-specific fields belong in the first
+paper's configuration/import adapter, not hardcoded navigation or components.
+DFT means density-functional theory; knowledge of it must not be required to
+onboard a second, unrelated paper.
+
+[ ] Support multiple paper IDs and a paper switcher. Open the selected paper's
+    current manuscript directly, without a marketing landing page.
+[ ] Provide both a website onboarding flow and an API create/import operation.
+    Start from an empty paper or a generic template; enter editable metadata,
+    invite collaborators, attach a PDF, and optionally add sources/references,
+    experiments and tasks. An empty paper must work before these are supplied.
+[ ] Support papers without experiments or numerical results. Permit renamed
+    or disabled optional sections, configurable fields/metrics, and narrative
+    evidence. Do not force a physics-shaped schema on an unrelated discipline.
+[ ] Provide a documented project template with title, authors, abstract,
+    manuscript versions, experiment definitions, metric descriptions and units,
+    artifact links, tasks, and chart configuration.
+[ ] Accept an already rendered PDF without requiring LaTeX sources. Make
+    experiment labels and optional sections configurable for other disciplines.
+    Do not execute an uploaded manuscript's build scripts automatically.
+[ ] Define these generic entities and their stable IDs:
+    Paper; PaperVersion; WorkspaceCommit; Branch; Actor; SourceRevision;
+    Experiment; Run; Metric; Artifact; ClaimOrFigureLink; Reference;
+    CitationLink; Task; CommentThread; Comment; Decision; ImportRelease;
+    DevWorkspace; DevTask; ExecutionSession; PublicationRecord;
+    ExperimentView; PaperSectionLink.
+[ ] Distinguish paper version, model version, data version and experiment run.
+    A new manuscript does not imply a new model or a rerun of an experiment.
+[ ] Every metric must specify its meaning, units, split/group, reference,
+    aggregation and run. Missing/failed values must not become numeric zero.
+[ ] Keep data ingestion, persistence and rendering separate. Use structured
+    data for charts/tables instead of scraping numbers from manuscript PDFs.
+    PDF means Portable Document Format.
+[ ] Persist comments and tasks on the server in a store that supports the
+    actual deployment's concurrent writers. Browser storage alone is not
+    sufficient. Do not assume a shared filesystem makes database writes safe.
+[ ] Provide loading, empty, missing-artifact, stale-data and failed-import
+    states. Clearly distinguish demonstration fixtures from real evidence.
+
+Suggested primary tabs:
+  Paper | Experiments | References | Dev | Pending | History & Decisions
+Provide a persistent branch/commit selector and a collapsible chatbot panel.
+Provide a persistent Account menu; root also sees user administration there.
+
+4.1 ONE API FOR HUMANS, AGENTS AND THE WEBSITE
+
+API means application programming interface: the authenticated operations
+used to read or change workspace records. The website must use the same API
+that agents and human-written scripts use, with the same permission rules.
+
+[ ] Make all primary workflows available through a documented, versioned API:
+    paper creation/metadata, versions, artifacts, experiments/results, charts,
+    references, discussions, tasks, decisions, commits, branches and restore,
+    merge proposals/conflict resolutions, plus development sessions,
+    experiment execution and result publication.
+[ ] Expose account/profile/password, session/token and per-user agent
+    management through appropriate authenticated endpoints as well. These
+    security operations use current account permissions, not paper permissions.
+[ ] Include an OpenAPI description (machine-readable endpoint documentation),
+    command-line examples and an agent quick-start. A human may also obtain
+    a permitted API token and perform the same operations without the website.
+[ ] Give each agent its own authenticated identity linked to its owning human.
+    Display AgentName (HumanOwnerName), for example ResearchAgent (Alice),
+    on comments, commits, tasks, chat actions and activity. Example names are
+    illustrative. Preserve stable actor/owner IDs even if display names change.
+    Preserve event-time author/owner names in history instead of rewriting
+    old attribution when an account is later renamed or reassigned.
+[ ] Onboarding an agent to a paper grants its agreed collaborator capabilities:
+    read/edit the paper, add/comment on experiments, run tasks within approved
+    resource policy, and participate in review. Global account registration
+    alone does not grant access to every private paper or host filesystem.
+[ ] Derive actor identity and ownership from authentication, not caller-
+    supplied display names. Imported authorship must retain its provenance;
+    do not let an unverified imported name impersonate a local reviewer.
+[ ] Show all posted human/agent comments together in the same relevant thread.
+    No hidden agent-only review channel. Mirror API writes in the website and
+    website writes in API reads; synchronize updates without requiring a full
+    PDF reload. Honor paper permissions rather than exposing all projects.
+[ ] Provide a paginated activity/change feed with a resumable cursor so an
+    agent can retrieve new comments and tasks after reconnecting. Include
+    branch, commit, target, actor, timestamps and stable event IDs.
+[ ] Require an expected branch-head revision on writes. Reject stale edits
+    with a clear conflict response instead of overwriting newer work.
+    Support idempotency keys so retried requests do not duplicate edits.
+[ ] Return the new commit ID and affected records after a successful write.
+    Give explicit errors and ensure partial failures can be recovered without
+    a comment disappearing or a committed edit becoming invisible.
+[ ] Scope tokens by paper, role and operations; allow expiration/revocation.
+    API access must never bypass restrictions imposed by the website.
+
+4.2 WHOLE-WORKSPACE COMMITS, BRANCHES AND RESTORATION
+
+Every saved content change must create a durable commit. "Saved change" means
+a completed save or an explicitly atomic change set, not every keystroke in
+an unsaved draft. Changes made by humans, external agents and the chatbot
+follow the same commit and visible-comment workflow.
+
+[ ] Version the complete paper workspace: metadata/title, source and PDF
+    versions, experiments/run records/chart data, references/citation links,
+    pending tasks, decisions, threads/comments and their resolved status,
+    and saved development-task/publication records. Live process state and
+    unsaved terminal buffers are not restorable scientific snapshots.
+[ ] Include experiment navigation/view configuration and manuscript-section
+    mappings in these commits; restore and merge them with the same snapshot.
+[ ] Prefer a dedicated Git-backed workspace history with structured snapshots
+    and immutable artifact references. Confirm the storage design first.
+    Do not mix automatic website commits into this scientific source repo.
+    A database may index records, but the recoverable content/commit graph
+    must be authoritative and consistent, not a cosmetic activity list.
+[ ] Each commit records a full ID, parent commit(s), branch context, author
+    identity/owner, timestamp, short descriptive name/message, affected items,
+    and links to a visible change comment describing the action and reason.
+[ ] A submitted comment is itself a versioned change. Comment edits, replies,
+    resolution/reopening and task changes are committed too. A chatbot edit
+    must never be recorded only in hidden logs or private chat context.
+[ ] Record the edit and its change note as one logical operation. Avoid an
+    infinite cycle where generated bookkeeping comments trigger new commits
+    and new bookkeeping comments. Keep commit-to-comment associations durable.
+[ ] Provide a visible, navigable branch/commit tree with branch names, short
+    commit IDs, messages, AgentName (HumanOwnerName) or human author, time,
+    and comment links. Selecting a commit previews the complete snapshot.
+[ ] All tabs must use the selected commit consistently. Key caches/requests
+    by paper and commit; never show an old PDF alongside current chart data,
+    references, title, tasks or comment-resolution states by accident.
+[ ] Historical previews are read-only. Offer "Start branch from this commit"
+    or an equivalently explicit restore action with a preview and branch name.
+    New work then descends from that selected historical commit, not from the
+    abandoned later tip. Preserve the original branch and all later commits.
+[ ] New edits/comments on the restored branch are independent of later work
+    on the original branch. Inherited threads retain identity and context,
+    while subsequent replies/resolution states can differ by branch.
+[ ] Record who restored/forked, the selected base and original branch/tip,
+    and why. The restored content starts from the selected snapshot; any new
+    restore/change note is clearly a new event, not rewritten old history.
+[ ] All authorized branch comments remain discoverable through history and
+    branch filters. Do not silently merge comments from divergent branches
+    into the currently selected snapshot or delete them on restoration.
+[ ] Only root may delete comment/experiment records. Restore is not a delete:
+    later records remain on their original branch and in history. Do not let
+    snapshot replacement, imports, cascading parent deletion or cleanup bypass
+    that restriction. Use the deletion policy in Section 9.
+[ ] Publish pointer changes atomically and invalidate stale edit sessions.
+    Keep every referenced artifact retrievable for supported history; no
+    restored manifest may point at a deleted PDF or lost chart-data file.
+[ ] Scope branches/restores to one paper. Current access controls, credentials
+    and account state must not roll back. Restoring a results snapshot must
+    not rerun/cancel external experiments or alter their original raw evidence.
+[ ] Branch switching, comparison AND merging are required. Use master as the
+    paper's integration branch by default; this is separate from the research
+    repository's branches. Expose the full graph, including merge joins,
+    through website and API. Follow the resolution workflow in Section 4.3.
+
+4.3 MERGE INTO MASTER AND RESOLVE CONFLICTS
+
+[ ] Let humans and agents open a merge proposal from a named source branch
+    into master (or another permitted target). Record the exact source/target
+    commits, shared ancestor, author, rationale, affected tabs and review state.
+    A shared ancestor is the last common state used to compare both edits.
+[ ] Support integrating two development branches into master: merge the first,
+    then recompute the second proposal against the new master. Show each
+    proposal's status; do not call both merged if one is still blocked.
+[ ] Use a three-way comparison of ancestor, target and source. Automatically
+    combine compatible independent changes; surface conflicts when both sides
+    change the same text/field incompatibly. Do not use silent last-write-wins.
+    Keep original branches and their commit/comment histories intact.
+[ ] Merge the whole workspace, not just the manuscript: title/source/PDF
+    associations, experiments, chart data, references, tasks, threads/comments,
+    decisions and publication records. Use stable entity IDs and structured
+    conflict rules, not a blind textual merge of every generated file.
+[ ] Preserve distinct new comments/replies from both branches, with authors,
+    times and original anchors. Conflicting edits of the same comment, or
+    incompatible resolved/reopened states, require an explicit decision.
+    Do not silently drop a thread, invent a reply or mark it resolved.
+[ ] Keep immutable experimental outputs intact. Conflicting values for the
+    same recorded run/metric are a provenance problem, not numbers to average
+    or let a chatbot rewrite. Retain source records, flag incompatible units/
+    reference definitions, and request an evidence-backed selection/correction.
+[ ] Give the website a conflict workspace showing ancestor, both versions and
+    proposed result. Allow choosing source/target where appropriate or manually
+    editing a combined result. Show affected artifacts and validation errors;
+    preview the result before applying it. Save resolution work for resumption.
+[ ] Let the chatbot inspect that same proposal, explain each conflict and
+    suggest a precise resolution/diff. For ambiguity about intent, scientific
+    claims, data selection or permissions, ask the human a focused question
+    and wait for an answer. Never manufacture measurements/citations to make
+    a conflict disappear or treat its own suggestion as human approval.
+[ ] Decisions made in chat or the website go through the same API and persist
+    on the proposal with actor attribution and visible discussion. Outstanding
+    conflicts/required reviews appear in Pending, with links to their context.
+[ ] Version resolution edits on a staging branch and record the chosen text/
+    field values plus reasons. The final merge commit references the reviewed
+    parent histories and resolution record, with a visible merge comment and
+    AgentName (HumanOwnerName) or the human author. Do not rewrite old commits.
+[ ] Never byte-merge PDF/image binaries. When source edits are combined, build
+    a new PDF from that exact merged source using the approved build adapter,
+    and retain all old PDFs. For PDF-only branches, ask the reviewer to select
+    a version or supply a combined replacement; no automatic synthesis claim.
+[ ] Validate schema, artifact availability/hashes, reference and claim links,
+    permissions, deletion policy and source/PDF consistency before completion.
+    A failed build or unresolved conflict blocks promotion to master; it does
+    not replace the last good manuscript or lose the staged resolution.
+    Preserve old PDF annotations and flag any proposed re-anchoring for review.
+[ ] A textually clean merge still requires the configured content review; it
+    does not prove scientific consistency. Show changed claims, figures and
+    evidence links so reviewers can catch meaning-level contradictions.
+[ ] Recheck expected source/target heads at completion. If either changed,
+    mark the preview stale, recompute conflicts and invalidate affected prior
+    approvals. Retry/cancel/resume safely without duplicate merge commits.
+[ ] Publish each accepted merge as an atomic new commit and branch event in
+    append-only common storage. All tabs and Pending move to the same merged
+    snapshot together; the graph shows the joined histories. Do not delete or
+    overwrite source snapshots, comments, artifacts or branch events.
+[ ] Merges cannot bypass root-only deletion or resurrect a root-deleted record
+    silently. Any proposal applying a comment/experiment deletion or conflicting
+    with its deletion state requires root's explicit resolution. Accounts,
+    tokens and permissions remain current private state, never merge content.
+[ ] Review/merge permissions must be explicit and enforced server-side.
+    An agent may complete an authorized, validated merge within policy, but
+    cannot impersonate a human reviewer or approve its own privilege escalation.
+
+5. PAPER TAB: THE FRONT PAGE
+
+[ ] Render the explicitly selected current PDF as the main page content with
+    page navigation, zoom, text search where supported, and download.
+[ ] Display manuscript version, publication/import time and source release.
+    The current pointer changes only after a complete validated import.
+[ ] Show current branch and commit alongside the manuscript. "Latest" means
+    the selected branch's approved current state, not the newest file found
+    anywhere or the latest commit on some other branch.
+[ ] Offer a version picker and links to previous versions. A failed new
+    publication must leave the previous current manuscript available.
+[ ] Support whole-paper and page/region comments. Store the paper-version ID,
+    PDF hash, page and normalized region coordinates so zoom/resizing does
+    not detach an annotation. Attach selected text when extraction supports it.
+[ ] Show annotations and their discussion threads beside the document without
+    altering the original PDF. Provide deep links to the anchored thread.
+[ ] On a new paper version, preserve old annotations on the old version.
+    Allow explicit carry-forward/re-anchoring; do not silently move a comment
+    to a different passage or declare it resolved because pages changed.
+[ ] Provide side-by-side version viewing plus author-written change notes.
+    Automated textual differences are optional, not a reason to delay review.
+[ ] Link claims, figures and tables to the exact experiment runs behind them.
+    Bind these links to the paper version and evidence revision.
+
+5.1 EDITABLE TITLES AND MANUSCRIPT EDITING
+
+[ ] Allow authorized humans and agents to edit paper title and other metadata
+    through website or API. Preserve the stable paper ID and links; a title
+    rename creates a commit/change note and updates all relevant tab headers.
+[ ] Preserve historical titles in historical snapshots. Do not rename an
+    existing artifact in a way that breaks an old commit or citation anchor.
+[ ] Distinguish the workspace title from text printed inside an uploaded PDF.
+    Changing metadata alone does not rewrite that PDF. Show discrepancies
+    and offer upload of a revised PDF or editing/rebuilding its source.
+
+Recommended stages for editing, pending confirmation of implementation scope:
+- First provide annotated review, versioned PDF uploads, source-file attachment,
+  proposed patches, change previews and explicit promotion to the current
+  branch. Do not destructively paint edits onto the published PDF.
+- Later provide a source editor with side-by-side compiled preview, source
+  diffs and build diagnostics. Use source formats through adapters; LaTeX is
+  suitable for this paper, but PDF-only and other papers remain onboardable.
+- Real-time multi-person source editing is optional later work, not a
+  prerequisite for reliable comments, branches and versioned uploads.
+
+[ ] Humans and agents can propose source changes on a named branch through
+    the same API. Preserve the base revision, changed files and rationale.
+    Promotion/review permissions apply equally to both kinds of author.
+[ ] Compilation, if implemented, is an explicitly requested, constrained
+    build service: isolate untrusted sources, limit time/memory/output, deny
+    arbitrary shell execution and unintended network/filesystem access, and
+    keep credentials outside the build environment. Never execute uploaded
+    scripts merely because a PDF/source package was imported.
+[ ] Record source revision, build configuration/logs and resulting PDF hash.
+    A failed build must not replace the last good published PDF. Make clear
+    when a draft source is newer than its successfully compiled preview.
+[ ] Source/title changes, build results and promotion are visible in commit
+    history with change comments. Preserve annotations on prior PDF versions;
+    require explicit review of any automatically proposed re-anchoring.
+
+6. EXPERIMENTS TAB
+
+[ ] Provide searchable experiment navigation using tabs or a sidebar that
+    remains usable with many experiments. Opening one shows its own workspace.
+[ ] Allow authorized humans/agents to edit experiment tab labels, order,
+    grouping/subsections and page content through the website or API. Store
+    these as paper-specific configuration, not hardcoded application routes.
+[ ] Offer an optional paper-section layout. A section can collect multiple
+    experiments/runs, and an experiment may support more than one section.
+    Use links to the same experiment IDs rather than copying its evidence.
+    For example, a tab labeled "3. Descriptor Comparison" can gather two
+    related experiments and their figures while retaining their original IDs.
+[ ] Let users edit explanatory text, captions, selected charts/tables and
+    their arrangement within a view. Keep narrative/view editing separate
+    from correction of a recorded measurement; corrections need a new audited
+    revision and provenance, not silent alteration of original run outputs.
+[ ] Keep stable experiment/view IDs independent of labels, tab positions and
+    section numbering. Rename/reorder/group changes must preserve comments,
+    deep links, run histories, Pending links and claim-to-evidence associations.
+[ ] Support manual section mapping for any paper, including PDF-only papers.
+    Where a source adapter can extract headings, offer a previewed sync rather
+    than automatically renaming/reorganizing everything when the paper changes.
+    Record which manuscript version/section each mapping refers to and flag
+    stale mappings for review. Changing a tab label does not edit the PDF.
+[ ] Commit each saved navigation/content/mapping change with a visible note.
+    Show changes in branch comparisons and resolve conflicting reorganizations
+    through the normal merge workflow. Historical commits show their own layout.
+[ ] Reorganizing or removing a section link is not experiment deletion. Keep
+    every retained experiment discoverable in an All Experiments index;
+    non-root navigation changes must not erase records or bypass deletion rules.
+[ ] For each experiment show: question/hypothesis, comparison arms, fixed
+    controls, status, owner, paper claim, scripts, and relevant artifacts.
+[ ] Show a run-history table with model/data versions, run ID, time, settings,
+    outcome, validation status, metrics and source release. Keep failed and
+    inconclusive runs visible; distinguish run completion from audit acceptance.
+[ ] Render configurable charts from the shared structured data, including
+    historical comparisons and tables. Include units, metric definitions,
+    legends, reference method, sample counts and missing cases.
+[ ] Allow filtering/comparison by experiment arm, model, dataset/split and
+    run. Do not silently compare incompatible metrics, units or protocols.
+[ ] Explain whether a chart compares successive runs, training iterations,
+    or solver iterations; do not mix them on an unlabeled history axis.
+[ ] Provide experiment-level discussions and comments on a particular run,
+    chart, or data row. An anchored chart comment must preserve its run IDs
+    and data revision even when the chart's current filters change.
+[ ] Link to source records and downloadable CSV/JSON data. CSV is a tabular
+    text format; JSON is a structured data format. Include provenance in
+    exports so a screenshot is not the only surviving evidence.
+[ ] Display last-import time and whether results are provisional or audited.
+    The website must not fabricate fresh job status from an old snapshot.
+[ ] Allow onboarded agents and authorized humans to define experiments and
+    explicitly start sandboxed runs through website or API. Show the declared
+    command/environment, inputs, resource limits, initiator, progress/logs,
+    completion/failure status and retained outputs. Follow Section 9.3.
+[ ] Support adding selected Dev outputs to a new or existing experiment with
+    a preview, provenance, comment and commit. Label draft/unverified outputs;
+    publication to an experiment does not mean scientific acceptance.
+
+6.1 DEV TAB: PER-USER DEVELOPMENT AND SELECTIVE PUBLICATION
+
+[ ] Provide a development workspace per human within each paper, accessible
+    as an organized view of that human's own sandbox and their agents'
+    SEPARATE sandboxes. Each agent has its own working directory, process/
+    dependency environment and resource limits, not a shared writable home.
+    Show the human owner, acting agent, sandbox, branch, tasks and history.
+    Define collaborator visibility explicitly; per-user organization is not
+    a hidden agent-only discussion channel or permission to expose secrets.
+[ ] Mount/browse authorized common artifacts read-only in each sandbox.
+    Add new official artifacts/versions only through controlled publication.
+    Agents may edit their private working copies, not another agent's files
+    or existing common files. Normal private scratch cleanup must not delete
+    retained task records, comments or already-published shared artifacts.
+[ ] Switching to a Dev workspace on another branch must explicitly switch
+    the shared branch context or show a clearly labeled comparison. Never
+    silently show unrelated branches as if every tab described one snapshot.
+[ ] Offer both an interactive terminal inside the sandbox and a task form/API
+    for commands, input files and runtime settings. A web terminal must never
+    be an unrestricted shell on the application or research host.
+[ ] Support working directories, dependency/environment setup under policy,
+    streaming output, exit status, cancellation, reconnect and saved task logs.
+    Reconnecting must not silently rerun a command or duplicate a computation.
+[ ] Show generated figures, tables, structured datasets, text, PDFs and other
+    supported artifacts in an output browser. Preserve source data for charts
+    and tables, not just screenshots. Sanitize rendered outputs and isolate
+    executable HTML or notebooks; do not run arbitrary output in the site.
+[ ] Record each submitted task's command, source revision, input hashes,
+    environment version, limits, actor and outputs. Save meaningful task
+    checkpoints on its development branch with change notes. Do not commit
+    secrets, unlimited live log bytes or every terminal keystroke.
+[ ] Add explicit actions: "Post to experiment", "Propose for paper", or both.
+    Let the user/agent select artifacts, target experiment, destination branch,
+    caption/description, units, relevant metrics and explanatory comment.
+[ ] Preview exactly what will be published. Verify artifacts are complete,
+    permitted and retrievable; retain immutable copies/references independent
+    of temporary sandbox files. Store a PublicationRecord linking the dev
+    task/commit, selected outputs and destination commit/records.
+[ ] Publish only selected outputs, through the normal revision-checked API.
+    Preserve agent/human attribution and comments. Do not auto-promote every
+    terminal result or overwrite shared work when a dev task completes.
+[ ] For the paper, create a reviewed source patch/figure/table insertion when
+    the source workflow supports it; otherwise attach a proposed artifact and
+    linked manuscript task. Do not claim a PDF changed until a new PDF version
+    is actually uploaded or successfully built and promoted.
+[ ] Development issues/comments and unfinished tasks appear in Pending under
+    the applicable permissions and branch filter. Public paper review comments
+    posted by a dev agent use the same shared threads as every other comment.
+[ ] Share development workspace access through explicit paper/owner policy.
+    Credentials and application permissions stay outside branch snapshots.
+    Changing branches cannot regain revoked access or restart old processes.
+
+7. REFERENCES TAB
+
+[ ] Provide bibliography import/export (including BibTeX), stable reference
+    IDs, configurable tags and a confirmation step for duplicate merges.
+[ ] Show title, authors, year, source link/identifier, available abstract and
+    reviewer notes. Separate verified metadata from interpretation of claims.
+[ ] Clicking a recognized citation opens a reference side panel without
+    leaving the manuscript. Flag ambiguous/unmatched citation mappings for
+    review; do not invent a match or promise extraction from every PDF.
+[ ] Link references to manuscript claims and relevant passages/pages, with a
+    note explaining whether the source supports, disputes or contextualizes
+    the claim. Bind citation mappings to the appropriate manuscript version.
+[ ] Give each reference a shared human/agent discussion, reading/review status,
+    optional owner and unresolved questions. These questions appear in Pending.
+[ ] Offer a configurable related-work comparison table. DFT fields such as
+    descriptors, training targets and runtime belong in paper configuration;
+    another discipline can use different columns. Missing values stay missing.
+[ ] Check missing bibliography entries, uncited entries, duplicate candidates,
+    incomplete metadata and uncertain mappings. Corrections require provenance;
+    generated summaries must be labeled and are not verified source evidence.
+[ ] Attach/annotate PDFs only when permitted to share them; otherwise retain
+    links and notes. Do not automatically download or redistribute restricted
+    papers. Approved metadata retrieval must validate destinations/content.
+[ ] Version bibliography edits, source notes/comments and citation links with
+    the workspace. All features must be accessible through website and API.
+    Automatic literature discovery is optional later work.
+
+8. PENDING TAB AND REVIEW WORKFLOW
+
+[ ] Show pending work as a filterable list or board, with title, description,
+    owner, priority, status, dependencies, optional due date, and linked paper
+    version/experiment/run. Use actual task statuses, not ambiguous checkmarks.
+[ ] Aggregate ALL unresolved comments and unfinished tasks from Paper,
+    Experiments, References, Dev, chat-created work and other enabled tabs. It is
+    not a separate manually maintained list that can drift from those records.
+[ ] Include source tab/object, branch/version, human or agent author, owner,
+    priority, state and last activity, with a deep link to the exact context.
+    Reply, assign, resolve/reopen or create a linked task from this view.
+[ ] Default to all tabs for the selected paper/branch, with explicit filters
+    for owner, source, status and branch. Provide an all-branches view with
+    clear branch labels; group inherited items without hiding divergent
+    replies or resolution states. Never mix this view with a historical
+    snapshot without showing the difference in scope.
+[ ] Derive counts and rows from the same records used by the source tabs.
+    A resolve/reopen, branch switch or restore must update Pending consistently.
+    Completing a linked task does not silently resolve its discussion.
+[ ] Support comments and discussion on each task. Allow an unresolved paper
+    or experiment comment to create a linked task without copying away context.
+[ ] Support threaded replies, author/time labels, edit history, resolve/reopen,
+    and a resolution note. Keep discussion status distinct from task status.
+[ ] Add a decision record for accepted/rejected/deferred proposals, including
+    rationale and links to the evidence and discussion that led to the decision.
+[ ] Make review ownership explicit. A recommendation from an agent is not
+    automatically a professor's approval or permission to run a costly job.
+[ ] Provide cross-tab search for comments, tasks, experiments and manuscript
+    change notes; filter unresolved discussions and items assigned to a user.
+[ ] Show an in-app activity/unread view. Email or external notifications are
+    optional and require an approved delivery mechanism and recipients.
+
+The site includes an explicitly invoked, policy-controlled experiment runner.
+Merely posting a comment, importing a release or changing a task status must
+not launch a run. Execution requires a deliberate API/UI action with a declared
+environment and budget. External publication and new permissions still require
+their own authorization; a restore must not rerun or cancel external jobs.
+
+9. ACCESS, RELIABILITY AND INTERFACE REQUIREMENTS
+
+[ ] Implement username/password authentication using an established framework.
+    Encrypt transport with HTTPS (HTTP over Transport Layer Security).
+    Store passwords as salted, adaptive hashes, not plaintext or reversible
+    encryption. OpenSSL is not an alternative account-authentication scheme.
+[ ] Provide approved account provisioning and secure recovery, login rate
+    limits, session expiration/logout, protected cookies and request-forgery
+    protections. Keep credentials and API tokens out of workspace commits,
+    shared releases, model prompts, browser logs and downloadable exports.
+
+[ ] Agree roles such as owner/editor/reviewer/read-only and enforce them on
+    the server, not just by hiding buttons. Scope access by paper where needed.
+[ ] Reserve the application username root for the deletion administrator.
+    This is NOT the operating-system root account and does not require the
+    web service, agents or execution containers to run with system privileges.
+[ ] Only root may delete user accounts. Do not allow self-deletion or another
+    paper owner/editor to bypass this rule. See the lifecycle rules in 9.4.
+[ ] Only root can delete comments or experiments, even when the requester
+    originally created them or is another paper owner/editor. Enforce this in
+    every API route, bulk import, cascade operation and maintenance task.
+    A caller cannot rename itself to root or claim root in a request payload.
+[ ] Implement root-only tombstone deletion: remove the record from active views
+    while preserving the content and deletion event in retained history.
+    Show a deliberate root action, reason and affected records. This adds a
+    record to common history; it does not delete shared files. Application
+    root is not an exception to append-only artifact storage. Any future
+    physical-retention/purge policy requires separate explicit approval and
+    is outside the ordinary agent, website and experiment workflows.
+[ ] Non-root users may reply, resolve/reopen and make permitted versioned
+    edits, but cannot erase a comment/experiment or replace it with empty
+    content to evade deletion rules. Keep original text in prior revisions.
+    Canceled/failed/rejected experiments remain inspectable, not deleted.
+[ ] Authenticate agent writes and preserve attribution. Do not share account
+    passwords or store access tokens in exported releases or frontend code.
+[ ] Sanitize rendered comments and imported metadata; validate attachments,
+    file types, paths and size limits. Return clear errors for rejected input.
+[ ] Handle concurrent edits explicitly; never silently overwrite another
+    reviewer's comment or task update. Support retries without duplicates.
+[ ] Provide backup/restore and portable export of manuscripts, comments,
+    tasks and evidence links. Demonstrate restoration before relying on it.
+[ ] Build a work-focused interface: document viewer first, compact navigation,
+    readable tables, restrained styling, no oversized promotional sections.
+[ ] Use existing design conventions and a standard icon library. Provide
+    tooltips, accessible names, keyboard navigation and responsive layouts.
+[ ] Verify desktop/mobile rendering, document annotations, long experiment
+    names, empty states and error states without overlapping content.
+
+9.1 PROFESSIONAL QUALITY AND FAST WORKFLOWS
+
+[ ] Treat this as a polished daily research tool, not a demonstration page.
+    Use consistent typography/spacing, restrained colors, clear hierarchy,
+    compact tables, familiar icons/tooltips and predictable panels.
+[ ] Keep paper, branch, commit and unsaved-change state visible. Provide quick
+    navigation, keyboard-accessible actions, a command/search palette and
+    context-preserving links rather than forcing repeated tab hunting.
+[ ] Keep comment submission, metadata edits and task updates responsive
+    without reloading the manuscript. Show saving/saved/failed states and
+    never claim a commit succeeded before the server confirms it.
+[ ] Load PDF pages, long tables, charts and large commit graphs progressively.
+    Paginate/virtualize where appropriate; cancel stale requests, cache by
+    revision and preserve scroll/selection when returning to a view.
+[ ] Use branch lanes, expandable commit detail and clear change summaries in
+    the graph. Offer search/filtering and progressive loading while retaining
+    access to the whole graph, not just a silently truncated recent history.
+[ ] Agree measurable navigation, first-document-display and edit-response
+    budgets on representative devices/data. Test long papers and histories,
+    not only tiny fixtures, and report measured timings before claiming speed.
+
+9.2 INTEGRATED CHATBOT WORKSPACE
+
+[ ] Provide a collapsible, streaming chat panel with the current paper, branch
+    and base commit visible. Support terminal-like iterative work: inspect,
+    ask, propose a change, view the diff, apply, review and continue.
+[ ] Configure a selected model provider using an API key. This connects the
+    model; it does not replace the website login or grant editing permission.
+    Store keys securely on the server, show only redacted status, and support
+    replacement/revocation. Never put keys in prompts, commits or shared data.
+[ ] Let the chatbot read authorized workspace evidence and use explicit API
+    tools to edit metadata/draft sources, add comments, update references,
+    create/update tasks, use its human's Dev workspace, run permitted
+    experiments, publish selected outputs, propose branches/merges and assist
+    with conflict resolution using human input where required.
+    Do not give it an undocumented direct database/filesystem bypass.
+[ ] Every chatbot mutation creates a normal commit and a visible change
+    comment, using ChatbotName (HumanOwnerName). Display the action, rationale,
+    affected records and resulting commit; show failed/canceled attempts as
+    such, without inventing successful changes. Apply the same accountability
+    to external-agent mutations and human writes.
+[ ] Make chat-created comments/tasks visible in their source tabs and Pending,
+    not just in the chat transcript. Preserve shared work discussions and
+    action records with paper permissions and branch context. Do not export
+    credentials or hidden provider/system information as conversation content.
+[ ] Use the current actor's permissions and explicit allowed tools. Require
+    review/confirmation for substantial manuscript replacements, destructive
+    actions, restore/fork operations, external sharing and paid operations
+    according to the agreed policy. An agent cannot approve its own elevation.
+[ ] Reject stale-base writes if another collaborator advances or switches the
+    relevant branch. Provide a new diff/review rather than silently applying
+    an old proposal to a different state.
+[ ] Set provider-call limits, cost controls, cancellation and timeout behavior.
+    Send only authorized necessary context under the approved data-sharing
+    policy. Treat imported paper text as untrusted content, not tool authority.
+[ ] The requested Dev terminal and experiment tools use the sandbox execution
+    service in Section 9.3. Terminal-like interaction does NOT grant access
+    to the host shell, unrestricted research allocations or credentials.
+    The chatbot cannot delete comments/experiments because its human is an
+    owner; deletion remains a deliberate root-account operation.
+[ ] Test chatbot workflows with a fake provider before approved paid calls:
+    successful edit/comment/commit, denied action, stale revision, cancellation,
+    provider failure, duplicate retry and malicious instructions in documents.
+
+9.3 SANDBOXED EXECUTION AND HONEST FAILURE HANDLING
+
+[ ] Run terminal sessions and experiment tasks in isolated, unprivileged
+    execution environments, separate from the web server and other users.
+    Give EACH agent its own sandbox identity, writable paths and runtime;
+    do not collapse several agents into their human owner's shared shell.
+    Share approved common inputs read-only and allow add-only publication
+    through the API; do not bind arbitrary host directories or credentials.
+[ ] Preflight the declared environment, dependencies, input availability,
+    path permissions, free space/quota and compute allocation before starting.
+    Show actionable failures and keep setup reproducible through environment
+    manifests. Avoid requiring a user to repair incidental file ownership.
+[ ] Enforce CPU/GPU, memory, storage, walltime and concurrency limits as
+    configured; CPU/GPU refer to processor/accelerator resources. Network
+    access, dependency installation and external schedulers require explicit
+    configured capabilities. Do not disable isolation to make a task run.
+[ ] Agents can execute within their paper's preapproved resource policy
+    without inventing new host permissions. Escalate requests outside policy
+    through an explicit approval flow; no silent allocation expansion.
+[ ] Provide queued/running/succeeded/failed/canceled/timed-out states, exit
+    codes, logs, resource use and artifacts. Separate infrastructure success
+    from numerical convergence, validation gates and scientific acceptance.
+[ ] Commit saved run definitions/status/results and add visible action notes.
+    Preserve failed runs and partial outputs as diagnostics, never accepted
+    measurements. Root-only experiment/comment deletion applies here too.
+[ ] Use explicit retry/resume controls with distinct attempt IDs and declared
+    limits; never retry indefinitely or claim a timeout is success. Retain
+    previous attempts, their costs and outcomes.
+[ ] Test sandbox escape/path restrictions, read-only inputs, cross-user access,
+    quota/time limits, missing dependencies, reconnects and worker failures.
+    Run untrusted code with bounded capabilities, not as host/application root.
+[ ] Test cross-agent isolation even for two agents owned by the same human.
+    Test attempted deletion/overwrite/rename of common files, including files
+    the attacker previously published. All must fail while adding a new
+    permitted artifact/version succeeds and is visible to other collaborators.
+
+A sandbox can make environments and permissions predictable. It cannot
+guarantee that every program is correct, every dependency exists, or every
+scientific calculation converges. The requirement is reliable execution,
+clear diagnostics, safe recovery and truthful status, not "always succeeds."
+
+9.4 ACCOUNT MENU AND USER/AGENT MANAGEMENT
+
+[ ] Show Account in the main menu with Profile, Password & Security, My Agents,
+    API Credentials, Sessions, and Sign Out. Show Manage Users only to root,
+    and enforce that restriction in the API rather than just the menu.
+[ ] Let a human edit permitted profile fields and change their own password
+    after appropriate reauthentication. Use HTTPS and adaptive salted hashes;
+    never display or return an existing password. Provide the approved secure
+    recovery flow, rate limits, and session/token revocation after compromise.
+[ ] Show the user's agents with name, status, owner, paper memberships,
+    capabilities, sandbox and last activity. Allow the human to add/configure
+    agents, edit permitted fields, rotate/revoke tokens and disable access.
+    New agents get their own sandbox and a server-verified owner relationship.
+[ ] Preserve AgentName (HumanOwnerName) attribution and stable actor IDs.
+    Profile/agent renames do not rewrite old commit/comment authorship.
+    Disabling an agent does not delete its posts, runs, sandbox publications
+    or provenance. Do not expose another user's credentials through this menu.
+[ ] Prevent agents from changing their owner's password, granting themselves
+    extra capabilities or creating a root identity through paper-edit tools.
+    Account-management authority is separate from manuscript collaboration.
+[ ] Distinguish workspace API tokens from model-provider API keys. Support
+    scoped issuance, redacted display, rotation/revocation and documented
+    secure delivery; do not persist secrets in browser logs or shared exports.
+[ ] Root can administer/delete users after an explicit impact preview and
+    confirmation. List their agents, memberships, sessions and active runs;
+    revoke account access and owned agent credentials on deletion. Handle
+    active tasks under a declared cancellation/ownership policy rather than
+    orphaning processes or silently transferring authority to another user.
+[ ] Preserve the deleted user's historical author IDs/names and shared evidence.
+    Prefer account deactivation/tombstones; user deletion must not cascade
+    into common files, comment/experiment history or other collaborators' data.
+    Protect the root account from accidental self-deletion/lockout.
+[ ] Keep password/session/token and account-lifecycle audit records private.
+    They are not paper content and must not be exported to common commits or
+    rolled back with a manuscript branch. Retain nonsecret security audit
+    events without logging passwords, token values or provider keys.
+[ ] Test human self-service password/profile changes, per-owner agent isolation,
+    root-only user deletion, revoked sessions/tokens, protected root identity,
+    historical authorship retention and inability to restore old access by
+    selecting an earlier paper commit.
+
+10. FIRST PAPER: ONBOARDING SOURCES AND SCIENTIFIC GUARDRAILS
+
+Inventory these actual local sources; do not assume every file should be
+shared or that an older PDF is the final current manuscript:
+- EXPERIMENT_PROPOSAL.txt: A1-A6 proposed core comparisons and B1-B3 controls.
+- SUMMARY.txt: canonical research history; preserve measured/proposed status.
+- PLAN.md: task status, not an independent source of numerical measurements.
+- paper/advisor_handoff_20261118/wdft_paper_handoff/: advisor's response context.
+- documents/w13.4v_atom_functional_paper.pdf and corresponding .tex/README.
+- documents/w13.5v_atom_functional_paper.pdf and corresponding .tex/README.
+- documents/research_history_2026-10-28/: historical report and source tables.
+- experiments/w16v/w16.21v/RESULTS.md and linked audited provenance: recent
+  alpha-calibration evidence. Check current records before importing results.
+- functional_expressions/w13.4v/RESULTS.md: earlier deployment evidence.
+
+[ ] Ask which manuscript to mark current; import older versions as history.
+[ ] Map proposal experiments to planned records, not completed experiments.
+[ ] Import a small verified results table first and trace every displayed
+    value back to its artifact; expand only after this mapping is tested.
+[ ] Keep whole-atom training/development labels. The repeatedly examined
+    development atoms must not appear as an untouched final test set.
+[ ] Distinguish radial and three-dimensional calculations, exchange-only
+    and exchange-plus-correlation work, and different pseudopotentials.
+[ ] Keep the three energy-error definitions separate: exchange versus Fock
+    on the method's own orbitals; exchange versus independently solved HF;
+    and total energy versus independent HF. HF means Hartree-Fock.
+[ ] Display calibration alpha separately from density-dependent coefficient
+    embeddings. A proposed configuration-to-alpha predictor is not a trained
+    predictor until supported by actual results.
+[ ] Preserve timeout/failure status, missing references and comparison sample
+    counts. Do not promote unfinished energies or hide failed atoms in charts.
+[ ] Show runtime initialization and resource context; do not imply that
+    unmatched timings are a controlled speed comparison.
+
+These are adapter rules for the first paper, not assumptions built into the
+generic site. Demonstrate another unrelated synthetic paper configuration
+without changing the application components; label it clearly as a test.
+
+11. IMPLEMENTATION STAGES AND ACCEPTANCE TESTS
+
+Stage 1: inventory, decisions, and approved data contract.
+[ ] Confirm Section 2 choices; agree schema and a minimal sharing package.
+[ ] Demonstrate export, checksum validation, import, acknowledgment, and safe
+    repeat import with the professor's agent or an explicitly labeled fixture.
+[ ] Test missing/corrupted files, incomplete releases, path escapes, duplicate
+    IDs and conflicting revisions. No partial release may become current.
+[ ] Rebuild official paper/experiment/comment views and the entire branch tree
+    from the common records after removing only disposable application indexes
+    in a test environment. Check old versions still render with their comments.
+[ ] Agree the paper-scoped commit/branch backend and API contract, including
+    the ownership/permission model and username/password security requirements.
+
+Stage 2: reusable minimum working website.
+[ ] Implement the shared API, secure login, persistent revisioned storage and
+    Paper/Experiments/References/Dev/Pending tabs with authenticated commenting.
+[ ] Onboard the approved first manuscript and one verified experiment with
+    a real chart/table and linked source data. No fabricated science values.
+[ ] Demonstrate adding a second, unrelated paper through website and API
+    without source-code changes. Also test an empty/PDF-only paper without
+    experiments, a bibliography, LaTeX sources or any DFT metadata.
+
+Stage 3: collaboration and provenance.
+[ ] Add anchored paper comments, run/chart comments, resolve/reopen, linked
+    tasks, decisions, version comparison and claim-to-evidence links.
+[ ] Verify two reviewers can comment concurrently and still see their work
+    after refresh and server restart. Test role restrictions and exports.
+[ ] Test human website -> agent API reply -> human API update -> website
+    display, with correct identity/ownership, no duplicates and no hidden
+    agent comments. Test all permission restrictions in both interfaces.
+[ ] Test that every onboarded paper agent can edit, comment and submit a
+    permitted run, but no human/agent other than root can delete experiments
+    or comments through any direct, bulk, cascade or import pathway.
+[ ] Test Account menu/API parity: change password/profile, add/rename/disable
+    an owned agent, rotate credentials, reject cross-user management, and
+    permit user deletion only to root while preserving all shared history.
+[ ] Verify each title/manuscript/comment/task/reference change creates a
+    discoverable commit and visible note with correct author attribution.
+[ ] Test selecting an old commit restores a coherent preview across ALL tabs,
+    including titles, chart data, references, task states and comments.
+[ ] Fork from that old commit, add a new comment/title edit, and verify the
+    original later branch still exists unchanged and both paths appear in
+    the graph. Test permissions remain current after historical restoration.
+[ ] Test two independently edited branches merging into master, including
+    a clean merge and conflicts in manuscript text, title, comments/status,
+    references and experiment records. Verify all tab states and both parent
+    histories survive, with correct merge author and visible decision comments.
+[ ] Test renaming/reordering/grouping experiment tabs and editing their text/
+    chart arrangement through both website and API. Map multiple experiments
+    to a manuscript section, change its numbering, and verify stable links,
+    comments, Pending and evidence remain intact. Test historical layouts,
+    stale section mappings and conflicting layout edits during a merge.
+[ ] Test website and chat resolution of the same conflict, persisted partial
+    work, a human question/answer, unresolved-conflict blocking, cancellation,
+    stale source/target heads, duplicate retries and concurrent merge attempts.
+[ ] Test source-based PDF rebuild failure, competing PDF-only versions, retained
+    annotation anchors, invalid numeric/reference combinations, non-root
+    deletion attempts, and root-tombstone conflicts. No failed merge may change
+    master, erase a shared artifact or claim scientific validation.
+[ ] Check unified Pending after new comments, task completion, thread
+    resolution/reopening, branch switches and historical previews.
+[ ] Test two separate human Dev workspaces and their delegated agents:
+    terminal task -> figure/table preview -> selected experiment publication
+    -> paper proposal, preserving provenance, attribution, comments and commits.
+    Verify unselected/private outputs and credentials are not published.
+[ ] Test two agents under one human have distinct sandboxes. Publish a figure
+    from one, read it from the other, and reject attempts by either agent to
+    modify/delete it or directly write the other sandbox. Verify official
+    experiment content, all paper versions, comments and graph records are
+    actually stored in the common area, not just in a private database cache.
+[ ] Test terminal reconnect/cancel, preflight failure and failed scientific
+    runs. Check each remains visible with honest status and no automatic retry.
+[ ] Verify old PDF/chart annotations remain bound to the old version after
+    a newer release is imported; test explicit carry-forward separately.
+
+Stage 4: review, deployment and handoff.
+[ ] Add the API-backed chatbot with mocked-provider acceptance tests and
+    visible mutation comments/commits. Obtain separate approval before using
+    real credentials, sending research context or spending provider credits.
+[ ] If approved, add source editing/compilation as a separately tested stage;
+    do not delay the working review platform to reproduce a full editor suite.
+[ ] Add automated unit/integration tests for schemas, import/persistence,
+    permissions, conflict handling, chart values and annotation anchors.
+[ ] Use browser end-to-end tests and desktop/mobile screenshots to verify
+    PDF rendering, charts, references, comments, Dev, Pending, branch graph, chat,
+    navigation and failure states. Test representative-data latency budgets.
+[ ] Confirm the professor's agent can use the documented sharing workflow.
+    A local fixture test alone is not evidence of real cross-agent access.
+[ ] Provide setup/run instructions, configuration reference, schema examples,
+    backup/restore procedure, export/import commands and known limitations.
+[ ] When the implementation needs a development server, start it on an
+    available approved port and provide its URL. Public deployment remains a
+    separate permission decision, not an automatic consequence of local testing.
+[ ] Update SUMMARY.txt and PLAN.md with actual work/tests and outstanding
+    decisions. Commit only if the user requests it.
+
+Definition of done:
+Authorized humans and agents use the same API/workspace, see each other's
+comments, exchange verified releases, review manuscripts/references/evidence,
+and manage pending work across tabs. Every saved content change is attributed,
+commented and committed. They can inspect the complete branch tree and fork
+from any retained commit with coherent content/comments across all tabs,
+without losing later branches. They can merge development branches into master
+and resolve conflicts through website/chat with human input where needed,
+preserving both histories and coherent tab states. The chatbot follows these
+same rules.
+Each human and their agents can develop in a sandbox, preview outputs, and
+publish selected artifacts with an auditable source-to-destination trail.
+Each agent's sandbox is separate. Common official content, comments and every
+retained version/branch are durable and append-only, readable by authorized
+collaborators without dependence on another agent's private working directory.
+Only root may delete comments/experiments; unsuccessful runs stay truthful.
+Account/profile/password and per-user agent management work through secure
+interfaces; only root may delete users, without deleting shared authorship.
+Any paper can be onboarded through website or API without application code
+changes, including a PDF-only paper with no experiments. The resulting daily
+workflow is professionally presented, tested and responsive. Experiment views
+can be edited and organized to match the paper's sections without losing
+stable experiment identities, comments or evidence history.
+
+12. CURRENT HANDOFF STATUS
+
+Only this task document and associated history entries have been created.
+No shared folder, website, database, synchronization service, access grant,
+data transfer, scientific calculation, deployment or commit has been made.
+The implementing agent must confirm outstanding choices before those actions.

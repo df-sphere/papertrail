@@ -1,0 +1,2063 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Papertrail API",
+    "version": "0.4.1",
+    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Offline isolated LaTeX previews supported; no general execution or chatbot endpoints."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "security": [
+    {
+      "agentToken": []
+    },
+    {
+      "sessionCookie": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "agentToken": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      }
+    },
+    "schemas": {
+      "Metric": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "aggregation": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "reference",
+          "group",
+          "aggregation",
+          "run_id",
+          "value"
+        ]
+      },
+      "Command": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "metadata"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "comment"
+              },
+              "body": {
+                "type": "string"
+              },
+              "thread_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "paper",
+                      "experiment",
+                      "task"
+                    ]
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "body"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "resolve"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "resolved": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "resolved"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "task"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "done"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "experiment"
+              },
+              "title": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "metrics": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/Metric"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "title",
+              "question"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "delete"
+              },
+              "kind": {
+                "enum": [
+                  "comment",
+                  "experiment"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "kind",
+              "id",
+              "reason"
+            ]
+          }
+        ]
+      },
+      "Change": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "default": "master"
+          },
+          "expected_head": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "command": {
+            "$ref": "#/components/schemas/Command"
+          }
+        },
+        "required": [
+          "expected_head",
+          "note",
+          "command"
+        ]
+      },
+      "ManuscriptSource": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "enum": [
+              "markdown",
+              "latex"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000,
+            "description": "Markdown text or complete single-file LaTeX document. LaTeX may use \\papertitle for the plain-text title; only cached standard packages, no external files/network/shell."
+          }
+        },
+        "required": [
+          "format",
+          "title",
+          "body"
+        ]
+      },
+      "PaperEdit": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "expected_head": {
+            "type": "string"
+          },
+          "new_branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Omit/null to append to selected branch. A new name forks the pinned base and saves edits in one record."
+          },
+          "document": {
+            "$ref": "#/components/schemas/ManuscriptSource"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 3000
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "branch",
+          "expected_head",
+          "document",
+          "note"
+        ]
+      },
+      "Actor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "human",
+              "agent"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ]
+      },
+      "State": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "synthetic": {
+            "type": "boolean"
+          },
+          "manuscript": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "artifacts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "experiments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "tasks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "threads": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "references": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "synthetic",
+          "manuscript",
+          "artifacts",
+          "experiments",
+          "tasks",
+          "threads",
+          "references"
+        ]
+      },
+      "Commit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paper_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "schema": {
+            "enum": [
+              1,
+              2
+            ]
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "branch_event": {
+            "enum": [
+              "create",
+              "advance"
+            ]
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3
+          },
+          "current_head": {
+            "type": "string"
+          },
+          "current_branch": {
+            "type": "string"
+          },
+          "branch_history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operation": {
+            "type": "string"
+          },
+          "proposal": {
+            "type": "object"
+          },
+          "merge": {
+            "type": "object"
+          },
+          "fork": {
+            "type": "object"
+          },
+          "git_commit": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request_hash": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "id",
+          "paper_id",
+          "sequence",
+          "parent",
+          "git_commit",
+          "actor",
+          "created_at",
+          "note",
+          "state"
+        ]
+      },
+      "Export": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "const": 1
+          },
+          "paper_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Commit"
+            }
+          },
+          "artifacts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "contentEncoding": "base64"
+            }
+          }
+        },
+        "required": [
+          "schema",
+          "paper_id",
+          "records",
+          "artifacts"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/session/": {
+      "get": {
+        "summary": "Get current identity and CSRF token; explicitly enabled local demo may prefill only Alice credentials",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "security": []
+      }
+    },
+    "/login/": {
+      "post": {
+        "summary": "Human login; obtain CSRF token from session first",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/logout/": {
+      "post": {
+        "summary": "Sign out of the current human session",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/": {
+      "patch": {
+        "summary": "Update human profile or password; password change revokes owned agent tokens",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "current_password": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "current_password"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/": {
+      "get": {
+        "summary": "List owned agents",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create agent scoped to selected papers; token returned once",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "paper_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "paper_ids"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/revoke/": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "agent_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Revoke an owned agent",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        }
+      }
+    },
+    "/papers/": {
+      "get": {
+        "summary": "List accessible papers",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human creates an empty generic paper",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "synthetic": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/": {
+      "get": {
+        "summary": "Read current workspace or one historical commit",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "commit",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Must be reachable from the selected branch. Omit for current head."
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string",
+              "default": "master"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/changes/": {
+      "post": {
+        "summary": "Publish one validated change against an expected head",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/history/": {
+      "get": {
+        "summary": "Resumable activity feed: at most 100 commits, excluding state and request metadata",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional reachable-history filter; omit for the full graph and activity feed."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/compare/": {
+      "get": {
+        "summary": "Read Git/source/workspace differences between any two retained paper commits, regardless of branch or ancestry",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Full retained record ID; obtain from history. No Git revision expressions."
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "description": "Full retained record ID; obtain from history. No Git revision expressions."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/branches/": {
+      "get": {
+        "summary": "List reconstructed branch heads, including managed review branches",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Fork an official revision without changing its source branch",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "base_commit": {
+                    "type": "string"
+                  },
+                  "from_branch": {
+                    "type": "string",
+                    "default": "master"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "base_commit",
+                  "expected_head",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/merges/": {
+      "get": {
+        "summary": "List merge reviews with derived open/stale/merged/cancelled status",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a review branch pinned to source and target heads",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_branch": {
+                    "type": "string"
+                  },
+                  "target_branch": {
+                    "type": "string",
+                    "default": "master"
+                  },
+                  "source_head": {
+                    "type": "string"
+                  },
+                  "target_head": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source_branch",
+                  "source_head",
+                  "target_head",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/merges/{proposal_id}/": {
+      "get": {
+        "summary": "Inspect merged draft, conflicts, decisions, discussion and stale status",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save a review action; complete requires human root and current pinned heads",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "resolve",
+                      "comment",
+                      "refresh",
+                      "cancel",
+                      "complete"
+                    ]
+                  },
+                  "expected_review": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "conflict_id": {
+                        "type": "string"
+                      },
+                      "choice": {
+                        "enum": [
+                          "target",
+                          "source",
+                          "custom"
+                        ]
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    },
+                    "required": []
+                  },
+                  "expected_source": {
+                    "type": "string"
+                  },
+                  "expected_target": {
+                    "type": "string"
+                  },
+                  "confirm_review": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "action",
+                  "expected_review",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "proposal_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/members/": {
+      "get": {
+        "summary": "Human owner lists paper memberships",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human owner grants an existing account editor/reviewer membership",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "enum": [
+                      "editor",
+                      "reviewer"
+                    ]
+                  }
+                },
+                "required": [
+                  "username",
+                  "role"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/export/": {
+      "get": {
+        "summary": "Export retained history and referenced artifacts; excludes private security state",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/manuscript/": {
+      "post": {
+        "summary": "Upload a versioned PDF up to 12 MB",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "default": "master"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "expected_head",
+                  "note"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/edit/": {
+      "post": {
+        "summary": "Commit edited text, generated PDF and required comment atomically; only human root may target master",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaperEdit"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/edit/preview/": {
+      "post": {
+        "summary": "Render a private draft without publishing artifacts or history",
+        "responses": {
+          "200": {
+            "description": "Draft PDF; no publication",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "document": {
+                    "$ref": "#/components/schemas/ManuscriptSource"
+                  }
+                },
+                "required": [
+                  "branch",
+                  "expected_head",
+                  "document"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/artifacts/{digest}/": {
+      "get": {
+        "summary": "Read a published artifact under current paper permissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Verified manuscript bytes",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/schema/": {
+      "get": {
+        "summary": "This OpenAPI specification",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
+    }
+  }
+}

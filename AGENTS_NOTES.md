@@ -1,0 +1,216 @@
+# Continuation notes
+
+- 2026-11-18 paper platform work in THIS workspace: see paper_platform/README.md,
+  SUMMARY.txt and PLAN.md. Application 0.4.1 is separate from scientific versions.
+  64 backend tests, 14 frontend unit tests, build and 27 Chromium scenarios pass.
+  Comparisons show only results matching current selectors; delayed replies are ignored.
+  Added checksum-pinned Tectonic 0.17.0 and ~44 MB offline package cache; no npm/pip
+  dependency additions. Build warns about the 724 kB PDF-containing bundle.
+  Screenshots are in paper_platform/test-results/. Follow-up: preview NOW running
+  on login-ice-gnr-1.pace.gatech.edu loopback port 8766, retained session 16431,
+  latest assets and Alice prefill verified. Port 8765 belongs to a different Python
+  service; leave it alone. User has connected successfully through SSH forwarding.
+  User authorized continuation and requested automatic demo credentials: branches,
+  restore-to-new-branch, graph and reviewed merges are complete. Managed review/
+  branches preserve decisions/discussion. User's NEW policy: human root alone may
+  append commits to master or complete any merge. Includes comments/PDF uploads;
+  agents owned by root cannot bypass it. Empty-paper creation initializes master;
+  later commits are protected. Root must have paper access (invite as editor/owner).
+  Deletion decisions also need human root. Schema-1 archive bytes/Git IDs remain intact;
+  schema-2 records add branch events and multiple parents. See README for API/CLI.
+  Edit paper supports branch selection, full LaTeX source and existing Markdown,
+  Compile preview, optional three-second auto-compile, Done -> required comment,
+  and View diff beside Commit. PDF-only source is escaped into a LaTeX template,
+  with \papertitle supplied from the title field. Conversion cannot recover original
+  LaTeX/layout. Existing Markdown offers Switch to LaTeX. Title/format/source diffs
+  compare the pinned starting revision; PDF-only comparison uses converted text.
+  Only successful current previews allow review/commit; failed/stale responses keep
+  draft and last good PDF. Builds use bubblewrap namespaces, read-only compiler/cache,
+  no host homes/data/network, Tectonic untrusted/offline flags and resource limits.
+  Setup: bash paper_platform/dev.sh latex-setup (trusted fixture fetches packages).
+  Compiler root .runtime/latex is independent of PAPER_RUNTIME; tests use the real
+  compiler in isolation. Tool sandbox blocks namespaces; run tests/server using the
+  approved dev.sh escalation. No unsandboxed compiler fallback exists.
+  Source/PDF/build settings/log/hash publish atomically. LaTeX Git trees include
+  standalone manuscript.tex; old Markdown Git identities remain unchanged.
+  Known limits: single file, cached standard packages, no figure/bibliography upload.
+  Live preview compile verified without publishing; live-preview-check.json and
+  browser-summary.json in test-results. Latest JS index-DwYo1eqd.js. Live diff check confirms unchanged history;
+  commit-comparison.png and commit-comparison-mobile.png visually inspected.
+  Git diff beside the global revision controls compares any retained pair in the
+  current paper. From/To branch and commit selectors include reachable ancestors,
+  merged parents and All branches (review branches included); swaps reverse direction.
+  Manuscript diffs/raw downloads use actual retained Git IDs, workspace JSON is
+  pretty-printed for display, PDFs compared by digest with links to both artifacts.
+  API GET compare/?from=RECORD_ID&to=RECORD_ID; agent_client.py diff PAPER FROM TO.
+  Requires read membership/current agent scope. Fixed IDs, no Git expressions,
+  external diff/textconv disabled. Missing private index rebuilds without publication.
+  Raw/file previews max 256 KiB; formatted workspace max 262144 characters; truncation
+  is explicit and incomplete raw patches are not downloadable. Source, branches,
+  root protections and the active workspace selection are unchanged by comparison.
+  Next milestone: richer manuscript editing/comparisons and annotations, or cluster connector
+  planning; large new scope must follow AGENTS.md and PAPER_TASKS.txt boundaries.
+  Production/shared storage, actual manuscript, chatbot provider and compute access
+  have not been selected. No scientific or external sharing authorization inferred.
+  PAPER_DEMO_LOGIN=0 disables local prefill. The serve wrapper defaults it to 1;
+  prefill additionally requires DEBUG, anonymous loopback and valid Alice fixture.
+  Default local runtime is paper_platform/.runtime/preview; synthetic credentials
+  are in demo-access.json there. Old incomplete .runtime files are diagnostic only.
+  Training data and research code were not touched. No deployment, source commit,
+  external sharing or scientific compute. Existing research notes below are retained
+  context, not the active paper-platform task. User explicitly requested a source
+  commit: this directory now has its own source Git repository on main, separate
+  from home Git settings/history. Runtime secrets, compiler caches, dependencies
+  and generated output are ignored. Use project Git for subsequent source changes.
+
+- Read AGENTS.md, AGENT.md, SUMMARY.txt, and PLAN.md before continuing.
+- The canonical proposal is Phd.txt (capital P), as requested by the user.
+- Complexity clarification: comparisons match free linear coefficient counts,
+  not Kolmogorov complexity. K primes/regular frequencies give 2K+1 functions,
+  2K free coefficients; Laguerre uses 2K+1 functions at the same budget. Scales,
+  penalties, effective flexibility and numerical precision are separate. No
+  description-length or coefficient-quantization study has been implemented.
+- Current priority: outperform strong controls before extending toward a
+  functional. 0.5v completed this bounded penalty comparison: 11 tests, 2,688
+  selected models in 105.16s, all 1,344 original-norm fits replayed. Full audit
+  checked 23 source/42 artifact hashes, every prediction and all 672 budgets.
+  No process remains. Read experiments/0v/0.5v/RESULTS.txt before further work.
+  Weighted validation-only largest-size median shape: prime .102%, regular
+  .053%, Laguerre .033%; joint passes 24/30,25/30,28/30. Some favorable prime
+  He/Ne medians, but paired comparison to updated Laguerre is worse overall.
+  Guarded errors remain large and all eight development screens failed. This
+  is a generic regularizer improvement, not a prime advantage. Control milestone
+  remains open; do not tune the screen or weaken controls after results. No
+  random/fresh-system confirmation launched, no functional/SCF/commit.
+  Early smoke was audited before adding the second test invocation to run.sh;
+  its earlier launcher hash is explained in README. Full final hashes passed.
+- Previous exchange diagnosis: user-approved work under 0.4v/diagnostics/
+  20261118_exchange/. Read RESULTS.txt there. Four new tests; 140 capacity fits,
+  12,320 candidate reconstructions; 240 original selections replayed. All frozen
+  hashes and actual fitted N/Ne tail quadratures passed. No active processes.
+  Same 16 primes fit all-data N/Ne curves to 0.01372%/0.01556% shape error, but
+  these are training diagnostics. Several selected N/Ne fits suppress nearly
+  the entire curve and put most charge beyond 10 bohr; other fits fail across
+  gaps despite good training residuals. Full validation remains difficult.
+  Post-hoc test-informed candidate existence is not a selection improvement:
+  prime 26/30 possible passes versus original 15/30; no jointly accurate,
+  gain<=10 candidate among these three families at 32 free coefficients.
+  Recommend same-span charge-bounded weighted-penalty comparison, preserving
+  controls, holdouts and gain cap; not implemented yet. No extra primes justified
+  by these failures alone. Separate signed tail charge from nonnegative mass.
+- Completed benchmark: authorized 0.4v orthogonal basis implementation. Read
+  experiments/0v/0.4v/RESULTS.txt and MATHEMATICS.txt. Final 67 tests passed;
+  smoke 240 records, full 38,528 records in 957.22s. Completed 16:25:13 UTC.
+  All processes finished. Full audit passed source/artifact hashes, every
+  charge/gain/budget check, summary recomputation and 1,120 model replays.
+  Saved audits, brief results, geometry diagnostic and curve plots are in
+  outputs/. Prior hashed sources/artifacts unchanged. No commit or SCF work.
+- 0.4v interpretation: numerical evaluation of the basis is stable, but sampling
+  may remain extremely sensitive. Largest validation-only prime X median shape
+  error 0.00748, C 0.79521; strict gain cap gives large interior bias. Regular/
+  Laguerre group medians often better; no consistent prime advantage. Model
+  charge alone does not enforce physical exchange negativity (violations occur).
+- Concrete follow-up: unweighted norm's minimum-norm charge anchor can place
+  normalization in distant tails (16-prime, ell=alpha=1 offset: -0.70621 beyond
+  u=10). This is a geometry diagnostic, not each atom's fitted tail. A charge-
+  bounded weighted-norm construction with identical raw finite spans is derived
+  in MATHEMATICS.txt section 5, not implemented/tested. Check decay assumptions,
+  physical anchor/sign/cusp and sampling; keep this separate from changing primes.
+- Prior steering: user wanted a good prime basis designed before more fitting.
+  Discussion compared damped log-prime-frequency oscillations in scaled
+  separation with prime-exponent Muntz polynomials. On 2026-11-18 user liked the
+  damped-phase direction; mathematical design is in 0.3v/diagnostics/20261118/.
+  It derives overlaps, charge/energy, and origin formulas; moment spot-checks
+  pass. Raw 41/43 complex modes still overlap by 0.99972 in unweighted dx at
+  alpha=1. Do not promise damping/orthogonalization fixes intrinsic recovery.
+  This discussion led to the authorized 0.4v implementation above. Keep phase
+  coordinate, weight, component constraints, and sampling explicit.
+- Prior completed run: 0.3v. Read experiments/0v/0.3v/RESULTS.txt.
+  All 52 tests passed; final outputs/benchmark_final/ completed 22,016 synthetic
+  + 55,040 atomic records in 388.20 seconds, including 13,760 reused baselines.
+  No active computation. Audit checked source/artifact hashes, all baseline
+  scores/budget choices/caps, and 2,240 model replays. Saved audit and compact
+  summary figures are alongside the run; figure provenance is separate.
+  Preserve completed hashed sources/artifacts. Job name run_0.3v.
+  The earlier outputs/benchmark/ stopped after synthetic controls on a native
+  grid guard: Li differs in 87 coordinates by up to 1.78e-15 bohr. Exact-grid
+  grouping, regression coverage, and actual He/Li replay fixed this without
+  resampling. Initial smoke (448 records) and incomplete first run are retained.
+- 0.3v finding: gain cap 10 passes for both constrained policies; endpoint
+  failures fall sharply. At 33 prime coefficients combined interior X/C median
+  accuracy worsens; all revised selected prime budgets fail the joint accuracy
+  goals in the 30 interior cases per component. No consistent prime advantage.
+  This is a successful diagnostic, not an accurate functional or an SCF result.
+  Next proposed work is an explicit common origin/tail form with an accuracy/
+  sensitivity comparison, separately scoped and approved. A finite on-top h
+  limit is stronger than making u^2*h vanish. No new commit requested.
+- Prior diagnosis: read experiments/0v/0.2v/diagnostics/20261117/DIAGNOSIS.txt.
+  Post-hoc analysis verifies 80 saved prime models and fits 50 full-grid
+  diagnostics. Median all-data prime shape residuals are 0.00862% X, 0.474% C;
+  these are not held-out or physical errors. Large coefficient cancellation,
+  numerical rank 25/33 at alpha=1, and weak validation explain important failure
+  modes. Original benchmark and the no-consistent-prime-advantage finding stand.
+  0.3v implements synthetic controls and separate stability/validation changes,
+  then their combination. A common boundary form remains a later experiment.
+  User approved the implementation. No new commit requested.
+- Current version: 0.4v; scripts/results: experiments/0v/0.4v/; SLURM job name:
+  run_0.4v. New versions have no leading w. Requested commit prefix is phd:;
+  do not commit automatically. Historical imported WDFT identifiers stay intact.
+- User explicitly approved initializing the missing files and continuing the
+  published-data inspection and normalization/energy-integral verification.
+- Preserve dataset/: it is a saved scalar SCF catalog, not correlated hole data.
+  PBE0 rows with blank hf_audit_passed are not failed HF audits; inspect their
+  reference_reuse_status and match method/configuration before comparison.
+- Current external source: article DOI 10.1021/acs.jpca.4c02717; supplementary
+  dataset DOI 10.1021/acs.jpca.4c02717.s001; Figshare article 27091709.
+- Local metadata: published_data/hou2024_xc_holes/raw/figshare_metadata.json.
+  File 49371161: jp4c02717_si_001.zip; size 3328587 bytes;
+  published MD5 74ce6a75328ff303dde89f21648d8d58;
+  public download https://ndownloader.figshare.com/files/49371161.
+  Metadata lists dataset license CC BY-NC 4.0; preserve that attribution.
+- The public Figshare ZIP is downloaded and verified against size/MD5 and ZIP CRC;
+  all acquisition/validation sessions have completed. SHA256 is recorded in
+  published_data/hou2024_xc_holes/README.txt. No need to download again.
+- 0.1v verification is complete: 16 tests passed; 30 integrals computed. Read
+  experiments/0v/0.1v/RESULTS.txt and outputs/validation.json before fitting.
+  Trapezoid reproduces 20/20 DFT hole energies to Table 2 rounding. Simpson
+  differs substantially for compact Ne exchange; keep both results explicit.
+  CCSD max |Qx+1|=5.404e-4, max |Qc|=4.959e-5, max energy/reference delta=1.819e-4 Ha.
+- Parser explicitly handles Be's Br_u_ccsd header and Li's repeated u=5,10 joins.
+  Raw data are unchanged; duplicate differences are recorded. Do not normalize
+  away physical/numerical source residuals. LDA tails and PBE correlation cutoffs
+  require care; the data do not establish a zero-error fitting target.
+- Python 3.13.5 is available. Reproduce with the approved command:
+  bash experiments/0v/0.1v/run_validate.sh
+- Some shell commands (including rg and Python checks) fail at process creation;
+  approved execution works, including rg, git diff, and the validation wrapper.
+  sed, curl -L, mkdir -p, git status, and apply_patch have worked. Do not interpret
+  these failures as scientific results or bypass a required execution approval.
+- 0.2v representation fits have now been run; no new SCF or chaos calculations.
+  Avoid inferring full states, lambda-resolved paths, or spectra from scalar or
+  coupling-averaged data. Keep numerical evidence distinct from physical claims.
+- Five atoms supply a reconstruction test, not a density-functional input/output
+  dataset or a lambda-resolved state/Fisher/physical-spectrum dataset.
+- User decision for 0.2v: no added delta/residual-correction model in the
+  initial representation comparison. Measure remaining errors directly.
+- User wants explanations in small sections. After discussing fitting, the
+  density-to-coefficient map, and SCF, explicitly authorized implementation.
+- 0.2v completed: 37 tests, 112-fit smoke, 13,760 fits per full run. Final files
+  are in outputs/benchmark_final/. Initial benchmark/ was audited, then a launcher
+  fix/test added for scheduler spool copies. Final rerun has identical models,
+  summary, aggregates, budget choices, inputs/splits, report, controls, and plots.
+  Earlier outputs retain their original hashes; current sources match the final
+  manifest. Implementation/results are included in the user-requested 0.2v
+  snapshot whose parent is b310dc4; manifests retain their runtime Git state.
+- Current Python 3.13.5, NumPy 2.4.4, SciPy 1.17.1, Matplotlib 3.10.9. Approved
+  wrapper: bash experiments/0v/0.2v/run.sh. --tests-only avoids fitting; use a new
+  --output outputs/<name> for reproduction because existing outputs are rejected.
+- Read 0.2v/RESULTS.txt before new modeling. No consistent prime advantage; large
+  endpoint errors and perturbation amplification; selected prime budgets pass
+  both pilot thresholds in 9/30 interior X tests and 0/30 C tests. No SCF claim.
+  Log blocks have 2,3,8,18,43,103,244,579 native samples; sparse early bands limit
+  interpretation. Fits are per atom, with no unseen-atom validation.
+- The historical 0.2v proposal for better validation and stability controls is
+  implemented in 0.3v above. An explicit physical boundary form remains future
+  work, applied equally to all families and preserving no delta. New references/
+  untouched data are needed for independent confirmation of a revised design.

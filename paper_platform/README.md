@@ -1,0 +1,488 @@
+# Papertrail — local paper collaboration, 0.4.1
+
+Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
+paper workspace with a shared human/agent API, complete immutable snapshots,
+a separate Git history, and a review interface.
+The included papers and measurements are synthetic. This is a local prototype;
+the full handoff is not implemented and no research manuscript has been imported.
+
+## Run the preview
+
+Requires Python 3.13, Node 22.13+ and Git. From the parent `paper_rnd` directory:
+
+```bash
+bash paper_platform/dev.sh install
+bash paper_platform/dev.sh latex-setup
+bash paper_platform/dev.sh check
+bash paper_platform/dev.sh setup
+bash paper_platform/dev.sh serve
+```
+
+Open **http://127.0.0.1:8765**. On a remote host, forward that loopback port through
+your existing SSH connection, then open the forwarded port on your computer.
+The server listens only on loopback. Stop it with Ctrl-C.
+
+`127.0.0.1` refers to the machine running your browser. If this application runs
+on a cluster, opening the URL on your computer requires port forwarding first.
+For VS Code Remote SSH, use **Ports → Forward a Port** on the connection to the
+actual server host. For a regular SSH connection, run this on your own computer,
+replacing `USER@EXACT_SERVER_HOST` with that same host and account:
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8766:127.0.0.1:8766 USER@EXACT_SERVER_HOST
+```
+
+Keep that terminal open, then browse `http://127.0.0.1:8766`. The server must be
+running on port 8766 for this example; start it on the remote host with
+`bash paper_platform/dev.sh serve 8766`. An explicit port overrides `PAPER_PORT`.
+If the default port is occupied, use another port instead of stopping an unknown
+service. The SSH destination must be the host running the application, which can
+differ from the host selected by a load-balanced login address.
+
+The local fixture credentials are in
+`.runtime/preview/demo-access.json` inside `paper_platform`, readable only by the
+owner. The human usernames are `alice`, `professor`, and `root`, each with a
+random password. That file also contains two demo agent tokens. Do not share or
+commit it. Repeating `setup` retains the existing fixture and credentials.
+The browser test uses a separate temporary runtime and leaves the preview alone.
+
+For quick testing, `serve` enables Alice's login prefill. Refresh the login page
+and click **Sign in**; the normal password and CSRF checks still apply. Prefill
+requires debug mode, an anonymous loopback request, and a valid current Alice
+fixture. Root credentials and agent tokens are never included. To disable it:
+
+```bash
+PAPER_DEMO_LOGIN=0 bash paper_platform/dev.sh serve 8766
+```
+
+This convenience is for the local synthetic demo. An SSH tunnel also reaches the
+service through loopback, so anyone with access to that tunnel can use Alice.
+
+`install` uses dependency lock files when present. To regenerate Python pins after
+an intentional dependency update, run `bash paper_platform/dev.sh lock`.
+The selected PDF.js release is pinned to 6.2.108, the patched version in
+[Mozilla's advisory](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j).
+The application sets a same-origin content security policy and does not create
+an embedded PDF scripting manager.
+
+## Implemented workflows
+
+- Login/logout, profile/password updates, scoped agent creation/revocation,
+  human owner invitations for existing accounts, editor/reviewer permissions.
+- Generic paper creation and title/description changes; an empty paper and
+  papers without experiments work normally.
+- Versioned PDF uploads up to 12 MB, rendering, page navigation, zoom, text
+  search for PDFs with extractable text, and authenticated download.
+- Threaded human/agent comments, replies, resolution/reopening, and tasks.
+  Paper discussions retain the PDF fingerprint that was current when created.
+  Discussions on earlier manuscripts are labeled rather than reattached.
+- Narrative experiments and structured measurements with units, reference,
+  group, aggregation and run identifier; missing values stay missing.
+  Tables and magnitude bars use stored data. Results are labeled unverified.
+- Unified Pending view, branch/revision selection across every tab, a connected
+  history graph, portable export, dry-run validation and offline recovery.
+- Branch creation from retained revisions; durable merge proposals with saved
+  conflict choices, discussion, explicit root review and stale-head rejection.
+- Manuscript editing with a PDF preview, existing/new branch selection, and a
+  separate required commit-comment step when editing is finished.
+- Root-only discussion/experiment tombstones; original content remains in
+  retained snapshots. An agent owned by root cannot delete content.
+
+The interface polls activity every ten seconds and offers **Load latest** when
+new work arrives. A stale write returns HTTP 409 and preserves the comment draft.
+Review the new snapshot before retrying. History is read-only. A workspace title
+edit changes metadata; it does not rewrite the words printed inside a PDF.
+
+The experiments form currently accepts optional measurement JSON, with an
+example in the form. It is a prototype input, not the final experiment editor.
+
+## Edit, then commit
+
+Click **Edit paper** next to the manuscript. Choose **Edit branch** to load an
+existing branch. **Save changes to** lets you use that branch or create a new one.
+For non-root users, editing from master requires a working branch. Changing the
+loaded branch with unsaved text prompts before discarding that draft.
+
+The editor opens directly with the manuscript title and body. Saved editable source
+is loaded as-is; PDF-only revisions load their selectable text automatically. A
+recognized title near the beginning of the PDF is placed in the title field once.
+The workspace-description field is kept out of manuscript editing. Opening or
+switching to a paper without editing does not create a change or a commit.
+
+PDF-only papers open as a full LaTeX document containing the extracted text.
+The title field supplies `\papertitle`, used by the template's `\title{\papertitle}`.
+Edit the document, preamble, equations and tables directly. Existing Markdown
+revisions remain editable and offer **Switch to LaTeX**. PDF extraction cannot
+recover original LaTeX, equations, figures or layout; review converted content.
+Scanned PDFs without selectable text need pasted source. No uploaded build script runs.
+
+**Compile preview** opens the PDF without publishing. Optionally enable
+**Auto-compile after 3 seconds** to build after typing stops. Errors retain the draft
+and last good preview; obsolete compile responses cannot mark newer source as compiled.
+**Done** requires a successful preview and asks for a **Commit comment**.
+**View diff**, beside **Commit changes**, compares title, format and source with the
+pinned starting revision (converted text for PDF-only papers). **Back to editing** keeps
+both the draft and comment. **Commit changes** publishes the editable source,
+matching PDF, author and comment as one revision. A new branch is created in that
+same operation, so cancelling or a failed save cannot leave an empty branch.
+Draft text lives in the open editor; navigating away warns about unsaved work.
+
+If the selected branch advanced, the draft remains available. Save to a new branch
+from its original base, or **Compare latest revision** and explicitly review the
+newer paper before applying the draft over it. This does not automatically combine
+concurrent manuscript edits. Retrying an identical request does not duplicate a
+commit. Existing PDF uploads and old snapshots remain available.
+
+### Local LaTeX compiler
+
+`latex-setup` downloads checksum-verified Tectonic 0.17.0 for Linux x86_64 and warms
+an offline cache using only the repository-owned `latex-bootstrap.tex`. Requires
+`curl`, `tar`, `sha256sum`, Linux `bwrap` (bubblewrap) and `prlimit`. Installation
+needs network access; user builds have no network. The initial cache is about 44 MB,
+supporting article, amsmath/amssymb, geometry, graphicx, booktabs and hyperref.
+Other packages and external figures/bibliographies require a future attachment
+workflow; missing dependencies produce diagnostics rather than automatic downloads.
+
+Every build runs Tectonic's untrusted/offline mode inside new Linux namespaces,
+with only its static executable, read-only package cache and a fresh temporary work
+directory mounted. Host homes, data and credentials are absent; the environment is
+cleared. Limits: one build at a time, 20 seconds wall time, 10 seconds CPU time,
+768 MB address space, 12 MB per output file, 48 MB total work output and 128 files.
+Unavailable isolation fails closed. The compiler process is terminated on timeout.
+See [Tectonic's options](https://tectonic-typesetting.github.io/book/latest/ref/v1cli.html)
+and [bubblewrap's isolation options](https://github.com/containers/bubblewrap/blob/main/bwrap.xml).
+
+Commits retain source, base revision, compiler and bundle-index checksums, build
+settings, bounded diagnostics and PDF hash. New LaTeX Git trees include standalone
+`manuscript.tex`; old Markdown trees/commit identities remain unchanged. Fixed build
+time and repeat passes make preview and committed PDF identical. Common records and
+export retain the PDF; rebuilding Git never requires compilation. This is a bounded
+single-file preview service, not a general-purpose or production build farm.
+
+## Compare any two commits
+
+Click **Git diff** beside the workspace branch/revision controls, from any tab.
+Choose independent **From branch / From commit** and **To branch / To commit**
+values. Each branch lists all reachable revisions, including inherited history
+and merge parents. **All branches** lists every retained commit in the paper,
+including review branches. Selecting a commit pins its ID; advancing a branch
+does not change the comparison. **Swap revisions** reverses additions/removals.
+
+Changed-file buttons show manuscript source and workspace data. Source hunks come
+from actual Git commits; `workspace.json` uses stable indentation for readable
+metadata, discussion and experiment changes. **Raw Git patch** shows the exact
+stored-file diff, and **Download Git patch** saves it as a `.diff` file. PDF changes
+are detected by content hash with links to both published versions; binary PDFs
+are not treated as text. Identical snapshots show an explicit no-differences state.
+
+Comparison is read-only and available to paper reviewers and scoped agents as well
+as editors. It neither changes the selected workspace branch nor creates a commit.
+Only retained IDs from the requested paper are accepted; arbitrary Git revision
+expressions, other paper IDs, external diff tools and text conversion are excluded.
+A missing private Git index is rebuilt from common history. Individual Git previews
+are limited to 256 KiB, formatted workspace previews to 262,144 characters; shortened
+results are labeled and incomplete raw patches cannot be downloaded as complete.
+
+API: `GET /api/papers/PAPER_UUID/compare/?from=RECORD_ID&to=RECORD_ID`. Both values
+are full 64-character record IDs from the history feed, not abbreviated Git hashes.
+The result includes exact Git IDs, changed-file patches, raw patch, PDF references,
+and truncation indicators. Agents can use:
+
+```bash
+python paper_platform/agent_client.py diff PAPER_UUID FROM_RECORD_ID TO_RECORD_ID
+```
+
+## Protected master and root review
+
+Only the human application account **root** can append commits to `master` or
+complete a merge into any branch. This applies to comments, task/metadata changes,
+manuscript uploads and editor saves. Paper owners and agents, including agents
+owned by root, have no bypass. They work on non-master branches and submit merge
+reviews. Existing histories are preserved, including commits created before this
+rule was introduced.
+
+Creating an empty paper establishes its initial master snapshot; all subsequent
+commits to master are protected. Root still needs paper access: a new paper's owner
+can invite the existing root account under **Account & agents**. The synthetic demo
+already grants root access to both demonstration papers.
+
+## Branches and reviewed merges
+
+Use **Branch from this revision** to copy the selected snapshot into a new named
+branch. This includes the manuscript, experiments, tasks and discussions. Later
+work on the source branch remains available. The **Workspace branch** and revision
+selectors apply to every tab; historical snapshots are read-only.
+
+1. Make changes on a working branch, then open **History → Review a merge**.
+   Choose the source and target branches and explain the purpose.
+2. Inspect the source, target and **Preview merged draft**. The review saves the
+   exact source, target and common ancestor used for comparison.
+3. Resolve each conflict by choosing a retained value, or write a combined text
+   value where supported. Record a reason. Choices and review comments persist
+   across reloads and are visible to authorized humans and agents.
+4. Human root confirms the review and completes the merge. If either
+   branch changed, **Recompute review** clears old choices and compares the new
+   heads. Review those changes before completing it. Cancelling keeps the audit.
+
+Independent edits to different fields combine automatically. Replies are joined
+by their stable IDs, preserving both authors. Concurrent PDF changes and changes
+to measurement arrays require selecting one complete version; the merge does not
+synthesize PDF bytes or numerical results. Resolution versus a concurrent reply
+requires a discussion-status decision. Deletion or resurrection differences
+require a human root decision, including one-sided deletion. Choosing to hide a
+thread retains independently added replies in its archived content.
+
+Merge proposals live on managed `review/` branches. They are provisional and can
+only be updated through review actions. Editors and agents can prepare reviews;
+reviewers can discuss them; final completion requires human root. Completed
+merges retain three parents: the previous target, the source, and the saved review.
+The graph shows these connections, and **Pending** includes open or stale reviews
+targeting the selected branch. Experimental results still require scientific
+validation; clicking the review confirmation does not certify their correctness.
+
+The prototype requires a unique common ancestor. Ambiguous histories with multiple
+lowest common ancestors are rejected. Branch deletion, automatic conflict advice
+and a chatbot are not implemented.
+
+## Agent quick-start
+
+Sign in as the human owner, open **Account & agents**, and create an agent for
+the selected paper. Copy its token when shown; the server stores only a hash.
+Tokens expire after 30 days. Revocation or disabling the human owner blocks
+subsequent requests. Changing the owner's password revokes all owned agents.
+Agents inherit the owner's current paper role and cannot manage accounts or
+memberships. They do not receive filesystem or cluster access from a token.
+
+The website and agents use the same API. The server derives author identity
+from authentication; a caller cannot choose an author name. Historical labels
+preserve names at the time of publication, such as `ResearchAgent (Alice Morgan)`.
+
+```bash
+# Set PAPER_API_TOKEN securely in your shell; do not put a token in this file.
+python3 paper_platform/agent_client.py papers
+python3 paper_platform/agent_client.py get PAPER_UUID --branch draft/analysis
+python3 paper_platform/agent_client.py activity PAPER_UUID --after 0
+```
+
+Replace `PAPER_UUID` with an accessible paper ID and `draft/analysis` with a working
+branch created through the website or the fork endpoint below. Copy its current `id` from the
+`get` response into a local `comment.json` envelope:
+
+```json
+{
+  "branch": "draft/analysis",
+  "expected_head": "COPY_THE_FULL_CURRENT_COMMIT_ID_HERE",
+  "note": "Requested clarification of the sampling protocol",
+  "command": {
+    "type": "comment",
+    "body": "Which sampling protocol produced these measurements?",
+    "target": {"kind": "paper", "id": "paper"}
+  }
+}
+```
+
+```bash
+python3 paper_platform/agent_client.py change PAPER_UUID comment.json \
+  --request-id 3e0d50c6-456b-4531-b8b8-7270ef3b5901
+```
+
+The example request ID is illustrative. Generate a fresh UUID for each distinct
+operation and **retain it for retries of that operation**. An identical retry
+returns the accepted commit; reusing the ID with changed content is rejected.
+After a stale-head error, read and review the new head before retrying. Never
+blindly overwrite another participant's change. To reply to a thread, supply
+`thread_id` instead of `target`. Read the returned snapshot to obtain stable IDs.
+
+Include `"branch": "draft/analysis"` in a change envelope to publish there; omit
+it to select `master`, where all agent writes are rejected. Use the working
+branch's current commit as `expected_head`.
+Agents can also prepare branches and merge reviews:
+
+```bash
+python3 paper_platform/agent_client.py branches PAPER_UUID
+python3 paper_platform/agent_client.py fork PAPER_UUID fork.json --request-id NEW_UUID
+python3 paper_platform/agent_client.py propose PAPER_UUID proposal.json --request-id NEW_UUID
+python3 paper_platform/agent_client.py merges PAPER_UUID
+python3 paper_platform/agent_client.py review PAPER_UUID PROPOSAL_UUID
+python3 paper_platform/agent_client.py review-change PAPER_UUID PROPOSAL_UUID decision.json --request-id NEW_UUID
+```
+
+`fork.json` contains `name`, `from_branch`, `base_commit`, `expected_head` (the
+source branch head) and `note`. `proposal.json` contains `source_branch`,
+`target_branch`, `source_head`, `target_head` and `note`. A `decision.json` envelope
+contains `action`, `expected_review`, `note` and `payload`; actions are `resolve`,
+`comment`, `refresh` and `cancel`. For example, a resolve payload contains
+`conflict_id`, `choice` (`target`, `source`, or `custom`), `reason`, and `value`
+for custom text. Copy current IDs from the API responses and generate a separate
+UUID for each operation. Agents cannot submit the human-only `complete` action.
+
+To edit manuscript text through the same publication path as the website:
+
+```bash
+python3 paper_platform/agent_client.py edit PAPER_UUID edit.json --request-id NEW_UUID
+```
+
+The envelope contains `branch`, `expected_head`, `document`, `description` and
+`note`; optionally supply `new_branch` to create a new branch from that base.
+`document` has `format: "markdown"`, `title` and `body`. Maximum sizes are 240
+characters for the title, 100,000 characters/2,000 newlines for body text and 1,000
+characters for the commit comment. A no-op save is rejected. The preview endpoint
+`POST /api/papers/PAPER_UUID/edit/preview/` accepts `branch`, `expected_head` and
+`document`, returning PDF bytes without publishing a revision.
+
+Use `PAPER_API_URL` or `--url` for the service address. The client accepts HTTP
+only for loopback; use HTTPS for remote access. Its token is read from the
+environment and is never printed. Export writes refuse to overwrite a file:
+
+```bash
+python3 paper_platform/agent_client.py export PAPER_UUID paper-backup.json
+```
+
+The authenticated `/api/schema/` endpoint and [openapi.json](openapi.json) describe
+the implemented API. Regenerate the static file with `bash paper_platform/dev.sh schema`.
+Human session writes require the CSRF token from `/api/session/` in the
+`X-CSRFToken` header. Bearer-authenticated agent writes use the same content and
+permission checks. Activity responses contain at most 100 commits; follow
+`next`, and retain the last received sequence when reconnecting.
+
+## Storage and recovery
+
+Default runtime layout:
+
+```text
+.runtime/preview/
+  accounts.sqlite3                 private accounts, grants, token hashes, indexes
+  demo-access.json                 local fixture credentials only
+  common/papers/<paper UUID>/
+    artifacts/<SHA-256>            immutable manuscript bytes
+    commits/<sequence>-<hash>.json complete state, author, note, parents, Git ID
+  private/<paper UUID>.lock        publication lock
+  private/<paper UUID>.git/        rebuildable bare Git objects
+```
+
+SHA-256 is a content fingerprint used to detect changed bytes. Each accepted
+record contains the full state and its parents, so a database failure
+cannot split a comment from its history entry. Publication writes and syncs a
+complete temporary file, atomically links it under a new immutable name, and
+syncs the directory before acknowledging it. A per-paper filesystem lock
+serializes writers; expected-head comparison prevents lost changes. Git commits
+contain `workspace.json` and their parent Git commits. These commits are confined
+to the runtime, not the scientific source repository.
+
+Edited revisions also include `manuscript.md` in their Git tree. The canonical
+common snapshots retain source text, its fingerprint, renderer identifier and
+generated PDF reference together in `manuscript`; a private Git repository can be
+rebuilt entirely from the common area. The renderer uses installed DejaVu Serif
+fonts when available, otherwise standard PDF fonts. A build failure leaves the
+published paper unchanged. No user/agent writable shared Git checkout is exposed.
+
+Legacy schema-1 master records remain byte-for-byte intact. New schema-2 records
+add branch creation/advance events and a `parents` array, while retaining `parent`
+as the first parent for compatibility. Branch heads are reconstructed from ordered
+immutable events; no shared mutable Git references are required. Managed review
+records retain proposal inputs, discussion and decisions alongside draft state.
+The database's paper-list metadata follows `master`.
+
+Only the service should have write access to this runtime. Agent API credentials
+provide no raw writable mount. The service never replaces an accepted record;
+it rejects conflicting bytes under an existing name. Files are owner-readable
+and not writable after publication. This is application-enforced append-only
+storage, not protection against a privileged OS administrator. Hashes detect
+corruption; they are not author signatures. Backups remain necessary.
+
+The `Paper` database table and private Git objects are disposable indexes. Paper
+memberships are deliberately separate security state and survive index rebuilds.
+If an index is lost, with the server stopped:
+
+```bash
+cd paper_platform
+.venv/bin/python manage.py rebuild_index
+```
+
+For recovery from an administrator-trusted backup, first validate it:
+
+```bash
+.venv/bin/python manage.py restore_paper /path/to/paper-backup.json --dry-run
+.venv/bin/python manage.py restore_paper /path/to/paper-backup.json --owner alice
+```
+
+The owner must be an existing active human account in the destination. Restore
+validates all branches, parent connections, artifact fingerprints, and reconstructed Git commit IDs in
+staging before publishing. Repeating an identical restore is harmless; different
+content under an existing paper ID is rejected. This is offline backup recovery,
+not a mechanism for trusting authorship in arbitrary external submissions.
+Imported names remain archival metadata, not newly authenticated local authors.
+No scripts or experiment commands execute during restore. The prototype limits backup
+input to 32 MB; a long history with multiple PDFs can exceed this limit.
+
+Back up `common` and the private account database separately, with the service
+stopped for a consistent copy. Exports intentionally omit credentials, grants,
+sessions and private Git indexes. Losing account security state requires explicit
+administrator reprovisioning; a normal API caller cannot claim archived content.
+Retain original research files and all accepted artifacts. No automatic garbage
+collection or evidence deletion is implemented.
+
+## Tests and local limitations
+
+```bash
+bash paper_platform/dev.sh check
+bash paper_platform/dev.sh browser-install
+bash paper_platform/dev.sh browser
+bash paper_platform/dev.sh audit
+```
+
+Backend tests cover competing writers, stale revisions, retry deduplication,
+publication and index failures, root deletion policy, authentication, token scope,
+corruption, symlink rejection, PDF version anchors, export, dry-run and recovery.
+Branch tests cover independent writers, preserved legacy bytes/Git IDs, reply
+union, atomic evidence conflicts, root-only deletion decisions, sequential merges,
+stale review invalidation, author identity and restoration of saved merge reviews.
+The browser suite exercises login, PDF rendering/search, two-way agent review,
+stale drafts, experiments, Pending, historical views, onboarding, token revocation,
+branch creation, saved conflict decisions, stale review recomputation, reviewed
+completion, restoring an old snapshot, and a 390-pixel mobile viewport. Screenshots
+and a summary are in `test-results/`.
+Browser tests create and remove their own synthetic temporary runtime.
+Version 0.4.1 validation: **64 backend tests, 14 frontend unit tests and 27 Chromium scenarios pass**;
+browser validation is recorded in `test-results/browser-summary.json` and `../SUMMARY.txt`.
+TypeScript/Vite builds successfully; it reports the 714 kB PDF-containing application
+chunk as larger than its default warning limit. Run the focused text-loading unit
+tests with `bash paper_platform/dev.sh unit`; `test` and `check` also include them.
+The added checks cover PDF preview/publication identity, required commit comments,
+atomic new-branch editing, source/Git recovery, stale draft recovery, root-only
+master writes through every endpoint, root-only merges, cancelled drafts and the
+editor at desktop and mobile widths.
+Automatic text loading tests cover wrapped titles, retained multi-page text, unmatched
+metadata, empty/oversized PDFs and opening/cancelling without creating a change.
+
+This release supports a **single service host** and a small history. Reads scan
+and verify retained snapshots and artifacts; full snapshots are intentionally
+simple, not optimized for large histories. The filesystem must support working
+locks, atomic hard links and directory synchronization. Multi-host/network-volume
+deployment needs its own crash and locking validation. SQLite is for this preview;
+PostgreSQL configuration exists but was not exercised here.
+
+Production is not deployed. `PAPER_PRODUCTION=1` requires `PAPER_SECRET_KEY` and
+PostgreSQL (`PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT`), forces HTTPS
+redirects and secure cookies. `PAPER_HOSTS` and `PAPER_RUNTIME` configure hosts and
+storage. Account provisioning/recovery, a production application server, TLS
+termination, backup scheduling, approved storage and access policy remain to be
+configured and tested before real manuscripts are used. Django's development
+server and fixture credentials are not a production deployment.
+
+## Next stages
+
+1. Manuscript comparisons and page/region annotations; editable experiment views
+   and reference/claim links.
+2. Outbound cluster connector: allowed dataset references and bounded job
+   manifests, Slurm submission/status, selected result publication and provenance.
+   Training data measured in terabytes stays on the cluster, alongside workers.
+   The website receives approved small result artifacts and metadata.
+3. Isolated per-human/per-agent Dev execution and integrated model-provider chat,
+   with approved credentials, context-sharing and resource limits.
+4. Private production deployment and operational recovery validation.
+
+There are no general-purpose execution or chatbot endpoints in this release.
+Neither an API token nor clicking a chart can run a scientific job. The approved
+real manuscript, common-folder destination, reviewers and compute allocations
+remain decisions for the next applicable stage.

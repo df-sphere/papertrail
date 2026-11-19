@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+mkdir -p .runtime/latex/bin .runtime/latex/cache .runtime/latex/bootstrap
+archive_path="$PWD/.runtime/latex/tectonic-0.17.0.tar.gz"
+curl -L --fail --max-time 120 'https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%400.17.0/tectonic-0.17.0-x86_64-unknown-linux-musl.tar.gz' -o "$archive_path"
+echo "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7  $archive_path" | sha256sum --check
+tar -xzf "$archive_path" -C .runtime/latex/bin tectonic
+# Only this repository-owned fixture may fetch packages. User builds are offline.
+XDG_CACHE_HOME="$PWD/.runtime/latex/cache" XDG_CONFIG_HOME="$PWD/.runtime/latex/config" \
+  .runtime/latex/bin/tectonic --untrusted --keep-logs --outdir .runtime/latex/bootstrap latex-bootstrap.tex
+echo 'Local compiler and standard packages are ready. Builds require Linux bubblewrap and prlimit.'

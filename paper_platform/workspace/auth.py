@@ -1,0 +1,40 @@
+import hashlib
+import secrets
+from datetime import timedelta
+from django.utils import timezone
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+from .models import Agent
+
+
+class AgentAuthentication(BaseAuthentication):
+    def authenticate_header(self, request):
+        return 'Bearer'
+
+    def authenticate(self, request):
+        header = request.headers.get('Authorization', '')
+        if not header:
+            return None
+        if not header.startswith('Bearer '):
+            raise AuthenticationFailed('Expected Bearer credentials')
+        digest = hashlib.sha256(header[7:].encode()).hexdigest()
+        agent = Agent.objects.select_related('owner').filter(token_hash=digest, active=True, expires_at__gt=timezone.now(), owner__is_active=True).first()
+        if not agent:
+            raise AuthenticationFailed('Invalid, expired or revoked agent credential')
+        return agent.owner, agent
+
+
+def issue_agent(owner, name, papers):
+    token = secrets.token_urlsafe(36)
+    agent = Agent.objects.create(owner=owner, name=name, paper_ids=papers, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=timezone.now() + timedelta(days=30))
+    return agent, token
+
+
+def attribution(request):
+    user = request.user
+    owner = user.get_full_name() or user.username
+    owner = owner.replace('\n', ' ').replace('\r', ' ')
+    if isinstance(request.auth, Agent):
+        agent = request.auth
+        return {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
+    return {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}

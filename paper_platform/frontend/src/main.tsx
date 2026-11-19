@@ -1,0 +1,1768 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  BookOpen,
+  FlaskConical,
+  ListTodo,
+  History,
+  Plus,
+  ArrowUpRight,
+  GitBranch,
+  MessageSquare,
+  Check,
+  Download,
+  Upload,
+  X,
+  Settings,
+  LogOut,
+  Bot,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+  Search,
+  Pencil,
+  FileDiff,
+} from "lucide-react";
+import * as pdfjs from "pdfjs-dist";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import "./style.css";
+import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
+import { PaperEditor, type Source } from "./Editor";
+import { CompareCommits } from "./Compare";
+pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+type Actor = { label: string; kind: string };
+type Metric = {
+  name: string;
+  unit: string;
+  reference: string;
+  group: string;
+  aggregation: string;
+  run_id: string;
+  value: number | null;
+};
+type Experiment = {
+  id: string;
+  title: string;
+  question: string;
+  status: string;
+  metrics: Metric[];
+  deleted?: unknown;
+};
+type Task = { id: string; title: string; owner: string; status: string };
+type Thread = {
+  id: string;
+  target: { kind: string; id: string; paper_version?: string | null };
+  resolved: boolean;
+  deleted?: unknown;
+  comments: { id: string; body: string; actor: Actor; created_at: string }[];
+};
+type Snapshot = {
+  title: string;
+  description: string;
+  synthetic: boolean;
+  manuscript: null | { sha256: string; name: string; source?: Source };
+  experiments: Record<string, Experiment>;
+  tasks: Record<string, Task>;
+  threads: Record<string, Thread>;
+};
+type Commit = {
+  id: string;
+  paper_id: string;
+  current_head: string;
+  git_commit: string;
+  sequence: number;
+  parent: string | null;
+  parents?: string[];
+  branch: string;
+  current_branch: string;
+  branch_history: string[];
+  note: string;
+  created_at: string;
+  actor: Actor;
+  state: Snapshot;
+};
+type Paper = {
+  id: string;
+  title: string;
+  role: string;
+  synthetic: boolean;
+  head: string;
+};
+type Session = {
+  user: null | { username: string; label: string; root: boolean };
+  csrf: string;
+  local_preview: boolean;
+  demo_login?: { username: string; password: string } | null;
+};
+type Command = Record<string, unknown>;
+let csrf = "";
+async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  key?: string,
+): Promise<T> {
+  const headers: Record<string, string> = { "X-CSRFToken": csrf };
+  if (key) headers["Idempotency-Key"] = key;
+  const form = body instanceof FormData;
+  if (body && !form) headers["Content-Type"] = "application/json";
+  const response = await fetch("/api/" + path, {
+    method,
+    credentials: "same-origin",
+    headers,
+    body: body ? (form ? body : JSON.stringify(body)) : undefined,
+  });
+  const result = await response.json().catch(() => ({
+    detail: `Request failed (${response.status}). Refresh your session and retry.`,
+  }));
+  if (!response.ok)
+    throw Object.assign(new Error(result.detail || JSON.stringify(result)), {
+      status: response.status,
+    });
+  return result;
+}
+const when = (date: string) =>
+  new Date(date).toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+function Empty({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="empty">
+      <BookOpen size={30} />
+      <h3>{title}</h3>
+      <p>{children}</p>
+    </div>
+  );
+}
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="overlay">
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="modal"
+      >
+        <header>
+          <h2>{title}</h2>
+          <button className="icon" aria-label="Close" onClick={close}>
+            <X size={20} />
+          </button>
+        </header>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function Pdf({ url }: { url: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null),
+    [page, setPage] = useState(1),
+    [zoom, setZoom] = useState(1),
+    [error, setError] = useState(""),
+    [query, setQuery] = useState(""),
+    [searchResult, setSearchResult] = useState("");
+  useEffect(() => {
+    setDoc(null);
+    setPage(1);
+    setError("");
+    const task = pdfjs.getDocument({ url });
+    let live = true;
+    task.promise
+      .then((d) => {
+        if (live) setDoc(d);
+      })
+      .catch((e) => {
+        if (live) setError(String(e));
+      });
+    return () => {
+      live = false;
+      void task.destroy();
+    };
+  }, [url]);
+  useEffect(() => {
+    if (!doc) return;
+    let live = true;
+    let render: pdfjs.RenderTask | undefined;
+    doc
+      .getPage(page)
+      .then((p) => {
+        if (!live || !canvas.current) return;
+        const viewport = p.getViewport({ scale: zoom * 1.15 }),
+          c = canvas.current;
+        c.width = viewport.width * devicePixelRatio;
+        c.height = viewport.height * devicePixelRatio;
+        c.style.width = viewport.width + "px";
+        c.style.maxWidth = zoom > 1 ? "none" : "100%";
+        c.style.height = "auto";
+        render = p.render({
+          canvas: c,
+          viewport,
+          transform:
+            devicePixelRatio === 1
+              ? undefined
+              : [devicePixelRatio, 0, 0, devicePixelRatio, 0, 0],
+        });
+        return render.promise;
+      })
+      .catch((e) => {
+        if (live && e.name !== "RenderingCancelledException")
+          setError("Unable to render this page.");
+      });
+    return () => {
+      live = false;
+      render?.cancel();
+    };
+  }, [doc, page, zoom]);
+  async function search() {
+    if (!doc || !query.trim()) return;
+    setSearchResult("Searching…");
+    for (let i = 1; i <= doc.numPages; i++) {
+      const content = await (await doc.getPage(i)).getTextContent();
+      const text = content.items
+        .map((x) => ("str" in x ? x.str : ""))
+        .join(" ");
+      if (text.toLowerCase().includes(query.toLowerCase())) {
+        setPage(i);
+        setSearchResult(`Match on page ${i}`);
+        return;
+      }
+    }
+    setSearchResult(
+      "No matching text. Scanned pages may lack searchable text.",
+    );
+  }
+  return (
+    <div className="pdf">
+      <div className="pdf-tools">
+        <div className="inline">
+          <button
+            className="icon"
+            aria-label="Previous page"
+            disabled={page === 1}
+            onClick={() => setPage(page - 1)}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <span>
+            {page} / {doc?.numPages || "–"}
+          </span>
+          <button
+            className="icon"
+            aria-label="Next page"
+            disabled={!doc || page === doc.numPages}
+            onClick={() => setPage(page + 1)}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+        <select
+          aria-label="PDF zoom"
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+        >
+          {[0.75, 1, 1.25, 1.5].map((z) => (
+            <option key={z} value={z}>
+              {z * 100}%
+            </option>
+          ))}
+        </select>
+        <a
+          href={url}
+          download="manuscript.pdf"
+          className="icon"
+          aria-label="Download manuscript"
+        >
+          <Download size={18} />
+        </a>
+      </div>
+      <form
+        className="pdf-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <Search size={15} />
+        <input
+          aria-label="Search manuscript"
+          placeholder="Find text in manuscript"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit">Find</button>
+        <small role="status">{searchResult}</small>
+      </form>
+      <div className="pdf-pages">
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : !doc ? (
+          <p>Loading manuscript…</p>
+        ) : null}
+        <canvas ref={canvas} aria-label={`Manuscript page ${page}`} />
+      </div>
+    </div>
+  );
+}
+
+function Discussion({
+  threads,
+  readonly,
+  save,
+  root,
+  version,
+}: {
+  threads: Thread[];
+  readonly: boolean;
+  save: (c: Command, n: string) => Promise<void>;
+  root: boolean;
+  version: string | null;
+}) {
+  const [draft, setDraft] = useState(""),
+    [reply, setReply] = useState("");
+  return (
+    <>
+      <div className="discussion-heading">
+        <h3>
+          Discussion <span className="count">{threads.length}</span>
+        </h3>
+        <span className="live-dot">Shared with agents</span>
+      </div>
+      <div className="threads">
+        {!threads.length && (
+          <p className="muted">
+            Start the conversation. Humans and agents see the same thread.
+          </p>
+        )}
+        {threads.map((t) => (
+          <article
+            className={"thread " + (t.resolved ? "resolved" : "")}
+            key={t.id}
+          >
+            <div className="thread-status">
+              <span>{t.resolved ? "Resolved" : "Open discussion"}</span>
+              {t.target.kind === "paper" &&
+                t.target.paper_version !== version && (
+                  <span>Earlier manuscript</span>
+                )}
+            </div>
+            {t.comments.map((c) => (
+              <div className="comment" key={c.id}>
+                <div className="author">
+                  <span
+                    className={
+                      "avatar " + (c.actor.kind === "agent" ? "agent" : "")
+                    }
+                  >
+                    {c.actor.kind === "agent" ? (
+                      <Bot size={14} />
+                    ) : (
+                      c.actor.label[0]
+                    )}
+                  </span>
+                  <strong>{c.actor.label}</strong>
+                  <time>{when(c.created_at)}</time>
+                </div>
+                <p>{c.body}</p>
+              </div>
+            ))}
+            {!readonly && (
+              <div className="thread-actions">
+                <button
+                  onClick={() => {
+                    setReply(t.id);
+                    setDraft("");
+                  }}
+                >
+                  Reply
+                </button>
+                <button
+                  onClick={() =>
+                    void save(
+                      { type: "resolve", id: t.id, resolved: !t.resolved },
+                      t.resolved
+                        ? "Reopened discussion"
+                        : "Resolved discussion",
+                    ).catch(() => {})
+                  }
+                >
+                  {t.resolved ? "Reopen" : "Resolve"}
+                </button>
+                {root && (
+                  <button
+                    onClick={() => {
+                      const reason = window.prompt(
+                        "Reason for deleting this discussion (retained in history):",
+                      );
+                      if (reason)
+                        void save(
+                          { type: "delete", kind: "comment", id: t.id, reason },
+                          reason,
+                        ).catch(() => {});
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+      {!readonly && (
+        <form
+          className="composer"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!draft.trim()) return;
+            try {
+              await save(
+                {
+                  type: "comment",
+                  body: draft,
+                  ...(reply ? { thread_id: reply } : {}),
+                },
+                reply ? "Replied to discussion" : "Opened a discussion",
+              );
+              setDraft("");
+              setReply("");
+            } catch {
+              /* preserve draft */
+            }
+          }}
+        >
+          {reply && (
+            <div className="inline">
+              Replying to thread{" "}
+              <button type="button" onClick={() => setReply("")}>
+                Cancel reply
+              </button>
+            </div>
+          )}
+          <label htmlFor="comment-draft">
+            {reply ? "Your reply" : "Add a review note"}
+          </label>
+          <textarea
+            id="comment-draft"
+            placeholder="Share a question, finding, or decision…"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            required
+          />
+          <button className="primary" type="submit">
+            Post comment <ArrowUpRight size={15} />
+          </button>
+          <small>Saved as a new workspace commit.</small>
+        </form>
+      )}
+    </>
+  );
+}
+
+function App() {
+  const [session, setSession] = useState<Session | null>(null),
+    [papers, setPapers] = useState<Paper[]>([]),
+    [paperId, setPaperId] = useState(""),
+    [record, setRecord] = useState<Commit | null>(null),
+    [history, setHistory] = useState<Commit[]>([]),
+    [selected, setSelected] = useState(""),
+    [branch, setBranch] = useState("master"),
+    [branches, setBranches] = useState<Branch[]>([]),
+    [proposals, setProposals] = useState<Proposal[]>([]),
+    [tab, setTab] = useState("Paper"),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [modal, setModal] = useState(""),
+    [editing, setEditing] = useState(false),
+    [comparing, setComparing] = useState(false),
+    [target, setTarget] = useState<{ kind: string; id: string }>({
+      kind: "paper",
+      id: "paper",
+    }),
+    [newer, setNewer] = useState(false);
+  const generation = useRef(0),
+    saving = useRef(false),
+    retry = useRef<{ signature: string; key: string } | null>(null),
+    paperRef = useRef(paperId + "|" + branch + "|" + selected);
+  paperRef.current = paperId + "|" + branch + "|" + selected;
+  async function sessionLoad() {
+    const s = await api<Session>("session/");
+    csrf = s.csrf;
+    setSession(s);
+  }
+  async function list() {
+    const p = await api<Paper[]>("papers/");
+    setPapers(p);
+    setPaperId((old) => old || p[0]?.id || "");
+    return p;
+  }
+  useEffect(() => {
+    sessionLoad().catch((e) => setError(e.message));
+  }, []);
+  useEffect(() => {
+    if (session?.user) void list().catch((e) => setError(e.message));
+  }, [session?.user?.username]);
+  async function load(
+    id = paperId,
+    commit = selected,
+    selectedBranch = branch,
+  ) {
+    if (!id) return;
+    const gen = ++generation.current;
+    setBusy(true);
+    try {
+      const r = await api<Commit>(
+        `papers/${id}/?branch=${encodeURIComponent(selectedBranch)}${commit ? "&commit=" + commit : ""}`,
+      );
+      const [bs, ps] = await Promise.all([
+        api<Branch[]>(`papers/${id}/branches/`),
+        api<Proposal[]>(`papers/${id}/merges/`),
+      ]);
+      const hs: Commit[] = [];
+      let cursor: number | null = 0;
+      do {
+        const h: { items: Commit[]; next: number | null } = await api(
+          `papers/${id}/history/?after=${cursor}`,
+        );
+        hs.push(...h.items);
+        cursor = h.next;
+      } while (cursor !== null);
+      if (gen === generation.current) {
+        setRecord(r);
+        setHistory(hs.reverse());
+        setBranches(bs);
+        setProposals(ps);
+        setNewer(false);
+      }
+    } catch (e) {
+      if (gen === generation.current) setError((e as Error).message);
+    } finally {
+      if (gen === generation.current && !saving.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    setRecord(null);
+    setHistory([]);
+    setTarget({ kind: "paper", id: "paper" });
+    setError("");
+    void load(paperId, selected, branch);
+    return () => {
+      generation.current++;
+    };
+  }, [paperId, selected, branch]);
+  useEffect(() => {
+    if (!paperId || !record) return;
+    let live = true;
+    const timer = setInterval(() => {
+      api<{ items: Commit[] }>(
+        `papers/${paperId}/history/?after=${history[0]?.sequence || record.sequence}`,
+      )
+        .then((h) => {
+          if (live && h.items.length) setNewer(true);
+        })
+        .catch(() => {});
+    }, 10000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [paperId, record?.id, history[0]?.sequence]);
+  async function save(command: Command, note: string) {
+    if (!record || saving.current)
+      throw new Error("A save is already in progress");
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    const id = paperId;
+    const currentView = paperRef.current;
+    try {
+      if (command.type === "comment" && !command.thread_id)
+        command = { ...command, target };
+      const signature = JSON.stringify({ id, branch, command, note });
+      if (retry.current?.signature !== signature)
+        retry.current = { signature, key: crypto.randomUUID() };
+      await api(
+        `papers/${id}/changes/`,
+        "POST",
+        { expected_head: record.id, branch, note, command },
+        retry.current.key,
+      );
+      if (currentView === paperRef.current) {
+        await load(id, "", branch);
+        await list();
+      }
+      retry.current = null;
+    } catch (e) {
+      setError((e as Error).message);
+      throw e;
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  const role = papers.find((p) => p.id === paperId)?.role,
+    reviewDraft =
+      branch.startsWith("review/") || !!record?.branch.startsWith("review/"),
+    historical = !!selected || reviewDraft,
+    protectedMaster = branch === "master" && !session?.user?.root,
+    readonly = historical || busy || protectedMaster,
+    canEdit = role === "owner" || role === "editor",
+    canWrite = canEdit && !protectedMaster;
+  const state = record?.state,
+    threads = Object.values(state?.threads || {})
+      .filter((t) => !t.deleted)
+      .sort((a, b) =>
+        (a.comments[0]?.created_at || "").localeCompare(
+          b.comments[0]?.created_at || "",
+        ),
+      ),
+    tasks = Object.values(state?.tasks || {}),
+    experiments = Object.values(state?.experiments || {}).filter(
+      (e) => !e.deleted,
+    ),
+    pending =
+      tasks.filter((t) => t.status !== "done").length +
+      threads.filter((t) => !t.resolved).length +
+      (!historical
+        ? proposals.filter(
+            (p) =>
+              p.target_branch === branch &&
+              ["open", "stale"].includes(p.status),
+          ).length
+        : 0);
+  function inspect(b: string, c: string) {
+    setBranch(b);
+    setSelected(c);
+    setTab("Paper");
+  }
+  const mergePanel = !historical && (
+    <MergePanel
+      key={paperId}
+      paperId={paperId}
+      branch={branch}
+      branches={branches}
+      proposals={proposals}
+      request={api}
+      owner={!!session?.user?.root && canEdit}
+      editor={canEdit}
+      root={!!session?.user?.root}
+      refresh={() => load()}
+      inspect={inspect}
+      merged={(b) => {
+        setBranch(b);
+        setSelected("");
+        void load(paperId, "", b);
+        void list();
+      }}
+      pendingOnly={tab === "Pending"}
+    />
+  );
+  function switchPaper(id: string) {
+    setSelected("");
+    setBranch("master");
+    setPaperId(id);
+    setTab("Paper");
+    setModal("");
+  }
+  if (!session)
+    return (
+      <div className="login">
+        <h1>Papertrail</h1>
+        <p>{error || "Opening your workspace…"}</p>
+      </div>
+    );
+  if (!session.user)
+    return (
+      <div className="login">
+        <div className="login-card">
+          <div className="brand">
+            <BookOpen /> Papertrail
+          </div>
+          <h1>
+            A shared record.
+            <br />A clearer review.
+          </h1>
+          <p>Sign in to your private research workspace.</p>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              setBusy(true);
+              try {
+                await api("login/", "POST", Object.fromEntries(f));
+                await sessionLoad();
+                setError("");
+              } catch (e) {
+                setError((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <label>
+              Username
+              <input
+                name="username"
+                autoComplete="username"
+                defaultValue={session.demo_login?.username || ""}
+                required
+              />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                defaultValue={session.demo_login?.password || ""}
+                required
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              Sign in <ArrowUpRight size={16} />
+            </button>
+          </form>
+          {session.demo_login && (
+            <small>Demo account filled in — click Sign in to explore.</small>
+          )}
+          <small>
+            {session.local_preview
+              ? "Local demonstration · synthetic papers only"
+              : "Private research workspace"}
+          </small>
+        </div>
+      </div>
+    );
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <BookOpen size={25} /> Papertrail <span>α</span>
+        </div>
+        <div className="workspace-label">RESEARCH WORKSPACE</div>
+        <label className="sr-only" htmlFor="paper-switch">
+          Selected paper
+        </label>
+        <select
+          id="paper-switch"
+          value={paperId}
+          onChange={(e) => switchPaper(e.target.value)}
+        >
+          <option value="" disabled>
+            Select a paper
+          </option>
+          {papers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+        <button className="new-paper" onClick={() => setModal("New paper")}>
+          <Plus size={16} /> New paper
+        </button>
+        <nav>
+          {[
+            [BookOpen, "Paper"],
+            [FlaskConical, "Experiments"],
+            [ListTodo, "Pending"],
+            [History, "History"],
+          ].map(([Icon, label]) => {
+            const I = Icon as typeof BookOpen;
+            return (
+              <button
+                key={String(label)}
+                className={tab === label ? "active" : ""}
+                onClick={() => {
+                  setTab(String(label));
+                  setTarget({ kind: "paper", id: "paper" });
+                }}
+              >
+                <I size={19} />
+                {String(label)}
+                {label === "Pending" && <span>{pending}</span>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="sidebar-note">
+          <GitBranch size={16} />
+          <div>
+            <strong>Every change has a history</strong>
+            <p>One shared workspace for your team and its agents.</p>
+          </div>
+        </div>
+        <button
+          className="account"
+          onClick={() => setModal("Account & agents")}
+        >
+          <span className="avatar">{session.user.label[0]}</span>
+          <div>
+            <strong>{session.user.label}</strong>
+            <small>Account & agents</small>
+          </div>
+          <Settings size={17} />
+        </button>
+      </aside>
+      <main>
+        <header className="topbar">
+          <span>
+            Workspace <span className="slash">/</span> {tab}
+          </span>
+          <div className="inline">
+            <span className="private-badge">Private</span>
+            {session.local_preview && (
+              <span className="preview-badge">Local preview</span>
+            )}
+            <button
+              className="icon"
+              aria-label="Refresh workspace"
+              onClick={() => void load()}
+            >
+              <RefreshCw size={16} />
+            </button>
+          </div>
+        </header>
+        <div className="page-heading">
+          <div className="eyebrow">
+            {state?.synthetic ? "SYNTHETIC DEMONSTRATION" : "PAPER WORKSPACE"}
+          </div>
+          <div className="title-line">
+            <h1>{state?.title || "Your next paper starts here"}</h1>
+            {state && canWrite && !historical && (
+              <button className="subtle" onClick={() => setModal("Edit paper")}>
+                Edit details
+              </button>
+            )}
+          </div>
+          <p>
+            {state?.description ||
+              "Create a paper to bring manuscripts, evidence, and discussions together."}
+          </p>
+          <div className="revision">
+            <span>
+              <GitBranch size={15} />
+              <select
+                aria-label="Workspace branch"
+                value={branch}
+                onChange={(e) => {
+                  setSelected("");
+                  setBranch(e.target.value);
+                }}
+              >
+                {branches.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.review ? "Review " + b.name.slice(7, 15) : b.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+            <select
+              aria-label="Workspace revision"
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
+            >
+              <option value="">Current workspace</option>
+              {history
+                .filter((h) => record?.branch_history.includes(h.id))
+                .map((h) => (
+                  <option value={h.id} key={h.id}>
+                    #{h.sequence} · {h.note}
+                  </option>
+                ))}
+            </select>
+            {record && <code>{record.id.slice(0, 8)}</code>}
+            {record && (
+              <button onClick={() => setComparing(true)} disabled={busy}>
+                <FileDiff size={15} /> Git diff
+              </button>
+            )}
+            {record && canEdit && !reviewDraft && (
+              <button
+                className="subtle"
+                onClick={() => setModal("Create branch")}
+              >
+                Branch from this revision
+              </button>
+            )}
+            {record && (
+              <span className="muted">Saved {when(record.created_at)}</span>
+            )}
+          </div>
+        </div>
+        {error && (
+          <div className="banner error" role="alert">
+            {error}
+            <button onClick={() => void load()}>Refresh snapshot</button>
+          </div>
+        )}
+        {historical && (
+          <div className="banner">
+            {reviewDraft
+              ? "Merge draft preview. Unresolved choices are provisional; this is not a completed merge."
+              : "Viewing a complete historical snapshot. All tabs are read-only."}
+            <button
+              onClick={() => {
+                setSelected("");
+                if (branch.startsWith("review/")) setBranch("master");
+              }}
+            >
+              Return to current
+            </button>
+          </div>
+        )}
+        {newer && (
+          <div className="banner">
+            New workspace activity is available.
+            <button
+              onClick={() => {
+                setSelected("");
+                void load(paperId, "");
+              }}
+            >
+              Load latest
+            </button>
+          </div>
+        )}
+        {protectedMaster && !historical && (
+          <div className="banner protected-master">
+            <GitBranch size={17} />
+            <span>
+              Master is protected. Root publishes here; use a working branch for
+              edits and discussion.
+            </span>
+            {canEdit && (
+              <button onClick={() => setEditing(true)}>
+                Edit on a working branch
+              </button>
+            )}
+            {canEdit && (
+              <button onClick={() => setModal("Create branch")}>
+                Create working branch
+              </button>
+            )}
+          </div>
+        )}
+        {!paperId ? (
+          <Empty title="Create your first paper">
+            <button className="primary" onClick={() => setModal("New paper")}>
+              New paper
+            </button>
+          </Empty>
+        ) : !state ? (
+          <Empty title="Loading workspace">
+            Reading the selected revision…
+          </Empty>
+        ) : (
+          <div className={"content " + (tab === "Paper" ? "paper-layout" : "")}>
+            {tab === "Paper" && (
+              <>
+                <section className="document">
+                  <div className="section-heading">
+                    <div>
+                      <h2>Manuscript</h2>
+                      <small>
+                        {state.manuscript?.name || "No manuscript attached"}
+                      </small>
+                    </div>
+                    {canEdit && !historical && (
+                      <div className="editor-actions">
+                        <button
+                          className="primary"
+                          onClick={() => setEditing(true)}
+                        >
+                          <Pencil size={15} />
+                          Edit paper
+                        </button>
+                        {canWrite && (
+                          <button onClick={() => setModal("Upload manuscript")}>
+                            <Upload size={15} /> Upload revision
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {state.manuscript ? (
+                    <Pdf
+                      url={`/api/papers/${paperId}/artifacts/${state.manuscript.sha256}/`}
+                    />
+                  ) : (
+                    <Empty title="A place for your manuscript">
+                      Attach a PDF whenever you are ready. Discussions and tasks
+                      work without one.
+                    </Empty>
+                  )}
+                </section>
+                <aside className="discussion">
+                  <Discussion
+                    key={paperId}
+                    threads={threads.filter((t) => t.target.kind === "paper")}
+                    readonly={readonly}
+                    root={!!session.user?.root}
+                    save={save}
+                    version={state.manuscript?.sha256 || null}
+                  />
+                </aside>
+              </>
+            )}
+            {tab === "Experiments" && (
+              <section>
+                <div className="section-heading">
+                  <div>
+                    <h2>Evidence & experiments</h2>
+                    <p>
+                      Recorded results with explicit units, references, and run
+                      identifiers.
+                    </p>
+                  </div>
+                  {canWrite && !historical && (
+                    <button
+                      className="primary"
+                      onClick={() => setModal("Add experiment")}
+                    >
+                      <Plus size={16} /> Add experiment
+                    </button>
+                  )}
+                </div>
+                {!experiments.length ? (
+                  <Empty title="No experiments yet">
+                    This paper can remain narrative-only, or you can add
+                    structured evidence.
+                  </Empty>
+                ) : (
+                  experiments.map((ex) => (
+                    <article className="experiment card" key={ex.id}>
+                      <div className="section-heading">
+                        <div>
+                          <span className="tag">Unverified evidence</span>
+                          <h3>{ex.title}</h3>
+                          <p>{ex.question}</p>
+                        </div>
+                        <button
+                          onClick={() =>
+                            setTarget({ kind: "experiment", id: ex.id })
+                          }
+                        >
+                          <MessageSquare size={16} /> Discuss
+                        </button>
+                      </div>
+                      {ex.metrics.length > 0 ? (
+                        <>
+                          <div
+                            className="metric-chart"
+                            aria-label="Metric comparison"
+                          >
+                            {ex.metrics.map((m, i) => (
+                              <div className="metric-row" key={i}>
+                                <span>
+                                  {m.group} · {m.name}
+                                </span>
+                                <div className="bar-space">
+                                  <div
+                                    className="bar"
+                                    style={{
+                                      width: `${m.value === null ? 0 : Math.min(100, (Math.abs(m.value) / Math.max(...ex.metrics.filter((n) => n.name === m.name && n.unit === m.unit && n.reference === m.reference && n.aggregation === m.aggregation).map((n) => Math.abs(n.value || 0)), 0.0001)) * 100)}%`,
+                                    }}
+                                  />
+                                </div>
+                                <strong>
+                                  {m.value === null ? "Missing" : m.value}{" "}
+                                  {m.unit}
+                                </strong>
+                              </div>
+                            ))}
+                          </div>
+                          <small>
+                            Bars show absolute magnitudes, scaled within
+                            matching metric, unit, reference, and aggregation.
+                            Signed values appear in the table.
+                          </small>
+                          <div className="table-scroll">
+                            <table>
+                              <thead>
+                                <tr>
+                                  {[
+                                    "Metric / group",
+                                    "Value",
+                                    "Reference",
+                                    "Aggregation",
+                                    "Run",
+                                  ].map((h) => (
+                                    <th key={h}>{h}</th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {ex.metrics.map((m, i) => (
+                                  <tr key={i}>
+                                    <td>
+                                      {m.name}
+                                      <small>{m.group}</small>
+                                    </td>
+                                    <td>
+                                      {m.value === null ? "Missing" : m.value}{" "}
+                                      {m.unit}
+                                    </td>
+                                    <td>{m.reference}</td>
+                                    <td>{m.aggregation}</td>
+                                    <td>
+                                      <code>{m.run_id}</code>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="muted">
+                          Narrative evidence · no numeric measurements recorded.
+                        </p>
+                      )}
+                      {session.user?.root && !historical && (
+                        <button
+                          onClick={() => {
+                            const reason = window.prompt(
+                              "Reason for deleting this experiment (retained in history):",
+                            );
+                            if (reason)
+                              void save(
+                                {
+                                  type: "delete",
+                                  kind: "experiment",
+                                  id: ex.id,
+                                  reason,
+                                },
+                                reason,
+                              ).catch(() => {});
+                          }}
+                        >
+                          Delete experiment
+                        </button>
+                      )}
+                      {target.id === ex.id && (
+                        <Discussion
+                          threads={threads.filter((t) => t.target.id === ex.id)}
+                          readonly={readonly}
+                          root={!!session.user?.root}
+                          save={save}
+                          version={null}
+                        />
+                      )}
+                    </article>
+                  ))
+                )}
+              </section>
+            )}
+            {tab === "Pending" && (
+              <section>
+                {mergePanel}
+                <div className="section-heading">
+                  <div>
+                    <h2>Keep the review moving</h2>
+                    <p>
+                      {pending} open tasks and discussions across this
+                      workspace.
+                    </p>
+                  </div>
+                  {canWrite && !historical && (
+                    <button
+                      className="primary"
+                      onClick={() => setModal("Add task")}
+                    >
+                      <Plus size={16} /> Add task
+                    </button>
+                  )}
+                </div>
+                <div className="card">
+                  <h3>Tasks</h3>
+                  {!tasks.length && <p className="muted">No tasks yet.</p>}
+                  {tasks.map((t) => (
+                    <div key={t.id}>
+                      <div className="task">
+                        <span
+                          className={
+                            "task-circle " + (t.status === "done" ? "done" : "")
+                          }
+                        >
+                          {t.status === "done" && <Check size={13} />}
+                        </span>
+                        <div>
+                          <strong>{t.title}</strong>
+                          <small>{t.owner}</small>
+                        </div>
+                        <select
+                          aria-label={`Status: ${t.title}`}
+                          value={t.status}
+                          disabled={readonly || !canEdit}
+                          onChange={(e) =>
+                            void save(
+                              {
+                                type: "task",
+                                id: t.id,
+                                title: t.title,
+                                owner: t.owner,
+                                status: e.target.value,
+                              },
+                              "Updated task status",
+                            ).catch(() => {})
+                          }
+                        >
+                          <option value="open">Open</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="done">Done</option>
+                        </select>
+                        <button
+                          onClick={() => setTarget({ kind: "task", id: t.id })}
+                        >
+                          Discuss
+                        </button>
+                      </div>
+                      {target.id === t.id && (
+                        <Discussion
+                          threads={threads.filter(
+                            (th) => th.target.id === t.id,
+                          )}
+                          readonly={readonly}
+                          root={!!session.user?.root}
+                          save={save}
+                          version={null}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="card">
+                  <h3>Unresolved discussions</h3>
+                  {!threads.some((t) => !t.resolved) && (
+                    <p className="muted">All discussions are resolved.</p>
+                  )}
+                  {threads
+                    .filter((t) => !t.resolved)
+                    .map((t) => (
+                      <button
+                        className="pending-thread"
+                        key={t.id}
+                        onClick={() => {
+                          setTab(
+                            t.target.kind === "paper"
+                              ? "Paper"
+                              : t.target.kind === "task"
+                                ? "Pending"
+                                : "Experiments",
+                          );
+                          setTarget(t.target);
+                        }}
+                      >
+                        <MessageSquare size={18} />
+                        <div>
+                          <strong>{t.comments[0]?.body}</strong>
+                          <small>
+                            {t.target.kind} · {t.comments[0]?.actor.label} ·{" "}
+                            {t.comments.length} comments
+                          </small>
+                        </div>
+                        <ArrowUpRight size={16} />
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
+            {tab === "History" && (
+              <section>
+                <div className="section-heading">
+                  <div>
+                    <h2>A traceable research record</h2>
+                    <p>
+                      Every accepted change preserves the complete workspace.
+                    </p>
+                  </div>
+                  <a className="button" href={`/api/papers/${paperId}/export/`}>
+                    <Download size={16} /> Export history
+                  </a>
+                </div>
+                {mergePanel}
+                <HistoryGraph
+                  records={history}
+                  selected={record!.id}
+                  inspect={(b, c) => {
+                    setBranch(b);
+                    setSelected(c);
+                  }}
+                />
+              </section>
+            )}
+          </div>
+        )}
+      </main>
+      {comparing && record && (
+        <CompareCommits
+          key={paperId}
+          paperId={paperId}
+          records={history}
+          branches={branches}
+          initialBranch={branch}
+          current={record}
+          request={api}
+          close={() => setComparing(false)}
+        />
+      )}
+      {editing && session.user && (
+        <PaperEditor
+          paperId={paperId}
+          initialBranch={branch}
+          branches={branches}
+          root={session.user.root}
+          username={session.user.username}
+          request={api}
+          close={() => setEditing(false)}
+          renderPdf={(url) => <Pdf url={url} />}
+          preview={async (body) => {
+            const response = await fetch(
+              `/api/papers/${paperId}/edit/preview/`,
+              {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-CSRFToken": csrf,
+                },
+                body: JSON.stringify(body),
+              },
+            );
+            if (!response.ok) {
+              const result = await response.json();
+              throw new Error(result.detail || "Could not render the draft");
+            }
+            return response.blob();
+          }}
+          committed={async (r) => {
+            setEditing(false);
+            setBranch(r.branch);
+            setSelected("");
+            setTab("Paper");
+            await load(paperId, "", r.branch);
+            await list();
+          }}
+        />
+      )}
+      {modal && (
+        <Modal title={modal} close={() => setModal("")}>
+          {modal === "Account & agents" ? (
+            <Account
+              paperId={paperId}
+              owner={role === "owner"}
+              onError={setError}
+              onLogout={async () => {
+                await api("logout/", "POST", {});
+                setPaperId("");
+                setBranch("master");
+                setSelected("");
+                setRecord(null);
+                setPapers([]);
+                setModal("");
+                await sessionLoad();
+              }}
+              onUpdated={sessionLoad}
+            />
+          ) : (
+            <form
+              className="editor-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                setError("");
+                setBusy(true);
+                try {
+                  if (modal === "New paper") {
+                    const id = crypto.randomUUID();
+                    await api(
+                      "papers/",
+                      "POST",
+                      {
+                        id,
+                        title: f.get("title"),
+                        description: f.get("description"),
+                      },
+                      crypto.randomUUID(),
+                    );
+                    await list();
+                    switchPaper(id);
+                  } else if (modal === "Upload manuscript") {
+                    f.append("expected_head", record!.id);
+                    f.append("branch", branch);
+                    await api(
+                      `papers/${paperId}/manuscript/`,
+                      "POST",
+                      f,
+                      crypto.randomUUID(),
+                    );
+                    await load();
+                  } else if (modal === "Create branch") {
+                    const body = {
+                      name: f.get("name"),
+                      base_commit: record!.id,
+                      from_branch: branch,
+                      expected_head: record!.current_head,
+                      note: f.get("note"),
+                    };
+                    const signature = JSON.stringify({
+                      paperId,
+                      action: "fork",
+                      body,
+                    });
+                    if (retry.current?.signature !== signature)
+                      retry.current = { signature, key: crypto.randomUUID() };
+                    const result = await api<Commit>(
+                      `papers/${paperId}/branches/`,
+                      "POST",
+                      body,
+                      retry.current.key,
+                    );
+                    retry.current = null;
+                    setSelected("");
+                    setBranch(result.branch);
+                  } else if (modal === "Edit paper")
+                    await save(
+                      {
+                        type: "metadata",
+                        title: f.get("title"),
+                        description: f.get("description"),
+                      },
+                      String(f.get("note")),
+                    );
+                  else if (modal === "Add task")
+                    await save(
+                      {
+                        type: "task",
+                        title: f.get("title"),
+                        owner: f.get("owner"),
+                      },
+                      "Created a review task",
+                    );
+                  else if (modal === "Add experiment") {
+                    const metrics = f.get("metrics")
+                      ? JSON.parse(String(f.get("metrics")))
+                      : [];
+                    await save(
+                      {
+                        type: "experiment",
+                        title: f.get("title"),
+                        question: f.get("question"),
+                        metrics,
+                      },
+                      "Added evidence for review",
+                    );
+                  }
+                  setModal("");
+                } catch (e) {
+                  setError((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {modal === "Create branch" && (
+                <>
+                  <p className="muted">
+                    Start from {record?.id.slice(0, 8)} on {branch}. Later work
+                    stays in its original history.
+                  </p>
+                  <label>
+                    New branch name
+                    <input
+                      name="name"
+                      required
+                      maxLength={80}
+                      placeholder="draft/sampling"
+                    />
+                  </label>
+                  <label>
+                    Branch purpose
+                    <input name="note" required maxLength={1000} />
+                  </label>
+                </>
+              )}
+              {[
+                "New paper",
+                "Edit paper",
+                "Add task",
+                "Add experiment",
+              ].includes(modal) && (
+                <label>
+                  Title
+                  <input
+                    name="title"
+                    required
+                    maxLength={240}
+                    defaultValue={modal === "Edit paper" ? state?.title : ""}
+                  />
+                </label>
+              )}
+              {["New paper", "Edit paper"].includes(modal) && (
+                <label>
+                  Description
+                  <textarea
+                    name="description"
+                    maxLength={3000}
+                    defaultValue={
+                      modal === "Edit paper" ? state?.description : ""
+                    }
+                  />
+                </label>
+              )}
+              {modal === "Add task" && (
+                <label>
+                  Owner
+                  <input
+                    name="owner"
+                    defaultValue="Unassigned"
+                    maxLength={100}
+                  />
+                </label>
+              )}
+              {modal === "Add experiment" && (
+                <>
+                  <label>
+                    Research question or narrative evidence
+                    <textarea name="question" required />
+                  </label>
+                  <label>
+                    Optional structured measurements (JSON)
+                    <textarea
+                      name="metrics"
+                      placeholder='[{"name":"Score","value":0.8,"unit":"ratio","group":"test","reference":"baseline","aggregation":"mean","run_id":"run-01"}]'
+                    />
+                  </label>
+                  <small>
+                    Leave measurements blank for narrative evidence. Results
+                    enter as unverified.
+                  </small>
+                </>
+              )}
+              {modal === "Upload manuscript" && (
+                <label>
+                  Manuscript PDF (up to 12 MB)
+                  <input
+                    name="file"
+                    type="file"
+                    accept="application/pdf"
+                    required
+                  />
+                </label>
+              )}
+              {["Edit paper", "Upload manuscript"].includes(modal) && (
+                <label>
+                  Change note
+                  <input name="note" required maxLength={1000} />
+                </label>
+              )}
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="primary" disabled={busy}>
+                {busy ? "Saving…" : "Save to workspace"}
+              </button>
+            </form>
+          )}
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function Account({
+  paperId,
+  owner,
+  onError,
+  onLogout,
+  onUpdated,
+}: {
+  paperId: string;
+  owner: boolean;
+  onError: (e: string) => void;
+  onLogout: () => Promise<void>;
+  onUpdated: () => Promise<void>;
+}) {
+  const [agents, setAgents] = useState<
+      { id: string; name: string; active: boolean; expires_at: string }[]
+    >([]),
+    [token, setToken] = useState(""),
+    [message, setMessage] = useState("");
+  async function refresh() {
+    setAgents(await api("agents/"));
+  }
+  useEffect(() => {
+    void refresh().catch((e) => onError(e.message));
+  }, []);
+  async function act(fn: () => Promise<void>) {
+    try {
+      await fn();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  return (
+    <div className="account-settings">
+      <h3>Your agents</h3>
+      <p>
+        Each agent acts as its owner within its assigned papers. Tokens expire
+        after 30 days.
+      </p>
+      {agents.map((a) => (
+        <div className="agent-row" key={a.id}>
+          <Bot size={19} />
+          <div>
+            <strong>{a.name}</strong>
+            <small>
+              {a.active ? "Expires " + when(a.expires_at) : "Revoked"}
+            </small>
+          </div>
+          {a.active && (
+            <button
+              onClick={() =>
+                void act(async () => {
+                  await api(`agents/${a.id}/revoke/`, "POST", {});
+                  await refresh();
+                })
+              }
+            >
+              Revoke
+            </button>
+          )}
+        </div>
+      ))}
+      {paperId && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            void act(async () => {
+              const a = await api<{ token: string }>("agents/", "POST", {
+                name: f.get("name"),
+                paper_ids: [paperId],
+              });
+              setToken(a.token);
+              await refresh();
+            });
+          }}
+        >
+          <label>
+            New agent for the selected paper
+            <input
+              name="name"
+              placeholder="ResearchAgent"
+              required
+              maxLength={80}
+            />
+          </label>
+          <button>Create scoped token</button>
+        </form>
+      )}
+      {token && (
+        <div className="token">
+          <strong>Copy this token now. It is shown only once.</strong>
+          <textarea readOnly aria-label="New agent token" value={token} />
+        </div>
+      )}
+      {owner && paperId && (
+        <>
+          <h3>Add a collaborator</h3>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              void act(async () => {
+                await api(
+                  `papers/${paperId}/members/`,
+                  "POST",
+                  Object.fromEntries(f),
+                );
+                setMessage("Collaborator updated.");
+              });
+            }}
+          >
+            <label>
+              Existing account username
+              <input name="username" required />
+            </label>
+            <select name="role" aria-label="Collaborator role">
+              <option value="editor">Editor</option>
+              <option value="reviewer">Reviewer</option>
+            </select>
+            <button>Add to paper</button>
+          </form>
+        </>
+      )}
+      <h3>Profile & password</h3>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const data = Object.fromEntries([...f].filter(([, v]) => v));
+          void act(async () => {
+            await api("account/", "PATCH", data);
+            await onUpdated();
+            setMessage(
+              "Account updated. Password changes revoke your agent tokens.",
+            );
+          });
+        }}
+      >
+        <label>
+          Display name
+          <input name="name" autoComplete="name" />
+        </label>
+        <label>
+          Current password
+          <input
+            name="current_password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        <label>
+          New password (optional)
+          <input
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            minLength={12}
+          />
+        </label>
+        <button>Update account</button>
+      </form>
+      {message && <p role="status">{message}</p>}
+      <button className="logout" onClick={() => void act(onLogout)}>
+        <LogOut size={17} /> Sign out
+      </button>
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);

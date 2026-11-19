@@ -1,0 +1,9 @@
+asgiref==3.13.0
+charset-normalizer==3.5.2
+Django==5.2.19
+djangorestframework==3.16.1
+pillow==13.0.0
+psycopg==3.3.9
+psycopg-binary==3.3.9
+reportlab==4.5.1
+sqlparse==0.6.1
