@@ -1,0 +1,592 @@
+PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
+===================================================
+Date: 2026-11-23
+Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
+Implementation baseline: application 0.5.0 (R07 complete, local preview launcher).
+Source milestone commit requested 2026-11-23; previous baseline f9c81d6 was 0.4.4.
+Status: requirements tracker and brainstorming; implemented items are labeled.
+
+How to read this document
+-------------------------
+R01-R13 preserve requirements from pending, grouped and clarified.
+R14 records the additional personal inbox requested on 2026-11-20.
+P01-P10 are suggested additions, not automatically approved implementation scope.
+D01-D08 are unresolved decisions; a recommendation is not a recorded user decision.
+The newer pending requirements take precedence where they explicitly change the
+older handoff. Preserve existing data/history while planning those changes.
+
+Review process agreed 2026-11-19
+-------------------------------
+Discuss one requirement section at a time and record its agreed details. Advance
+only when the user explicitly says to go to the next section. On 2026-11-20 the
+user deferred deployment to prioritize a working application. R01 hosting and
+installation packaging are on hold, not approved for implementation. On 2026-11-20
+the user explicitly selected R07 for implementation and requested documenting an
+inbox (R14). Other sections remain subject to their own review.
+Previously raised D01-D03 questions are deferred to their relevant sections;
+no answers or general approval are inferred.
+Paper editing, committing, View diff and Git diff are already implemented and
+are retained requirements, not features to build again.
+
+Terms
+-----
+Project: one paper and its branches, experiments, discussions and releases.
+Paper repository: the Git repository for that project's content and history.
+Application repository: the source code used to install/run Papertrail.
+Upstream: the designated shared Git remote for a paper repository.
+API: application programming interface, shared by the website and automation.
+MCP: Model Context Protocol, the connection through which agents discover/use tools.
+Root: the application administrator account; distinct from a server administrator.
+Project owner: a project role permitted to merge to master and create releases.
+Agent owner: the human accountable for an agent; not necessarily a project owner.
+Artifact: a file produced or used by an experiment, such as a chart or table.
+Provenance: the recorded inputs, code, parameters and steps behind a result.
+
+1. REQUIREMENTS FROM PENDING
+===========================
+
+R01. Hosting options and application startup
+Status, 2026-11-20: DEFERRED at the user's request. Focus on working application
+functionality using the existing local preview. The proposals below are retained
+for later review, not current implementation tasks.
+
+Local-testing addition, 2026-11-23: separately requested ./run.sh -start/-stop is
+implemented for the existing preview (port 8766, background tmux, readiness/logs,
+actual-host SSH command). It reuses existing data and setup. The fresh-install,
+normal administrator bootstrap and deployment proposals below remain deferred.
+
+User clarification, 2026-11-19: users should be able to download a repository and
+launch their own website, OR access a centrally hosted website. Discuss this
+product/deployment choice before initialization-command details.
+
+- Self-hosted use: download the application repository and run a website on the
+  user's own computer/server. That installation has its own administrator.
+- Centrally hosted use: access an existing website without installing the app;
+  its operator manages the service and users access authorized projects.
+- Preserve the terminal-launch requirement and root account setup for someone
+  operating an installation. An ordinary hosted user does not create global root.
+- Root creates/configures projects; users can change their own passwords. Project
+  onboarding and account-scope details will be agreed in their relevant sections.
+
+Current recommendation — not yet agreed in detail:
+- Offer both modes using the same application code, project format and capabilities.
+  Hosted and self-managed offerings are an established pattern; see example [S5].
+- Distribute application code separately from each paper's content repository.
+- Keep large datasets and experiment execution near their existing storage in
+  either mode; agents/runners connect to the chosen website and publish results.
+- Initially choose one active website per paper, with a future explicit transfer
+  between hosting modes. Multiple independent websites simultaneously managing
+  the same paper require additional synchronization and authority rules.
+
+Previous focus, 2026-11-19: the user selected the main repository used to run the
+application. Concentrate on downloading and running one's own installation;
+central hosting and simultaneous websites for one paper are deferred, not decided.
+
+Repository inspection: application source already lives in paper_platform/.
+dev.sh installs dependencies and builds/tests/serves the app, but setup seeds
+synthetic accounts/papers and serve enables the local demonstration login.
+There is no normal first-run wrapper for a fresh administrator-owned installation.
+The current LaTeX setup targets Linux x86_64 and requires bubblewrap isolation.
+The development server is not a tested deployment for an internet-facing website.
+
+Proposed main-repository startup scope — not yet agreed:
+- Give downloaders a root README and one clear launcher for setup and later starts.
+- Check required tools and prepare dependencies, the frontend and LaTeX compiler.
+- On first setup, create the human root account using the operator's password;
+  later starts reuse the installation without recreating accounts or resetting data.
+- Keep normal startup free of sample papers and prefilled demonstration logins;
+  retain the existing explicit demo for testing.
+- Keep installation settings, credentials and paper data out of application Git
+  history; document their persistence and preserve them across software updates.
+- Test first setup, repeat startup, failed/incomplete setup and data preservation.
+
+The earlier section-by-section review rule still applies. The question about
+continuing startup design versus implementation was superseded by the user's
+2026-11-20 instruction to defer deployment and prioritize a working application.
+Operating-system support, exact commands and deployment configuration remain
+unsettled. No centralized service or hosting provider has been selected/deployed.
+
+R02. One paper per repository, configured from the terminal
+- Initial project setup requires a common-directory path and upstream repository.
+- Each paper has exactly one paper repository; another paper requires another repo.
+- Remove ordinary "add new paper" onboarding from the website for this mode.
+- A future administrator interface may register additional repositories; it is a
+  later feature, not permission to retain unrestricted multi-paper creation.
+- Decide whether the first deployment serves one configured repo or several
+  separately configured repos; neither choice may mix papers in one repo. See D04.
+
+R03. Owners, members and agent subaccounts
+- A project may have multiple owners. Owners can merge to master and release/tag
+  a version. Owners add other users to the project.
+- Other users work on branches; they do not acquire owner powers by contributing.
+- Users can create subaccounts for their agents. Every agent must authenticate.
+- Resolve the additional statement that owners must add agent accounts: creating
+  an agent identity and approving its project access may be separate steps (D03).
+- Resolve human-only versus agent merge/release authority (D01), and who can write
+  to another person's working branch (D07).
+
+R04. Agent integration through a documented MCP server
+- Expose human workflows through the same permission-checked API and MCP tools.
+  Equivalent workflows do not imply identical permissions for every identity.
+- An agent should discover project layout, branches, commands, comments, experiment
+  conventions, permissions and next steps without its user knowing internals.
+- Provide an onboarding/overview operation and a short user-facing connection
+  summary: project, actor, branch, synchronization state and available capabilities.
+- The desired experience is "clone the repo and start working" after necessary
+  authentication and connection setup. Cloning alone cannot create an account,
+  grant dataset access or authorize compute. See D02 and D05.
+- Agent writes retain both agent identity and accountable human attribution.
+
+R05. Common directory and versioned research content
+- Keep the paper and published experiments in the configured common directory.
+- Group experiment content by its responsible person, with enumerated experiments
+  and metadata: goal, summary, conclusions, charts, tables and the actual scripts.
+- Version everything needed to display the paper and experiment tabs, including
+  comments and the small data used to render charts/tables.
+- Large raw test outputs stay local and outside Git. Their omission must not also
+  omit the small evidence necessary to inspect a displayed result. See P03.
+- Clarify whether "owner directories" means project owners or every contributing
+  human, including their agents; suggested layout is in section 3.
+
+R06. Paper editing and compilation
+Status: the core editor, commit and comparison workflows below are IMPLEMENTED
+in 0.4.4 and confirmed by the user. Preserve them; do not schedule a rebuild.
+
+Implemented behavior to retain:
+- Edit the manuscript title and LaTeX source, preview the temporary compiled PDF,
+  select an existing branch or create a new branch, and provide a commit comment.
+- Show a diff before committing and allow comparison of any two retained commits
+  from any branches, including source and references to their compiled PDFs.
+- Reject invalid LaTeX through the existing manuscript-edit publication path.
+- Preview should follow the current editing location's page; allow manual control.
+- Offer continuous compilation after a few seconds of inactivity.
+- Preserve draft text and the last good PDF after failure; corrected drafts must
+  be able to retry Done and reach Commit without unexplained disabled controls.
+
+Remaining integration decisions, not a missing editor:
+- Keep the successful-compilation requirement across future publication paths,
+  including new merge/source workflows and any future direct Git input.
+- Initial empty repositories and old PDF-only imports need an explicit rule (D08).
+
+R07. Branch-specific tabs, experiments and discussions
+Status, 2026-11-20: IMPLEMENTED in application 0.5.0. Custom tab creation/edit/order,
+editable numbered experiments with multi-tab links and retained scripts, and
+discussions on every visible content tab use complete workspace commits. Existing
+root-only master/merge permissions remain; owner-policy changes belong to R03.
+Validation: 82 backend tests, 22 frontend unit tests and 36 browser scenarios pass.
+- The main page can select a branch or create one. Branches include paper content,
+  user-created tabs, experiments, comments and other visible project content.
+- A tab can represent a paper section and organize its supporting experiments.
+- Each experiment has a displayed number, goal, summary, visualized charts,
+  conclusions and a comment section. Tables and supporting scripts are retained.
+- Agents can retrieve comments and update the relevant paper/experiment/tab.
+- Historical views must show one consistent revision of all these entities.
+- Every tab comment, reply and resolution is a normal attributed commit. Selecting
+  any commit loads its paper, tab definitions/order, experiments and comments
+  together; never combine historical paper content with current discussions.
+
+R08. Dev workspaces and publication
+- Every human account has a Dev tab for running experiments. Agents need their
+  own execution workspace rather than sharing an unrestricted writable checkout.
+- Publish selected results to an experiment tab or the paper, with comments
+  explaining the request and what was done.
+- Running an experiment and publishing its results are separate operations.
+- Large datasets and outputs remain on the machine/storage where they belong;
+  the repository contains the selected publication package and its provenance.
+
+R09. Evidence before manuscript claims
+- Requests made to an agent from a terminal must leave an explanatory project
+  comment: what was requested, why a change was made and what evidence it used.
+- If changes rely on local tests, first publish their experiment record, selected
+  outputs, charts/tables and scripts. Then link the paper changes to that evidence.
+- Failed pushes must not allow the next paper change to refer to evidence that
+  collaborating agents cannot retrieve. Preserve the dependency between them.
+
+R10. Chat served by a terminal agent
+- A terminal agent can continuously poll the service for user chat/work requests
+  and respond by reviewing, editing, running experiments or publishing results.
+- Define approvals and permissions explicitly; a chat message must not implicitly
+  grant arbitrary access to files, machines, compute allocations or credentials.
+- Show whether an agent is online, busy, awaiting approval, disconnected or failed.
+- Decide how live chat and its durable project comments are retained (D06).
+
+R11. Commit, push and synchronization status
+- Attempt upstream push after every accepted local commit. If it fails, retain the
+  local work, warn the user, retry regularly and show status on the main page.
+- Other agents must use only upstream-confirmed changes as shared work. A local
+  commit awaiting push must never be reported to them as successfully published.
+- No application user, including root, may force-push or delete a branch through
+  the service or shared upstream. This includes working, review and master branches.
+- Enforce those restrictions at the upstream boundary as well as in the service.
+- Add inbound synchronization: agents must fetch confirmed upstream changes before
+  acting on a branch. Fetching must not overwrite an open local draft.
+
+R12. Releases
+- Owners can tag/release a version; users can browse releases on the website.
+- Release authority for agents is unresolved (D01).
+- Suggested release rule: point to an upstream-confirmed, successfully compiled
+  snapshot with its manuscript, experiment references and release notes (P06).
+
+R13. Dark mode
+- Add a dark theme with readable editor text, diagnostics, diffs and chart labels.
+- Suggested detail: system/light/dark preference; keep paper PDF rendering legible
+  without blindly inverting scientific figure colors.
+
+R14. Personal inbox for requested responses
+Requested 2026-11-20; document now, implement in a later agreed increment.
+- Show comments from other users asking the signed-in user to address something.
+- Each item links to its original discussion and identifies the author, paper,
+  branch, tab/experiment and originating commit so the request has clear context.
+- Keep the actual comments and their discussion state in workspace commits, as
+  required by R07. The inbox is a view of those requests, not a second comment store.
+- Details to agree: explicit assignee selection versus mentions, agent recipients,
+  which branches appear, and how addressed requests leave the active inbox.
+- Suggested detail, not yet agreed: read/unread is a private per-user preference;
+  replies and shared resolution/assignment changes create workspace commits.
+
+2. WHAT EXISTS, AND WHAT CHANGES
+==============================
+
+Implemented baseline, application 0.5.0; validation recorded in SUMMARY.txt:
+- Branches, history, discussions, API agent attribution, reviewed merges, export.
+- LaTeX editing, successful-compile commit gate, temporary PDF page following,
+  continuous preview, arbitrary commit comparisons and corrected Done behavior.
+- Password changes and per-user agent credentials with paper-scoped access.
+- R07 custom tabs/order, richer editable experiment evidence and tab discussions;
+  selecting a revision restores its whole paper/tab/experiment/comment snapshot.
+
+New work or changed policy:
+- Current master writes/final merges require human root. R03 instead introduces
+  project-owner authority; update every browser/API/merge authorization path.
+- Current onboarding permits multiple papers and website creation. R02 replaces
+  that flow with terminal-configured, one-paper-per-repository onboarding.
+- Current agent creation checks the human's paper access but does not implement
+  the separate owner-approval workflow proposed in D03.
+- MCP, autonomous chat polling, general Dev execution, upstream synchronization,
+  release browsing, dark mode and the R14 personal inbox remain future work.
+- Current canonical content is the append-only common archive. Private Git objects
+  are a rebuildable index: trees contain workspace.json and manuscript source, but
+  PDF/artifact bytes live separately, and branch heads are archive events.
+  Therefore pushing the existing private Git directory is NOT enough to satisfy
+  "every agent clones the repo": design materialized branches and include all
+  published assets, or an explicit portable manifest/download contract.
+- Existing application root-only comment/experiment deletion rules are not
+  explicitly changed by pending. Keep them until separately decided. Shared branch
+  deletion remains forbidden regardless of record-level deletion policy.
+
+3. RECOMMENDED ARCHITECTURE — PROPOSAL, NOT YET APPROVED
+=====================================================
+
+Use one authoritative service and one canonical upstream per paper. The website
+and MCP call the same validation/publication operations. Agents have independent
+clones/workspaces, rather than checking out branches in the service's working tree.
+The recommended D02 choice is that the service validates and pushes proposals.
+Direct agent pushes require equivalent upstream validation before branch admission.
+
+Keep application installation separate from paper content. The term "source
+project" in pending needs clarification; the proposed common directory below is
+inside the PAPER repository, not mixed with Papertrail's own source history.
+
+Illustrative layout, with names/schema to be finalized:
+
+  <paper-repository>/
+    project.json                  non-secret identity, schema and service location
+    common/
+      paper/                      LaTeX sources, figures, bibliography, compiled PDF
+      tabs/                       versioned section/tab definitions and ordering
+      people/<person-id>/
+        experiments/<experiment-id>/
+          experiment.json         displayed number, goal, summary, conclusions
+          scripts/                actual analysis/run scripts and configuration
+          charts/                 displayed figures
+          tables/                 small data needed for displayed tables/charts
+          provenance.json         run inputs, code, environment, evidence references
+      discussions/                versioned comments and resolutions
+      tasks/                      published work items and decisions
+      releases/                   release manifests/notes, if adopted
+    <ignored local work area>/    private scratch and raw results, or external paths
+
+Stable identifiers prevent folder/name collisions; displayed names can change.
+An experiment may be linked from several tabs without duplicating its identity.
+Directory grouping is organizational; authorization is checked by the service.
+Schema upgrades must migrate the existing archives without discarding history.
+
+Keep credentials, role grants, approval tokens and execution secrets in private
+service storage. A cloned content file must not be able to grant itself privileges.
+Content may record an auditable role-change event without becoming the authority
+that grants access. Back up private security state separately from paper content.
+
+4. WORKFLOWS THAT NEED PRECISE SEMANTICS
+======================================
+
+4.1 Commit and push
+-------------------
+Proposed states:
+  draft -> validating -> local_committed -> push_pending -> upstream_confirmed
+  validating -> rejected, with the editable draft retained
+  push_pending -> retryable_failure / authentication_required / conflict
+
+"Local committed" means saved durably on this service host. "Upstream confirmed"
+means the exact commit and required assets are available through the shared repo.
+The user can see pending local work; collaborating agents' default work feed and
+release creation use only confirmed revisions. Maintain separate local and shared
+heads so a failed push cannot accidentally expose unshared work as the current base.
+
+Persist the push queue before acknowledging local save. Reuse request identifiers
+across retries so a lost response cannot create duplicate commits. On restart,
+reconcile the queue with upstream before retrying. If the remote accepted a push
+but its reply was lost, recognize the already-present commit rather than resaving.
+
+Show branch, local/remote commit IDs, pending count, last checked/successful times,
+failure reason and retry action. Display "unknown/stale" if status cannot be checked.
+Retry network failures with increasing delays; surface authentication/policy errors
+for intervention. Never resolve divergence with force-push, published-history
+rewriting or silent overwrites. Review a merge and retain both histories.
+
+Fetch/check before publishing and again when confirming availability. A remote
+advance during editing makes the proposed base stale; preserve the draft for review.
+Multi-reference Git pushes can be atomic only if the remote supports that feature;
+this does not make local storage and the remote one transaction. [S3]
+
+Upstream pre-receive validation can reject updates before references change. [S4]
+Our proposed policy must cover branch creation, every newly introduced commit,
+master updates, tags and branch deletion. Checking only the tip is insufficient if
+an earlier new commit in the pushed history contains invalid LaTeX.
+Application root gets no bypass. Someone who controls the hosting server or can
+disable its protections is outside that application guarantee; choose remote
+credentials/administrative ownership accordingly rather than promising otherwise.
+
+4.2 Agent connection and work loop
+---------------------------------
+After authorized enrollment: clone -> authenticate/connect -> read project overview
+-> choose an upstream-confirmed branch/base -> read scoped pending requests.
+Provide an explicit onboarding prompt/overview tool and a client setup check.
+MCP prompts can expose instructions, but the protocol does not guarantee that an
+arbitrary client automatically invokes or displays an introduction. [S1]
+The welcome summary is therefore a tested client integration requirement.
+
+Proposed tool groups: identity/capabilities; project overview; branches/history;
+comments/tasks; source/preview/diff; experiments/artifacts; execution/approvals;
+commit/sync status; merges/releases where the caller is authorized.
+These are conceptual groups, not existing endpoint names.
+
+For each request: identify its author and project/branch/base; claim the task;
+check permissions and required approvals; prepare a plan; run approved work;
+publish selected experiment evidence; confirm its availability; propose manuscript
+changes with evidence links; compile/diff/commit; report sync status and outcome.
+Record why the change was made, not just the resulting patch.
+
+MCP connection credentials, Git credentials and compute credentials are separate.
+Select the transport and compatible client set before implementing authentication.
+The referenced MCP specification distinguishes authorization for HTTP (network)
+transports from STDIO (a local process's standard input/output) credentials. [S2]
+Pin and test a protocol revision; do not equate the current custom API token with
+universal MCP client compatibility.
+
+4.3 Execution and selected publication
+--------------------------------------
+Locate the runner near the datasets and compute resources. A cloned repo does not
+carry terabytes of data, machine permissions or a cluster allocation. Expose agreed
+dataset aliases and resource limits rather than copying data through the browser.
+Record requested/granted resources, job ID, environment, input/code versions,
+parameters, random seeds where relevant, start/end times, outcome and diagnostics.
+
+The user/agent reviews a bounded publication manifest before adding results to
+common history. Include actual scripts, concise results, chart/table data and links
+to retained large outputs. Then update the paper against that exact experiment/run.
+Disconnection must not lose the job record; cancellation must target that job only.
+
+5. WHAT IS MISSING: BRAINSTORM ADDITIONS
+======================================
+
+P01. Recoverable drafts and clear action status — high priority
+Autosave drafts per user/project/branch/base and offer recovery after refresh,
+disconnect or browser restart. Never silently replace a newer draft. Show the
+reason for unavailable actions; distinguish compiling, committing and synchronizing.
+The recent Done failures make this a particularly useful next reliability feature.
+
+P02. Durable agent tasks — high priority
+Polling needs task IDs, a saved read cursor, a claim with an expiry, heartbeat,
+retry count and cancellation. These prevent two agents executing the same request
+or a restarted agent losing work. Design for repeated delivery with duplicate-safe
+effects; do not promise exactly-once execution of arbitrary external jobs.
+
+P03. Large-output manifests and honest reproducibility — high priority
+For omitted data retain size, content checksum, logical storage location, responsible
+person, access requirements, retention expectation and the generating command/run.
+Label evidence as available locally, retrievable, inaccessible or missing. A local
+path alone is insufficient for another clone. Include all small displayed evidence;
+never silently label a release fully reproducible if its necessary inputs are lost.
+
+P04. Approvals attached to concrete work — high priority
+An approval should name requester, approver, task, allowed paths/datasets, command
+or action scope, resources, network access, expiry and cancellation conditions.
+Material changes require a new approval. Retrieval of comments must not itself
+authorize execution: quoted text, imported files and other agents' messages can
+contain instructions the authenticated user never approved.
+
+P05. Backup, restore and migration — high priority
+Test restoring on a fresh host: manuscript/history, displayed artifacts, comments,
+pending pushes, jobs and private accounts/roles. Preserve 0.4.4 archives and IDs,
+record any mapping to new repository commits, and provide a dry-run migration.
+A remote repository is not a backup for excluded local outputs or private accounts.
+
+P06. Immutable and reviewable releases
+Publish only a confirmed revision; retain the source, compiled PDF, experiment/run
+links, build information and release notes. Disallow moving/deleting release tags
+as an additional proposed rule. Correct a release with a new version or withdrawal
+notice, not by silently changing an existing tag. Validate the merged manuscript.
+
+P07. Membership lifecycle and attribution
+Support agent credential revocation/rotation, owner transfer, member removal and
+recovery if the last owner leaves. Disable dependent agent access when its human
+loses access. Preserve historical names/identities. Do not assume a Git author name
+alone proves which authenticated user or agent submitted a change.
+
+P08. Discussion anchors and evidence links
+Attach comments to paper revision plus section/page/text, experiment/run, tab or
+task. Keep original anchors after edits and show when a comment refers to old text.
+Link a manuscript claim/figure to an exact evidence revision; resolving a comment
+records the decision and resulting change rather than erasing the discussion.
+
+P09. Complete source projects and reproducible builds
+Add import/editing of multiple LaTeX files, images and bibliography, with an explicit
+main document and pinned build environment. The current single-file compiler is
+insufficient for many real papers. Bound resources and keep compilation isolated.
+Reuse build proof only when all relevant source/assets/build inputs are identical.
+
+P10. Operational limits and retrieval
+Define per-file/repo/publication limits before large outputs enter Git, plus limits
+for compile jobs, agent polling and experiment execution. Add filtering/search for
+comments and experiment runs, and visible health for the runner/sync queue. Define
+chat retention and accessible keyboard/dark-mode behavior. Do not store every live
+progress token as a separate research commit.
+
+6. OPEN DECISIONS — RESOLVE BEFORE DEPENDENT IMPLEMENTATION
+========================================================
+
+D01. Merge/release authority
+Pending grants project owners authority. Does that include their agents?
+Recommendation: human project owners finalize merges/releases; agents prepare them.
+Status: asked for user preference; no decision recorded yet.
+
+D02. Who writes canonical Git history?
+Recommendation: agents submit changes through the service; the service validates
+and pushes. Alternative: direct pushes with equivalent upstream identity, content,
+compile and role enforcement. Do not silently choose based on "agents clone".
+Status: asked for user preference; no decision recorded yet.
+
+D03. Creating agents versus approving project access
+Recommendation: members create their agent identity; owners approve its project
+membership and capabilities. Alternative: agents inherit their human's access.
+Status: asked for user preference; no decision recorded yet.
+
+D04. Deployment, directory ownership and account scope
+Confirm common-directory path and whether it is inside a separate paper repo;
+which people get experiment directories; one configured repo per service or several;
+and whether user accounts are service-wide with per-project membership. Root's
+project privileges must be explicit rather than inferred from its admin role.
+
+D05. Upstream and execution infrastructure
+Select the Git host/remote and who controls its protections. Select supported MCP
+clients/transport, runner location, datasets, resource limits and credential owners.
+These choices affect enforcement and usability; no provider or path is selected here.
+
+D06. Chat, approval and record boundaries
+Who can request/approve execution, and within what limits? Which chats are shared
+with the project, which are private, and which final summaries become versioned
+comments? Recommendation: all published research decisions are visible project
+records; live operational chat does not silently become permanent public history.
+
+D07. Working branches and simultaneous work
+Can members/agents edit each other's branches? Who can finalize working-branch
+merges? Define branch ownership/protection, task claims and conflict review. Clarify
+how the no-deletion rule relates to private clone housekeeping; service policy
+cannot physically prevent someone altering files in a clone they control.
+Recommendation: explicit collaboration grants; no silent overwrites or auto-merges
+of scientific conclusions. Root/owners still cannot delete shared branches.
+
+D08. Bootstrap/import and excluded evidence
+Define acceptance for an initially empty repo and existing PDF-only manuscripts,
+while keeping invalid LaTeX out of accepted branches. Set size limits and minimum
+retention for omitted outputs, and decide whether releases need portable access to
+them or may explicitly declare locally held evidence.
+
+7. SUGGESTED IMPLEMENTATION ORDER
+================================
+
+This remains a proposal for remaining work. R01 deployment is deferred. R07's
+interface and versioned records were delivered in 0.5.0 at the user's direction.
+
+1) Decisions and migration design
+   Resolve D01-D05 first. Specify the paper-repo format, authoritative service,
+   permissions and old-history migration. Demonstrate a fresh-clone read path.
+2) Terminal setup and roles
+   Configure one paper/common path/upstream, bootstrap accounts, implement owner
+   permissions and disable ordinary website paper creation. Test all API paths.
+3) Canonical Git publication and synchronization
+   Materialize portable content/branches, protect upstream, implement the persistent
+   push queue/status and inbound synchronization. Exercise failure/restart cases.
+4) MCP collaboration
+   Ship authenticated overview, comments/tasks, diffs and publication tools; verify
+   onboarding with actual clients and two independent agents/clones.
+5) Experiment tabs and execution
+   Section tabs and editable experiment records are implemented in 0.5.0. Remaining:
+   execution/run lifecycle, evidence manifests, approved runners and selective
+   publication. Keep large raw data off Git.
+6) Chat workers, releases and polish
+   Add durable polling/claims, scoped approvals, release browsing and dark mode.
+   Draft recovery can be delivered earlier as a small independent improvement.
+
+These are proposed increments, not assigned application version numbers or dates.
+Current implemented application is 0.5.0. R07 was explicitly authorized; other
+sections and suggested additions are not automatically approved for implementation.
+
+8. ACCEPTANCE CHECKLIST FOR THE FUTURE IMPLEMENTATION
+====================================================
+
+[ ] Terminal setup creates one configured project without putting secrets in Git.
+[ ] Website/API cannot bypass the terminal-only project-onboarding policy.
+[ ] Multiple owners can perform approved owner actions; ordinary users cannot.
+[ ] Agent access and human attribution follow the decisions in D01-D03.
+[ ] A fresh clone can display all committed paper/tab/experiment content without
+    private runtime paths; omitted large data is clearly listed as external/local.
+[ ] Invalid LaTeX cannot enter any accepted branch through editor, merge or Git input.
+[ ] Correcting a compile failure can reach a successful commit; no draft is lost.
+[ ] Every commit attempts push; outages preserve work and show truthful status.
+[ ] Lost push acknowledgments/restarts do not duplicate or lose accepted changes.
+[ ] Other agents never consume pending-only commits as shared, confirmed work.
+[ ] Two writers advancing the same branch cannot overwrite one another's history.
+[ ] Force-push, history replacement and shared-branch deletion fail for all roles.
+[ ] Cloned content cannot grant privileges or execute scripts merely by being read.
+[ ] Repeated chat/task delivery does not duplicate publication or launch duplicate
+    jobs where the runner supports identifying/reconciling prior submissions.
+[ ] Job approval, cancellation and revoked credentials are enforced server-side.
+[ ] Published claims point to confirmed experiment evidence and retained scripts.
+[ ] Release content/notes correspond to the selected confirmed revision.
+[ ] A restore test recovers content plus private security/operational state.
+[ ] Dark mode, keyboard navigation and status/error messages remain readable.
+
+9. REFERENCES
+=============
+
+Local intent and baseline:
+  ./pending — original notes, preserved unchanged.
+  ./PAPER_TASKS.txt — earlier handoff; overridden where pending explicitly changes it.
+  ./SUMMARY.txt, ./PLAN.md, ./VERSIONS.md, ./AGENTS_NOTES.md — history/status.
+  ./paper_platform/README.md — implemented 0.5.0 behavior and limitations.
+  ./paper_platform/workspace/archive.py — current Git-tree and archive construction.
+  ./paper_platform/workspace/views.py — current role and account checks.
+
+Primary technical references checked 2026-11-19; design recommendations above are
+our proposals, not requirements imposed by these specifications:
+  [S1] MCP prompt discovery and interaction model:
+       https://modelcontextprotocol.io/specification/2025-11-25/server/prompts
+  [S2] MCP transport authorization:
+       https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization
+  [S3] Git push and atomic remote-reference updates:
+       https://git-scm.com/docs/git-push
+  [S4] Git pre-receive validation:
+       https://git-scm.com/docs/githooks
+  [S5] GitLab's hosted and self-managed offerings, as a deployment-model example:
+       https://docs.gitlab.com/subscriptions/choosing_subscription/

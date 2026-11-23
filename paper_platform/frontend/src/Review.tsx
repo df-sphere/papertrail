@@ -516,9 +516,15 @@ function ConflictChoice({
     c.kind === "content" &&
     typeof c.target === "string" &&
     typeof c.source === "string" &&
-    ["title", "description", "question", "owner", "body"].includes(
-      c.path.at(-1) || "",
-    );
+    [
+      "title",
+      "description",
+      "question",
+      "summary",
+      "conclusions",
+      "owner",
+      "body",
+    ].includes(c.path.at(-1) || "");
   return (
     <article className="conflict-card">
       <div className="section-heading">

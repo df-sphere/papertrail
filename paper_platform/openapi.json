@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.4.4",
-    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Offline isolated LaTeX previews supported; no general execution or chatbot endpoints."
+    "version": "0.5.0",
+    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Custom tabs, experiment evidence and all discussions are commit-scoped. Offline isolated LaTeX previews supported; no general execution or chatbot endpoints."
   },
   "servers": [
     {
@@ -109,7 +109,8 @@
                     "enum": [
                       "paper",
                       "experiment",
-                      "task"
+                      "task",
+                      "tab"
                     ]
                   },
                   "id": {
@@ -182,11 +183,55 @@
               "type": {
                 "const": "experiment"
               },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
               "title": {
                 "type": "string"
               },
               "question": {
                 "type": "string"
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "conclusions": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "tab_ids": {
+                "type": "array",
+                "maxItems": 40,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "scripts": {
+                "type": "array",
+                "maxItems": 10,
+                "description": "Retained text; never executed. Combined UTF-8 content limit 200 KB.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+                    },
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "content"
+                  ]
+                }
               },
               "metrics": {
                 "type": "array",
@@ -197,9 +242,7 @@
               }
             },
             "required": [
-              "type",
-              "title",
-              "question"
+              "type"
             ]
           },
           {
@@ -227,6 +270,51 @@
               "kind",
               "id",
               "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 10000
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_order"
+              },
+              "ids": {
+                "type": "array",
+                "maxItems": 40,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "ids"
             ]
           }
         ]
@@ -388,6 +476,12 @@
             }
           },
           "references": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "tabs": {
             "type": "object",
             "additionalProperties": {
               "type": "object"

@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.4.4
+# Papertrail — local paper collaboration, 0.5.0
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -8,19 +8,46 @@ the full handoff is not implemented and no research manuscript has been imported
 
 ## Run the preview
 
-Requires Python 3.13, Node 22.13+ and Git. From the parent `paper_rnd` directory:
+Requires Python 3.13, Node 22.13+, Git, curl and tmux (a background terminal
+session manager). For the existing setup, run from the parent `paper_rnd` directory:
+
+```bash
+./run.sh -start
+./run.sh -stop
+```
+
+`-start` runs the preview in the background on **http://127.0.0.1:8766**, checks
+that it responds, and prints the SSH forwarding command for the current host.
+Both `-start` and `-stop` begin with `Host: <actual hostname>` so the selected
+cluster machine is explicit. Use that same host for the SSH tunnel.
+Repeated starts reuse the running `papertrail-preview` session. `-stop` stops
+that session on this host and preserves papers, accounts and credentials;
+repeated stops are safe. An occupied port without that session produces an error
+and leaves the other service alone. Startup does not install, build or seed data.
+
+For a fresh checkout, prepare the demo once before starting:
 
 ```bash
 bash paper_platform/dev.sh install
 bash paper_platform/dev.sh latex-setup
 bash paper_platform/dev.sh check
 bash paper_platform/dev.sh setup
-bash paper_platform/dev.sh serve
+./run.sh -start
 ```
 
-Open **http://127.0.0.1:8765**. On a remote host, forward that loopback port through
-your existing SSH connection, then open the forwarded port on your computer.
-The server listens only on loopback. Stop it with Ctrl-C.
+On a remote host, forward port 8766 through SSH, then open the forwarded port on
+your computer. The server listens only on loopback. Run the launcher on the same
+server host for both start and stop; it does not manage other cluster hosts.
+
+View launcher logs from `paper_rnd` with:
+
+```bash
+tail -f paper_platform/.runtime/launcher/preview.log
+```
+
+The log is replaced on each new start and kept after stopping. For a foreground
+server instead, use `bash paper_platform/dev.sh serve 8766` and stop it with Ctrl-C.
+The lower-level `dev.sh serve` defaults to port 8765 if no port is supplied.
 
 `127.0.0.1` refers to the machine running your browser. If this application runs
 on a cluster, opening the URL on your computer requires port forwarding first.
@@ -33,11 +60,21 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8766:127.0.0.1:8766 USER@EXACT_S
 ```
 
 Keep that terminal open, then browse `http://127.0.0.1:8766`. The server must be
-running on port 8766 for this example; start it on the remote host with
-`bash paper_platform/dev.sh serve 8766`. An explicit port overrides `PAPER_PORT`.
+running on port 8766 for this example; `./run.sh -start` uses that port.
+For `dev.sh serve`, an explicit port overrides `PAPER_PORT`.
 If the default port is occupied, use another port instead of stopping an unknown
 service. The SSH destination must be the host running the application, which can
 differ from the host selected by a load-balanced login address.
+
+The application must remain running on that host while the tunnel is open. If SSH
+reports `connect failed: Connection refused` when you load the page, check whether
+the app still listens on the forwarded port. Run `./run.sh -start` on that host to
+check or start the preview, and inspect the log if startup fails. The background
+session survives closing the SSH connection used to start it; the forwarding
+connection on your computer must remain open while browsing.
+
+Launcher regression tests use isolated mock processes and do not touch a running
+preview: `python3 paper_platform/test_launcher.py -v` from `paper_rnd`.
 
 The local fixture credentials are in
 `.runtime/preview/demo-access.json` inside `paper_platform`, readable only by the
@@ -76,6 +113,10 @@ an embedded PDF scripting manager.
 - Threaded human/agent comments, replies, resolution/reopening, and tasks.
   Paper discussions retain the PDF fingerprint that was current when created.
   Discussions on earlier manuscripts are labeled rather than reattached.
+- Custom section tabs with editable names/descriptions and order; numbered,
+  editable experiments with summaries, conclusions and supporting scripts.
+- Discussions on every content tab, including custom sections, Experiments,
+  Pending and History. Every comment, reply and resolution is a workspace commit.
 - Narrative experiments and structured measurements with units, reference,
   group, aggregation and run identifier; missing values stay missing.
   Tables and magnitude bars use stored data. Results are labeled unverified.
@@ -93,8 +134,68 @@ new work arrives. A stale write returns HTTP 409 and preserves the comment draft
 Review the new snapshot before retrying. History is read-only. A workspace title
 edit changes metadata; it does not rewrite the words printed inside a PDF.
 
-The experiments form currently accepts optional measurement JSON, with an
-example in the form. It is a prototype input, not the final experiment editor.
+The experiments form accepts optional measurement JSON, with an example in the
+form. JSON means structured text describing metric values, units, references and
+runs; those values supply both the chart and table.
+
+## Section tabs and committed discussions
+
+Choose a working branch and click **Add tab** in the sidebar. Set a title,
+description and commit comment. **Edit tab** changes the section's text; the up/down
+buttons change its position. These operations create ordinary workspace commits.
+Custom tabs may represent sections such as Methods, Results or Validation.
+
+Use **Add experiment** inside a section to link new evidence there. The experiment
+form includes a goal/research question, summary, conclusions, measurements and
+supporting scripts. Select several section checkboxes to show the same experiment
+in multiple tabs. **Experiments** always lists all published experiments; editing
+one updates that single record and preserves its discussion identity. Each new
+experiment receives a number allocated across the paper's branches. Legacy records
+receive their number when first edited; their historical bytes are not changed.
+
+Measurements generate charts and tables, retaining explicit missing values. Up to
+10 supporting scripts can be retained as plain text, with a combined UTF-8 size
+limit of 200 KB and at most 100,000 characters per script. They are displayed as
+code, not executed. Large datasets and raw outputs remain outside this workflow.
+Results stay labeled unverified; saving a conclusion does not validate its science.
+
+Each custom tab and the built-in Experiments, Pending and History tabs has its own
+discussion. **Discuss** on an experiment or task opens that item's discussion;
+**Discuss this tab** returns to the tab discussion. Paper comments remain attached
+to the manuscript revision. **Post comment**, **Reply**, **Resolve** and **Reopen**
+all create attributed commits. Pending collects unresolved threads and links back
+to their original tab or item. A commit comment describes the change; it is
+separate from the discussion message saved inside the snapshot.
+
+Selecting **Workspace revision** loads the paper, section definitions/order,
+experiments, scripts, tasks and comments from that exact snapshot. Historical views
+are read-only; later replies and resolutions do not appear in them. A tab absent
+from the chosen snapshot falls back to Paper. **Branch from this revision** restores
+that entire state into a new branch, preserving later work on the original branch.
+Normal branch protection applies: human root publishes to master; others use
+working branches. Reviewers can discuss on working branches but cannot edit tabs
+or experiments. Stale saves are rejected and open forms keep their text.
+
+Tabs are optional in older snapshots. Reading/exporting/rebuilding them does not
+rewrite their content or Git identifiers. Tab and experiment edits use the same
+three-way merge review as other content; conflicting edits need explicit choices.
+No schema migration of retained archives is needed.
+
+API commands through `POST /api/papers/PAPER_UUID/changes/`:
+
+- `tab`: create with `title`/`description`, or update with the existing `id`.
+- `tab_order`: `ids` lists every current custom tab exactly once in the new order.
+- `experiment`: create with `title`/`question`, or update with an existing `id`;
+  optional `summary`, `conclusions`, `tab_ids`, `metrics` and `scripts` are versioned.
+- `comment`: `target: {"kind": "tab", "id": "TAB_UUID"}` starts a section thread.
+  Built-in tab IDs are `experiments`, `pending` and `history`; paper/experiment/task
+  targets remain supported. Replies use `thread_id` and retain the original target.
+
+These commands require the usual branch, expected head, commit note and request
+identifier. Tab limit: 40 per paper; title: 80 characters; description/summary/
+conclusions: 10,000 characters each. Agent calls enforce the same permissions.
+The requested personal inbox is recorded as R14 in `../agent_pending` for a later
+increment; it is not part of this release.
 
 ## Edit, then commit
 
@@ -478,15 +579,16 @@ branch creation, saved conflict decisions, stale review recomputation, reviewed
 completion, restoring an old snapshot, and a 390-pixel mobile viewport. Screenshots
 and a summary are in `test-results/`.
 Browser tests create and remove their own synthetic temporary runtime.
-Version 0.4.4 validation: **19 frontend unit tests and 30 Chromium scenarios pass**;
-the schema/security contract test also passes. The unchanged publication backend
-last passed all 71 tests in 0.4.2. The new regression covers Done retry after errors,
-correction, and recovery after a failed check of previously compiled source.
-Another regression restores imported text after a compile failure and saves its
-conversion to a new branch, then commits an edit on that branch. Validation covers
-empty source, invalid branch names, publication comparison and explicit no-op messages;
-browser validation is recorded in `test-results/browser-summary.json` and `../SUMMARY.txt`.
-TypeScript/Vite builds successfully; it reports the 729 kB PDF-containing application
+Version 0.5.0 validation: **83 backend tests, 22 frontend unit tests and 8 launcher
+tests pass** (2026-11-23). The unchanged frontend previously passed **36 Chromium
+scenarios** (2026-11-20), including the existing editor/branch/diff regressions.
+New coverage checks tab creation/edit/order, multi-tab experiment links, scripts,
+comments on all tabs, exact historical paper/discussion state, restored branches,
+stale drafts, merge conflicts, permissions and unchanged legacy archives.
+Desktop/mobile screenshots are in `test-results/section-tabs-desktop.png` and
+`test-results/section-tabs-mobile.png`; results are recorded in
+`test-results/browser-summary.json` and `../SUMMARY.txt`.
+TypeScript/Vite builds successfully; it reports the 738 kB PDF-containing application
 chunk as larger than its default warning limit. Run the focused text-loading unit
 tests with `bash paper_platform/dev.sh unit`; `test` and `check` also include them.
 The added checks cover PDF preview/publication identity, required commit comments,
@@ -517,8 +619,8 @@ server and fixture credentials are not a production deployment.
 
 ## Next stages
 
-1. Manuscript comparisons and page/region annotations; editable experiment views
-   and reference/claim links.
+1. Personal inbox for comments requesting a response (R14); page/region discussion
+   anchors and reference/claim links.
 2. Outbound cluster connector: allowed dataset references and bounded job
    manifests, Slurm submission/status, selected result publication and provenance.
    Training data measured in terabytes stays on the cluster, alongside workers.

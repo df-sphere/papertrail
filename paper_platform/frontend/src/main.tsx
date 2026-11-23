@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -22,6 +22,8 @@ import {
   Search,
   Pencil,
   FileDiff,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -30,26 +32,20 @@ import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
+import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
+import {
+  orderedTabs,
+  visibleTab,
+  tabTarget,
+  discussionTab,
+  moveTab,
+  type Experiment,
+  type SectionTab,
+  type Target,
+} from "./sections";
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
 type Actor = { label: string; kind: string };
-type Metric = {
-  name: string;
-  unit: string;
-  reference: string;
-  group: string;
-  aggregation: string;
-  run_id: string;
-  value: number | null;
-};
-type Experiment = {
-  id: string;
-  title: string;
-  question: string;
-  status: string;
-  metrics: Metric[];
-  deleted?: unknown;
-};
 type Task = { id: string; title: string; owner: string; status: string };
 type Thread = {
   id: string;
@@ -66,6 +62,7 @@ type Snapshot = {
   experiments: Record<string, Experiment>;
   tasks: Record<string, Task>;
   threads: Record<string, Thread>;
+  tabs?: Record<string, SectionTab>;
 };
 type Commit = {
   id: string;
@@ -385,13 +382,16 @@ function Discussion({
   save,
   root,
   version,
+  target,
 }: {
   threads: Thread[];
   readonly: boolean;
   save: (c: Command, n: string) => Promise<void>;
   root: boolean;
   version: string | null;
+  target: Target;
 }) {
+  const draftId = useId();
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState("");
   return (
@@ -494,6 +494,7 @@ function Discussion({
                 {
                   type: "comment",
                   body: draft,
+                  target,
                   ...(reply ? { thread_id: reply } : {}),
                 },
                 reply ? "Replied to discussion" : "Opened a discussion",
@@ -513,11 +514,11 @@ function Discussion({
               </button>
             </div>
           )}
-          <label htmlFor="comment-draft">
+          <label htmlFor={draftId}>
             {reply ? "Your reply" : "Add a review note"}
           </label>
           <textarea
-            id="comment-draft"
+            id={draftId}
             placeholder="Share a question, finding, or decision…"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
@@ -537,7 +538,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null),
     [papers, setPapers] = useState<Paper[]>([]),
     [paperId, setPaperId] = useState(""),
-    [record, setRecord] = useState<Commit | null>(null),
+    [loadedRecord, setRecord] = useState<Commit | null>(null),
     [history, setHistory] = useState<Commit[]>([]),
     [selected, setSelected] = useState(""),
     [branch, setBranch] = useState("master"),
@@ -547,6 +548,7 @@ function App() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [modal, setModal] = useState(""),
+    [experimentId, setExperimentId] = useState(""),
     [editing, setEditing] = useState(false),
     [comparing, setComparing] = useState(false),
     [target, setTarget] = useState<{ kind: string; id: string }>({
@@ -554,6 +556,15 @@ function App() {
       id: "paper",
     }),
     [newer, setNewer] = useState(false);
+  // Never render an old branch/revision while the next snapshot is loading.
+  const record =
+    loadedRecord?.paper_id === paperId &&
+    loadedRecord.current_branch === branch &&
+    (selected
+      ? loadedRecord.id === selected
+      : loadedRecord.id === loadedRecord.current_head)
+      ? loadedRecord
+      : null;
   const generation = useRef(0),
     saving = useRef(false),
     retry = useRef<{ signature: string; key: string } | null>(null),
@@ -617,7 +628,7 @@ function App() {
   useEffect(() => {
     setRecord(null);
     setHistory([]);
-    setTarget({ kind: "paper", id: "paper" });
+    setTarget(tabTarget(tab));
     setError("");
     void load(paperId, selected, branch);
     return () => {
@@ -641,24 +652,24 @@ function App() {
       clearInterval(timer);
     };
   }, [paperId, record?.id, history[0]?.sequence]);
-  async function save(command: Command, note: string) {
+  async function save(command: Command, note: string, expected?: string) {
     if (!record || saving.current)
       throw new Error("A save is already in progress");
+    if (selected || branch.startsWith("review/"))
+      throw new Error("Choose a current working branch before saving changes");
     saving.current = true;
     setBusy(true);
     setError("");
     const id = paperId;
     const currentView = paperRef.current;
     try {
-      if (command.type === "comment" && !command.thread_id)
-        command = { ...command, target };
-      const signature = JSON.stringify({ id, branch, command, note });
+      const signature = JSON.stringify({ id, branch, command, note, expected });
       if (retry.current?.signature !== signature)
         retry.current = { signature, key: crypto.randomUUID() };
       await api(
         `papers/${id}/changes/`,
         "POST",
-        { expected_head: record.id, branch, note, command },
+        { expected_head: expected || record.id, branch, note, command },
         retry.current.key,
       );
       if (currentView === paperRef.current) {
@@ -683,6 +694,12 @@ function App() {
     canEdit = role === "owner" || role === "editor",
     canWrite = canEdit && !protectedMaster;
   const state = record?.state,
+    sectionTabs = orderedTabs(state?.tabs),
+    currentTab = visibleTab(tab, state?.tabs),
+    section = currentTab.startsWith("section:")
+      ? state?.tabs?.[currentTab.slice(8)]
+      : undefined,
+    tabLabel = section?.title || currentTab,
     threads = Object.values(state?.threads || {})
       .filter((t) => !t.deleted)
       .sort((a, b) =>
@@ -691,9 +708,11 @@ function App() {
         ),
       ),
     tasks = Object.values(state?.tasks || {}),
-    experiments = Object.values(state?.experiments || {}).filter(
-      (e) => !e.deleted,
-    ),
+    experiments = Object.values(state?.experiments || {})
+      .filter((e) => !e.deleted)
+      .sort(
+        (a, b) => (a.number || 0) - (b.number || 0) || a.id.localeCompare(b.id),
+      ),
     pending =
       tasks.filter((t) => t.status !== "done").length +
       threads.filter((t) => !t.resolved).length +
@@ -728,7 +747,7 @@ function App() {
         void load(paperId, "", b);
         void list();
       }}
-      pendingOnly={tab === "Pending"}
+      pendingOnly={currentTab === "Pending"}
     />
   );
   function switchPaper(id: string) {
@@ -737,6 +756,47 @@ function App() {
     setPaperId(id);
     setTab("Paper");
     setModal("");
+  }
+  function navigateTab(next: string) {
+    setTab(next);
+    setTarget(tabTarget(next));
+  }
+  function discussion(at: Target) {
+    return (
+      <Discussion
+        key={[paperId, branch, selected, at.kind, at.id].join("|")}
+        threads={threads.filter(
+          (thread) =>
+            thread.target.kind === at.kind && thread.target.id === at.id,
+        )}
+        readonly={readonly}
+        root={!!session?.user?.root}
+        save={save}
+        target={at}
+        version={state?.manuscript?.sha256 || null}
+      />
+    );
+  }
+  function pageDiscussion() {
+    const at = tabTarget(currentTab);
+    return (
+      <aside
+        className="card tab-discussion"
+        aria-label={`${tabLabel} discussion`}
+      >
+        <div className="section-heading">
+          <h3>{tabLabel} discussion</h3>
+        </div>
+        {target.kind === "experiment" || target.kind === "task" ? (
+          <button onClick={() => setTarget(at)}>
+            <MessageSquare size={16} />
+            Discuss this tab
+          </button>
+        ) : (
+          discussion(at)
+        )}
+      </aside>
+    );
   }
   if (!session)
     return (
@@ -825,6 +885,7 @@ function App() {
         <select
           id="paper-switch"
           value={paperId}
+          disabled={busy || !!modal}
           onChange={(e) => switchPaper(e.target.value)}
         >
           <option value="" disabled>
@@ -850,11 +911,8 @@ function App() {
             return (
               <button
                 key={String(label)}
-                className={tab === label ? "active" : ""}
-                onClick={() => {
-                  setTab(String(label));
-                  setTarget({ kind: "paper", id: "paper" });
-                }}
+                className={currentTab === label ? "active" : ""}
+                onClick={() => navigateTab(String(label))}
               >
                 <I size={19} />
                 {String(label)}
@@ -862,6 +920,31 @@ function App() {
               </button>
             );
           })}
+          {!!sectionTabs.length && (
+            <div className="nav-section-label">PAPER SECTIONS</div>
+          )}
+          {sectionTabs.map((sectionTab) => (
+            <button
+              key={sectionTab.id}
+              className={
+                currentTab === "section:" + sectionTab.id ? "active" : ""
+              }
+              onClick={() => navigateTab("section:" + sectionTab.id)}
+            >
+              <BookOpen size={18} />
+              <span className="section-nav-title">{sectionTab.title}</span>
+            </button>
+          ))}
+          {state && canWrite && !historical && (
+            <button
+              className="add-section"
+              disabled={busy}
+              onClick={() => setModal("Add tab")}
+            >
+              <Plus size={17} />
+              Add tab
+            </button>
+          )}
         </nav>
         <div className="sidebar-note">
           <GitBranch size={16} />
@@ -885,7 +968,7 @@ function App() {
       <main>
         <header className="topbar">
           <span>
-            Workspace <span className="slash">/</span> {tab}
+            Workspace <span className="slash">/</span> {tabLabel}
           </span>
           <div className="inline">
             <span className="private-badge">Private</span>
@@ -895,6 +978,7 @@ function App() {
             <button
               className="icon"
               aria-label="Refresh workspace"
+              disabled={busy || !!modal}
               onClick={() => void load()}
             >
               <RefreshCw size={16} />
@@ -923,6 +1007,7 @@ function App() {
               <select
                 aria-label="Workspace branch"
                 value={branch}
+                disabled={busy || !!modal}
                 onChange={(e) => {
                   setSelected("");
                   setBranch(e.target.value);
@@ -938,6 +1023,7 @@ function App() {
             <select
               aria-label="Workspace revision"
               value={selected}
+              disabled={busy || !!modal}
               onChange={(e) => setSelected(e.target.value)}
             >
               <option value="">Current workspace</option>
@@ -1032,8 +1118,12 @@ function App() {
             Reading the selected revision…
           </Empty>
         ) : (
-          <div className={"content " + (tab === "Paper" ? "paper-layout" : "")}>
-            {tab === "Paper" && (
+          <div
+            className={
+              "content " + (currentTab === "Paper" ? "paper-layout" : "")
+            }
+          >
+            {currentTab === "Paper" && (
               <>
                 <section className="document">
                   <div className="section-heading">
@@ -1072,167 +1162,138 @@ function App() {
                   )}
                 </section>
                 <aside className="discussion">
-                  <Discussion
-                    key={paperId}
-                    threads={threads.filter((t) => t.target.kind === "paper")}
-                    readonly={readonly}
-                    root={!!session.user?.root}
-                    save={save}
-                    version={state.manuscript?.sha256 || null}
-                  />
+                  {discussion({ kind: "paper", id: "paper" })}
                 </aside>
               </>
             )}
-            {tab === "Experiments" && (
+            {(currentTab === "Experiments" || section) && (
               <section>
                 <div className="section-heading">
                   <div>
-                    <h2>Evidence & experiments</h2>
-                    <p>
-                      Recorded results with explicit units, references, and run
-                      identifiers.
+                    <h2>{section?.title || "Evidence & experiments"}</h2>
+                    <p className="section-description">
+                      {section?.description ||
+                        (section
+                          ? "Organize supporting evidence and discussion for this section."
+                          : "Recorded results with explicit units, references, and run identifiers.")}
                     </p>
                   </div>
                   {canWrite && !historical && (
-                    <button
-                      className="primary"
-                      onClick={() => setModal("Add experiment")}
-                    >
-                      <Plus size={16} /> Add experiment
-                    </button>
-                  )}
-                </div>
-                {!experiments.length ? (
-                  <Empty title="No experiments yet">
-                    This paper can remain narrative-only, or you can add
-                    structured evidence.
-                  </Empty>
-                ) : (
-                  experiments.map((ex) => (
-                    <article className="experiment card" key={ex.id}>
-                      <div className="section-heading">
-                        <div>
-                          <span className="tag">Unverified evidence</span>
-                          <h3>{ex.title}</h3>
-                          <p>{ex.question}</p>
-                        </div>
-                        <button
-                          onClick={() =>
-                            setTarget({ kind: "experiment", id: ex.id })
-                          }
-                        >
-                          <MessageSquare size={16} /> Discuss
-                        </button>
-                      </div>
-                      {ex.metrics.length > 0 ? (
+                    <div className="editor-actions">
+                      {section && (
                         <>
-                          <div
-                            className="metric-chart"
-                            aria-label="Metric comparison"
+                          <button
+                            disabled={busy}
+                            onClick={() => setModal("Edit tab")}
                           >
-                            {ex.metrics.map((m, i) => (
-                              <div className="metric-row" key={i}>
-                                <span>
-                                  {m.group} · {m.name}
-                                </span>
-                                <div className="bar-space">
-                                  <div
-                                    className="bar"
-                                    style={{
-                                      width: `${m.value === null ? 0 : Math.min(100, (Math.abs(m.value) / Math.max(...ex.metrics.filter((n) => n.name === m.name && n.unit === m.unit && n.reference === m.reference && n.aggregation === m.aggregation).map((n) => Math.abs(n.value || 0)), 0.0001)) * 100)}%`,
-                                    }}
-                                  />
-                                </div>
-                                <strong>
-                                  {m.value === null ? "Missing" : m.value}{" "}
-                                  {m.unit}
-                                </strong>
-                              </div>
-                            ))}
-                          </div>
-                          <small>
-                            Bars show absolute magnitudes, scaled within
-                            matching metric, unit, reference, and aggregation.
-                            Signed values appear in the table.
-                          </small>
-                          <div className="table-scroll">
-                            <table>
-                              <thead>
-                                <tr>
-                                  {[
-                                    "Metric / group",
-                                    "Value",
-                                    "Reference",
-                                    "Aggregation",
-                                    "Run",
-                                  ].map((h) => (
-                                    <th key={h}>{h}</th>
-                                  ))}
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {ex.metrics.map((m, i) => (
-                                  <tr key={i}>
-                                    <td>
-                                      {m.name}
-                                      <small>{m.group}</small>
-                                    </td>
-                                    <td>
-                                      {m.value === null ? "Missing" : m.value}{" "}
-                                      {m.unit}
-                                    </td>
-                                    <td>{m.reference}</td>
-                                    <td>{m.aggregation}</td>
-                                    <td>
-                                      <code>{m.run_id}</code>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </>
-                      ) : (
-                        <p className="muted">
-                          Narrative evidence · no numeric measurements recorded.
-                        </p>
-                      )}
-                      {session.user?.root && !historical && (
-                        <button
-                          onClick={() => {
-                            const reason = window.prompt(
-                              "Reason for deleting this experiment (retained in history):",
-                            );
-                            if (reason)
+                            <Pencil size={15} />
+                            Edit tab
+                          </button>
+                          <button
+                            aria-label="Move tab up"
+                            disabled={busy || sectionTabs[0]?.id === section.id}
+                            onClick={() =>
                               void save(
                                 {
-                                  type: "delete",
-                                  kind: "experiment",
-                                  id: ex.id,
-                                  reason,
+                                  type: "tab_order",
+                                  ids: moveTab(sectionTabs, section.id, -1),
                                 },
-                                reason,
-                              ).catch(() => {});
-                          }}
-                        >
-                          Delete experiment
-                        </button>
+                                "Moved section tab earlier",
+                              ).catch(() => {})
+                            }
+                          >
+                            <ArrowUp size={16} />
+                          </button>
+                          <button
+                            aria-label="Move tab down"
+                            disabled={
+                              busy || sectionTabs.at(-1)?.id === section.id
+                            }
+                            onClick={() =>
+                              void save(
+                                {
+                                  type: "tab_order",
+                                  ids: moveTab(sectionTabs, section.id, 1),
+                                },
+                                "Moved section tab later",
+                              ).catch(() => {})
+                            }
+                          >
+                            <ArrowDown size={16} />
+                          </button>
+                        </>
                       )}
-                      {target.id === ex.id && (
-                        <Discussion
-                          threads={threads.filter((t) => t.target.id === ex.id)}
-                          readonly={readonly}
-                          root={!!session.user?.root}
-                          save={save}
-                          version={null}
-                        />
-                      )}
-                    </article>
-                  ))
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        onClick={() => {
+                          setExperimentId("");
+                          setModal("Add experiment");
+                        }}
+                      >
+                        <Plus size={16} />
+                        Add experiment
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {!experiments.some(
+                  (ex) => !section || ex.tab_ids?.includes(section.id),
+                ) ? (
+                  <Empty title="No experiments yet">
+                    {section
+                      ? "Add an experiment here, or edit an existing experiment to link it to this section."
+                      : "This paper can remain narrative-only, or you can add structured evidence."}
+                  </Empty>
+                ) : (
+                  experiments
+                    .filter(
+                      (ex) => !section || ex.tab_ids?.includes(section.id),
+                    )
+                    .map((ex) => (
+                      <ExperimentCard
+                        key={ex.id}
+                        experiment={ex}
+                        tabs={sectionTabs}
+                        editable={canEdit && !readonly}
+                        edit={() => {
+                          setExperimentId(ex.id);
+                          setModal("Edit experiment");
+                        }}
+                        discuss={() =>
+                          setTarget({ kind: "experiment", id: ex.id })
+                        }
+                        discussion={
+                          target.kind === "experiment" && target.id === ex.id
+                            ? discussion({ kind: "experiment", id: ex.id })
+                            : null
+                        }
+                        remove={
+                          session.user?.root && !readonly
+                            ? () => {
+                                const reason = window.prompt(
+                                  "Reason for deleting this experiment (retained in history):",
+                                );
+                                if (reason)
+                                  void save(
+                                    {
+                                      type: "delete",
+                                      kind: "experiment",
+                                      id: ex.id,
+                                      reason,
+                                    },
+                                    reason,
+                                  ).catch(() => {});
+                              }
+                            : undefined
+                        }
+                      />
+                    ))
                 )}
+                {pageDiscussion()}
               </section>
             )}
-            {tab === "Pending" && (
+            {currentTab === "Pending" && (
               <section>
                 {mergePanel}
                 <div className="section-heading">
@@ -1296,17 +1357,9 @@ function App() {
                           Discuss
                         </button>
                       </div>
-                      {target.id === t.id && (
-                        <Discussion
-                          threads={threads.filter(
-                            (th) => th.target.id === t.id,
-                          )}
-                          readonly={readonly}
-                          root={!!session.user?.root}
-                          save={save}
-                          version={null}
-                        />
-                      )}
+                      {target.kind === "task" &&
+                        target.id === t.id &&
+                        discussion({ kind: "task", id: t.id })}
                     </div>
                   ))}
                 </div>
@@ -1322,13 +1375,7 @@ function App() {
                         className="pending-thread"
                         key={t.id}
                         onClick={() => {
-                          setTab(
-                            t.target.kind === "paper"
-                              ? "Paper"
-                              : t.target.kind === "task"
-                                ? "Pending"
-                                : "Experiments",
-                          );
+                          setTab(discussionTab(t.target));
                           setTarget(t.target);
                         }}
                       >
@@ -1344,9 +1391,10 @@ function App() {
                       </button>
                     ))}
                 </div>
+                {pageDiscussion()}
               </section>
             )}
-            {tab === "History" && (
+            {currentTab === "History" && (
               <section>
                 <div className="section-heading">
                   <div>
@@ -1368,6 +1416,7 @@ function App() {
                     setSelected(c);
                   }}
                 />
+                {pageDiscussion()}
               </section>
             )}
           </div>
@@ -1453,6 +1502,27 @@ function App() {
               }}
               onUpdated={sessionLoad}
             />
+          ) : (modal === "Add tab" || modal === "Edit tab") && record ? (
+            <TabForm
+              tab={modal === "Edit tab" ? section : undefined}
+              base={record.id}
+              save={save}
+              close={() => setModal("")}
+            />
+          ) : (modal === "Add experiment" || modal === "Edit experiment") &&
+            record ? (
+            <ExperimentForm
+              experiment={
+                modal === "Edit experiment"
+                  ? state?.experiments[experimentId]
+                  : undefined
+              }
+              tabs={sectionTabs}
+              initialTab={section?.id}
+              base={record.id}
+              save={save}
+              close={() => setModal("")}
+            />
           ) : (
             <form
               className="editor-form"
@@ -1528,20 +1598,6 @@ function App() {
                       },
                       "Created a review task",
                     );
-                  else if (modal === "Add experiment") {
-                    const metrics = f.get("metrics")
-                      ? JSON.parse(String(f.get("metrics")))
-                      : [];
-                    await save(
-                      {
-                        type: "experiment",
-                        title: f.get("title"),
-                        question: f.get("question"),
-                        metrics,
-                      },
-                      "Added evidence for review",
-                    );
-                  }
                   setModal("");
                 } catch (e) {
                   setError((e as Error).message);
@@ -1571,12 +1627,7 @@ function App() {
                   </label>
                 </>
               )}
-              {[
-                "New paper",
-                "Edit paper",
-                "Add task",
-                "Add experiment",
-              ].includes(modal) && (
+              {["New paper", "Edit paper", "Add task"].includes(modal) && (
                 <label>
                   Title
                   <input
@@ -1608,25 +1659,6 @@ function App() {
                     maxLength={100}
                   />
                 </label>
-              )}
-              {modal === "Add experiment" && (
-                <>
-                  <label>
-                    Research question or narrative evidence
-                    <textarea name="question" required />
-                  </label>
-                  <label>
-                    Optional structured measurements (JSON)
-                    <textarea
-                      name="metrics"
-                      placeholder='[{"name":"Score","value":0.8,"unit":"ratio","group":"test","reference":"baseline","aggregation":"mean","run_id":"run-01"}]'
-                    />
-                  </label>
-                  <small>
-                    Leave measurements blank for narrative evidence. Results
-                    enter as unverified.
-                  </small>
-                </>
               )}
               {modal === "Upload manuscript" && (
                 <label>

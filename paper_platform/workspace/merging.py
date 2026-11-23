@@ -38,7 +38,7 @@ def merge_states(base, target, source, resolutions=None):
             selected = t
         elif choice['choice'] == 'source':
             selected = s
-        elif choice['choice'] == 'custom' and kind == 'content' and isinstance(t, str) and isinstance(s, str) and path[-1] in ('title', 'description', 'question', 'owner', 'body'):
+        elif choice['choice'] == 'custom' and kind == 'content' and isinstance(t, str) and isinstance(s, str) and path[-1] in ('title', 'description', 'question', 'summary', 'conclusions', 'owner', 'body'):
             selected = text_value(choice.get('value'), 10000)
         else:
             raise ArchiveError('Unsupported resolution choice for this conflict')
@@ -114,6 +114,8 @@ def merge_states(base, target, source, resolutions=None):
 
 
 def validate_state(state):
+    from .sections import validate_sections
+    validate_sections(state)
     text_value(state['title'], 240)
     if len(state['description']) > 3000:
         raise ArchiveError('Description is too long')

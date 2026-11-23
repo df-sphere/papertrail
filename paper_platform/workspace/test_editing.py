@@ -1,5 +1,6 @@
 import copy
 import base64
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -166,6 +167,26 @@ class EditingTests(RuntimeMixin, TestCase):
         self.assertIn('Undefined control sequence',result.json()['detail'])
         self.assertEqual(len(self.archive.records()),2)
         self.assertEqual(self.archive.head('draft/alice'),saved)
+
+    def test_latex_preview_and_commit_work_with_private_server_umask(self):
+        # Background launchers may use owner-only defaults for new files. The
+        # compiler sandbox must work without changing the web server's defaults.
+        previous_umask = os.umask(0o077)
+        compile_latex.cache_clear()
+        try:
+            source = self.latex_source('A draft compiled with private server permissions.')
+            preview = self.client.post(self.url+'edit/preview/', self.envelope(document=source), format='json')
+            self.assertEqual(preview.status_code, 200, preview.content[:2000])
+            self.assertTrue(preview.content.startswith(b'%PDF-'))
+            self.assertEqual(len(self.archive.records()), 1)
+            compile_latex.cache_clear()
+            saved = self.edit(document=source)
+            self.assertEqual(saved.status_code, 200, saved.content[:2000])
+            self.assertEqual(saved.json()['state']['manuscript']['sha256'], fingerprint(preview.content))
+            self.assertEqual(os.umask(0o077), 0o077)
+        finally:
+            os.umask(previous_umask)
+            compile_latex.cache_clear()
 
     def test_successful_preview_cannot_authorize_invalid_source_on_any_branch(self):
         source = self.latex_source('A valid draft before an invalid edit.')

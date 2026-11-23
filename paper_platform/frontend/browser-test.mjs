@@ -12,6 +12,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import assert from "node:assert/strict";
+import { sectionBrowserChecks } from "./section-browser.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-browser-"));
@@ -1752,6 +1753,7 @@ Keep original evidence and record the review decision.
       await page.setViewportSize({ width: 1500, height: 1100 });
     },
   );
+  await sectionBrowserChecks({ page, api, rootApi, pid, output, check });
   assert.deepEqual(errors, [], "Browser console errors");
   writeFileSync(
     resolve(output, "browser-summary.json"),

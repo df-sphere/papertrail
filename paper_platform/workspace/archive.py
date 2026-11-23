@@ -9,7 +9,6 @@ import copy
 import fcntl
 import hashlib
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -333,7 +332,11 @@ class Archive:
             if state is None:
                 raise ArchiveError('Paper does not exist')
             if parent:
-                apply_change(state, command, actor)
+                from .sections import experiment_numbers
+                numbers = experiment_numbers(records) if command.get('type') == 'experiment' else {}
+                item_id = uid(command['id']) if command.get('type') == 'experiment' and command.get('id') else None
+                number = numbers.get(item_id, max(numbers.values(), default=0) + 1)
+                apply_change(state, command, actor, number)
             return self.append(records, branch, [parent['id']] if parent else [], state, actor, note, request_id, command)
 
     def fork(self, name, base_commit, from_branch, expected, actor, note, request_id):
@@ -367,14 +370,17 @@ class Archive:
 
 
 def initial_state(title, description='', synthetic=False):
-    return {'title': text_value(title, 240), 'description': description[:3000], 'synthetic': synthetic, 'manuscript': None, 'artifacts': {}, 'experiments': {}, 'threads': {}, 'tasks': {}, 'references': {}}
+    return {'title': text_value(title, 240), 'description': description[:3000], 'synthetic': synthetic, 'manuscript': None, 'artifacts': {}, 'experiments': {}, 'threads': {}, 'tasks': {}, 'references': {}, 'tabs': {}}
 
 
-def apply_change(state, command, actor):
+def apply_change(state, command, actor, experiment_number=1):
     kind = command.get('type')
     if kind == 'metadata':
         state['title'] = text_value(command.get('title'), 240)
         state['description'] = str(command.get('description', state['description']))[:3000]
+    elif kind in ('tab', 'tab_order'):
+        from .sections import apply_tab
+        apply_tab(state, command, actor)
     elif kind == 'comment':
         body = text_value(command.get('body'))
         thread_id = command.get('thread_id')
@@ -389,6 +395,9 @@ def apply_change(state, command, actor):
             target_kind = target.get('kind')
             if target_kind == 'paper':
                 target = {'kind': 'paper', 'id': 'paper', 'paper_version': state['manuscript']['sha256'] if state['manuscript'] else None}
+            elif target_kind == 'tab':
+                from .sections import tab_target
+                target = {'kind': 'tab', 'id': tab_target(state, target.get('id'))}
             elif target_kind in ('experiment', 'task'):
                 collection = state['experiments' if target_kind == 'experiment' else 'tasks']
                 item = collection.get(uid(target.get('id')))
@@ -416,19 +425,8 @@ def apply_change(state, command, actor):
             raise ArchiveError('Task does not exist')
         state['tasks'][item_id] = {'id': item_id, 'title': text_value(command.get('title'), 240), 'status': status, 'owner': str(command.get('owner', 'Unassigned'))[:100], 'actor': actor}
     elif kind == 'experiment':
-        item_id = str(uuid4())
-        metrics = command.get('metrics', [])
-        if not isinstance(metrics, list) or len(metrics) > 100:
-            raise ArchiveError('Expected at most 100 metrics')
-        clean = []
-        for metric in metrics:
-            if not isinstance(metric, dict):
-                raise ArchiveError('Each metric must be an object')
-            value = metric.get('value')
-            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)):
-                raise ArchiveError('Metric must be a finite number or null')
-            clean.append({**{k: text_value(metric.get(k), 240) for k in ('name', 'unit', 'reference', 'group', 'aggregation', 'run_id')}, 'value': value})
-        state['experiments'][item_id] = {'id': item_id, 'title': text_value(command.get('title'), 240), 'question': text_value(command.get('question'), 3000), 'status': 'unverified', 'metrics': clean, 'actor': actor}
+        from .sections import apply_experiment
+        apply_experiment(state, command, actor, experiment_number)
     elif kind == 'manuscript':
         artifact = command['artifact']
         state['artifacts'][artifact['sha256']] = artifact

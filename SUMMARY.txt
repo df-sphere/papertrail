@@ -1,3 +1,190 @@
+2026-11-23 — User-requested source commit — application 0.5.0
+Prepared the complete pending source milestone for the user's explicit commit
+request: R07 versioned tabs/experiments/discussions, exact snapshot history, preview
+launcher with visible host/SSH command, regression tests and requirements/history
+documentation. Refreshed validation: bash paper_platform/dev.sh check passes all
+83 backend tests (37.811s), 22 frontend unit tests and TypeScript/Vite build;
+all 8 launcher tests pass (8.651s). Existing 36 Chromium scenarios previously passed
+on 2026-11-20; unchanged frontend builds to the same assets and was not browser-
+retested this turn. Existing approximately 738 kB bundle warning remains.
+Runtime data, credentials, dependencies, built assets and original pending remain
+excluded. No compiler change, paper-content commit, deployment or remote push.
+Commit title: Add versioned research tabs and a host-aware preview launcher.
+Remaining: inbox R14 and broader deployment/bootstrap are deferred; old host -1
+cache error remains unverified, while live compilation on host -2 was confirmed.
+
+2026-11-23 — Show actual host prominently in run.sh — application 0.5.0
+User requested visible cluster hostname after confusion between login machines.
+run.sh now prints Host: <actual hostname> before start/stop checks, including
+repeated operations and startup failures. Reuses that hostname in the printed SSH
+command and explicitly says to connect to that exact host. Updated README and
+existing launcher tests with an isolated hostname fixture. All 8 tests pass
+(6.188s); Bash syntax and whitespace checks pass. Live ./run.sh -start prints
+login-ice-gnr-2.pace.gatech.edu and reuses the responding preview. Updated PLAN and
+continuation notes. No app restart, new version, data changes or source commit.
+
+2026-11-23 — Diagnose LaTeX error and explain login hosts — application 0.5.0
+User reported Tectonic failing to create /cache/tectonic/bundles/hashes on a
+read-only filesystem. Current host -2 cache directories exist. Normal editor
+preview/commit regression passes; added private-process-permissions regression
+also passes (3.758s), so restrictive launcher permissions did not reproduce the
+failure here. Current preview log showed no browser editing requests. User
+confirmed SSH targets login-ice-gnr-1.pace.gatech.edu; current run.sh preview is on
+login-ice-gnr-2.pace.gatech.edu:8766. Explained actual login machines versus the
+general cluster entry address and why loopback forwarding must use the app host.
+Authenticated live temporary preview on -2 produced a 5,033-byte three-page PDF
+with correct source mapping and unchanged branch heads; logged out afterward.
+Check helper: /tmp/paper-live-follow-check.py. No compiler configuration/cache
+permission change, restart or commit. Earlier host -1 was not remotely inspected
+or stopped; its cache failure cause remains unverified. User's browser retry
+is not yet confirmed. This records work whose history update was interrupted.
+
+2026-11-23 — Root preview start/stop script — application 0.5.0
+Added executable ./run.sh -start/-stop at the user's request, using the existing
+dev.sh preview in detached tmux session papertrail-preview on loopback port 8766.
+Repeated starts/stops are safe; readiness, Python/build prerequisites and occupied
+ports are checked. Stop targets only the named session; failed new starts clean up
+their session and report logs. Logs live in paper_platform/.runtime/launcher/
+preview.log with owner-only permissions. Prints the actual host's SSH command.
+No installation, reseeding or paper-history changes; current demo login retained.
+Validation: 8 isolated launcher tests pass (7.447s final run); bash -n run.sh and
+git diff --check pass. Real stop/repeated stop/start/repeated start verified, port
+release checked, homepage HTTP 200. Preview left running on this session's host,
+login-ice-gnr-2.pace.gatech.edu:8766, Python PID 4141837. Previous host -1 was not
+managed remotely; use the newly printed SSH destination. Updated README, PLAN,
+VERSIONS, agent_pending and continuation notes. No new app version, full app test
+rerun, deployment or source commit. Next: user tests the existing application;
+broader first-run/deployment work remains deferred.
+
+2026-11-20 — Clarify access to R07 controls — application 0.5.0
+User sees Experiments but cannot find creation/comment controls. Inspected UI:
+non-root master views hide Add tab/Add experiment and discussion composers;
+historical revisions also remain read-only. Existing Create working branch flow
+enables these controls on a current working branch. Explained the distinction
+between adding a section tab, adding an experiment and posting item/tab comments.
+User's actual browser account/selection was not observed; Alice/master is the
+default demo context. Confirmed the detached preview still listens on 8766,
+PID 3871172. No app changes, paper writes, tests or source commit in this guidance.
+
+2026-11-20 — Restore refused local-preview connection — application 0.5.0
+User reported connection refused when opening the forwarded website. Confirmed
+the host is login-ice-gnr-1.pace.gatech.edu and no process was listening on 8766;
+the prior preview had stopped (termination cause not established). Started the
+existing app in detached tmux session papertrail-preview after sandbox escalation
+approval, so it is independent of temporary command sessions. Verified the tmux
+session exists, Python PID 3871172 listens on 127.0.0.1:8766, and homepage GET
+returns HTTP 200. The existing SSH forwarding command can be reused. Updated PLAN,
+continuation notes and README with preview-session guidance. No application code,
+data/credential changes, new version, full test rerun, public deployment or commit.
+
+2026-11-20 — R07 complete: tabs and comments follow commits — application 0.5.0
+Implemented custom section tabs with titles/descriptions/order, editable numbered
+experiments with goals/summaries/conclusions, measurement charts/tables, retained
+scripts and multi-tab links. Custom tabs and Experiments/Pending/History now have
+their own discussions. Comments, replies, resolutions and content changes use the
+existing attributed commit path. Explicit discussion targets prevent cross-tab
+posting; selecting a revision loads its complete paper/tab/experiment/comment state.
+Historical views are read-only; forks restore the exact snapshot; merges retain
+independent replies and review conflicting edits. Preserved legacy bytes/Git IDs,
+root-only master/merge rules, credentials and existing common paper history.
+Validation: all 82 backend tests (44.515s), 22 frontend unit tests and 36 Chromium
+scenarios pass without browser errors. Build and whitespace checks pass. Browser
+checks cover actual tab/experiment edits, all tab comments, older paper/PDF content,
+restored branches and stale-draft recovery. Reviewed desktop/mobile screenshots;
+mobile navigation wraps section tabs. Explicit textarea labels support populated
+experiment editing. Temporary focused test harness was removed after debugging.
+Live preview restarted on login-ice-gnr-1.pace.gatech.edu:8766, session 68716;
+assets index-RVgrbnHZ.js/index-B_adfULJ.css, 0.5.0 schema and new tab commands verified.
+Live three-page temporary PDF is 4,866 bytes with correct source mapping and no
+history changes. Reports/screenshots: paper_platform/test-results/. Added the user's
+inbox request as future R14 in agent_pending; no inbox UI implemented. README,
+OpenAPI, PLAN, VERSIONS and continuation notes updated. Original pending unchanged.
+No dependency additions, scientific jobs, external deployment or source commit.
+Existing single-file LaTeX limit remains; bundle warning now about 738 kB. Supporting
+scripts are bounded retained text, not executed. Refresh loads the updated interface.
+
+2026-11-20 — R07 implementation in progress — application 0.5.0
+User explicitly requested R07 and committed comments across every tab, with exact
+paper/tab/comment state when selecting revisions. Implemented snapshot tab records
+and ordering, editable numbered experiments with summaries/conclusions/scripts and
+multi-tab links, explicit tab discussion targets and UI controls. Each content
+change uses the existing attributed commit path and branch protections. Added
+history/fork/export/rebuild/merge, permissions, validation and stale-write tests.
+All 82 backend tests and 22 frontend unit tests pass; build passes. Original 30
+browser scenarios pass; new R07 browser scenarios are still being exercised.
+Added requested inbox as R14 in agent_pending for later implementation. No source
+commit/deployment. Remaining: finish browser regressions and visual checks,
+restart local preview, verify live state and finalize documentation/status.
+
+2026-11-20 — Working local app prioritized; deployment deferred — baseline 0.4.4
+User deferred deployment and requested a working application first. Marked R01
+hosting, installer/launcher and first-run account proposals deferred in
+agent_pending; updated PLAN and continuation notes without choosing another
+feature section or inferring design approval. Existing local preview was stopped;
+restarted dev.sh serve 8766 on login-ice-gnr-1.pace.gatech.edu, session 14191,
+PID 3429361. Homepage returns HTTP 200. Live checks pass: demo session login,
+authenticated paper access, logout, temporary 4,866-byte LaTeX PDF and exact
+three-page source mapping. Paper history unchanged, demo prefill available and
+existing 0.4.4 assets served. Report: paper_platform/test-results/live-follow-check.json.
+Initial login probe was sandbox-blocked; escalation was interrupted, then completed
+successfully after user continuation. No app code change, new release, full-suite
+rerun, installation packaging, public deployment, scientific job or source commit.
+
+2026-11-19 — Main application repository startup review, baseline 0.4.4
+User selected the main repo for running the application as the immediate R01 focus.
+Read project instructions/history and inspected the existing startup/configuration:
+dev.sh setup seeds synthetic data and serve enables demo login; ordinary first-run
+administrator setup and a root entry point are missing. Recorded a proposed scope
+in agent_pending: clear launcher/docs, dependency/build checks, first-run root setup,
+persistent private state, explicit separate demo and meaningful startup tests.
+Asked whether to continue section-by-section agreement or implement startup now;
+no answer or detailed design approval inferred. Central hosting/concurrent sites
+deferred. PLAN and notes updated. Documentation only; no app changes, dependency
+installation, runtime restart, application tests, deployment or commit.
+
+2026-11-19 — R01 hosting-model clarification, baseline 0.4.4
+User clarified the intended product choice: download a repository and run their
+own website, or access a centrally hosted website. Refocused agent_pending R01 on
+these hosting options instead of initialization commands. Proposed shared app code
+and project format, separate app/paper repos, execution near data and initially one
+active website per paper. Alternative homes versus simultaneous sites for one
+paper remains an open question; no proposal treated as an approved design detail.
+Added a primary GitLab documentation reference illustrating both hosting offerings.
+PLAN/continuation notes updated; still R01 until user requests next. Documentation
+only; no application changes, tests, deployment, provider selection or commit.
+
+2026-11-19 — Section-by-section requirements discussion, baseline 0.4.4
+User confirmed paper editing, commits, View diff and Git diff already exist and
+requested discussing one section at a time, advancing only on their instruction.
+Updated agent_pending to mark R06's core workflows implemented, distinguish future
+integration work and record that review rule. Started R01 installation/account
+bootstrap with a proposed initialization/startup flow; no design agreement yet.
+Deferred earlier cross-section questions rather than treating acknowledgment as
+approval. PLAN and continuation notes track R01 as current. Documentation only;
+no application changes, tests, deployment, account changes or source commit.
+
+2026-11-19 — Requirements review against Paper platform 0.4.4
+Read ./pending, the earlier PAPER_TASKS.txt handoff, project history and relevant
+source. Created ./agent_pending as a structured plain-text handoff with 13 grouped
+requirements, 10 proposed additions, eight unresolved decisions, suggested phases
+and acceptance checks. Preserved the original pending file. New requirements for
+terminal-configured one-paper repositories and project-owner merge/release powers
+are distinguished from the existing 0.4.4 implementation and older instructions.
+Added explicit local-commit versus upstream-confirmed states, persistent push retry
+and recovery, inbound synchronization, concurrent writers, durable agent jobs and
+approvals, large-output manifests, evidence-first publication, draft recovery,
+release immutability, account lifecycle and backup/migration considerations.
+Code review confirms private Git trees currently include workspace/source but not
+PDF bytes; branches are common-archive events. Clone-based collaboration therefore
+needs a portable content/ref design, not merely automatic push of the current index.
+Checked primary MCP prompt/authorization and Git push/hooks documentation; sources
+linked in agent_pending. D01-D03 asked for owner-agent privileges, canonical write
+path and agent enrollment approval; no answers recorded, no decisions inferred.
+PLAN, VERSIONS and continuation notes updated. Baseline remains 0.4.4 / f9c81d6;
+future version numbers unassigned. Checked outline identifiers, source coverage,
+references and whitespace. No application tests rerun for this documentation-only
+task; no implementation, live-service restart, scientific job, push or commit.
+
 2026-11-18 — Paper platform 0.4.4 — User-requested source commit
 Prepared the requested source snapshot covering 0.4.2–0.4.4: temporary PDF page
 following, continuous compilation, compile-gate regressions, source-map API and

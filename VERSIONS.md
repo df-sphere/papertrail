@@ -1,5 +1,26 @@
 # Application versions
 
+Commit validation — 2026-11-23: 0.5.0 now passes all 83 backend tests (including
+private-permissions LaTeX preview/commit), 22 frontend unit tests, 8 launcher tests
+and the app build. Previous 36 Chromium scenarios passed on 2026-11-20; unchanged
+frontend asset hashes verified. User requested the source milestone commit.
+
+Maintenance note — 2026-11-23: application version remains 0.5.0. Added executable
+root run.sh -start/-stop for the existing local preview, with 8 launcher tests and
+a verified live stop/start cycle. This does not implement deployment/first-run setup.
+
+- 0.5.0 — 2026-11-20: R07 custom section tabs and ordering, editable numbered
+  experiments with summaries/conclusions, measurements, supporting scripts and
+  multi-tab links. Every tab discussion/reply/resolution is a workspace commit;
+  revision selection restores matching paper, tabs, experiments and comments.
+  Legacy archive bytes/Git IDs and root permissions preserved. 82 backend tests,
+  22 frontend unit tests and 36 Chromium scenarios pass; build, desktop/mobile
+  screenshots and live preview verified. Inbox added as future R14 in agent_pending.
+
+Planning note — 2026-11-19: ./agent_pending organizes the new ./pending requirements
+and proposed additions against baseline 0.4.4 (f9c81d6). This is documentation only,
+not a new application release. Other future increment versions remain unassigned.
+
 - 0.4.4 — 2026-11-18: Done compiles/reviews without silent change-count or branch-name
   restrictions. Converted PDF source is compared against published source for commit
   eligibility; restoring imported text can still save its LaTeX conversion. Missing
