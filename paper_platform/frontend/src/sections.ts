@@ -26,6 +26,7 @@ export type Experiment = {
   scripts?: { name: string; content: string }[];
   tab_ids?: string[];
   deleted?: unknown;
+  evidence?: import("./evidence").Evidence;
 };
 
 export function orderedTabs(tabs: Record<string, SectionTab> = {}) {

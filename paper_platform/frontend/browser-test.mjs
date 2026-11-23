@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import assert from "node:assert/strict";
 import { sectionBrowserChecks } from "./section-browser.mjs";
+import { evidenceBrowserChecks } from "./evidence-browser.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-browser-"));
@@ -210,7 +211,7 @@ try {
       Object.values(r.state.threads).some((t) =>
         t.comments.some(
           (c) =>
-            c.body === "Browser human note" && c.actor.label === "Alice Morgan",
+            c.body === "Browser human note" && c.actor.username === "alice",
         ),
       ),
     );
@@ -223,7 +224,7 @@ try {
       .getByText("Browser agent note", { exact: true })
       .waitFor();
     await page
-      .getByText("ResearchAgent (Alice Morgan)", { exact: true })
+      .getByText("ResearchAgent (alice)", { exact: true })
       .first()
       .waitFor();
   });
@@ -1754,6 +1755,17 @@ Keep original evidence and record the review decision.
     },
   );
   await sectionBrowserChecks({ page, api, rootApi, pid, output, check });
+  await evidenceBrowserChecks({
+    page,
+    api,
+    rootApi,
+    pid,
+    output,
+    check,
+    app,
+    runtime,
+    python,
+  });
   assert.deepEqual(errors, [], "Browser console errors");
   writeFileSync(
     resolve(output, "browser-summary.json"),

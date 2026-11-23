@@ -124,6 +124,9 @@ def apply_experiment(state, command, actor, number):
         'tab_ids': links, 'status': old.get('status', 'unverified'),
         'actor': old.get('actor', actor),
     }
+    if 'evidence' in command or 'evidence' in old:
+        from .evidence import clean_evidence
+        state['experiments'][item_id]['evidence'] = clean_evidence(command.get('evidence', old.get('evidence')), state['artifacts'])
 
 
 def validate_sections(state):
@@ -145,6 +148,10 @@ def validate_sections(state):
         optional_text(item.get('conclusions', ''), 10000)
         clean_scripts(item.get('scripts', []))
         clean_metrics(item['metrics'])
+        if 'evidence' in item:
+            from .evidence import clean_evidence
+            if clean_evidence(item['evidence'], state['artifacts']) != item['evidence']:
+                raise ArchiveError('Invalid experiment evidence metadata')
     for thread in state['threads'].values():
         if thread['target']['kind'] == 'tab':
             tab_target(state, thread['target']['id'])

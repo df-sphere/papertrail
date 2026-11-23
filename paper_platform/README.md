@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.5.0
+# Papertrail — local paper collaboration, 0.8.0
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -115,6 +115,8 @@ an embedded PDF scripting manager.
   Discussions on earlier manuscripts are labeled rather than reattached.
 - Custom section tabs with editable names/descriptions and order; numbered,
   editable experiments with summaries, conclusions and supporting scripts.
+- Experiment subsections with ordered uploaded charts, explanations, shared
+  reproduction scripts/inputs and immutable downloads; one commit per save.
 - Discussions on every content tab, including custom sections, Experiments,
   Pending and History. Every comment, reply and resolution is a workspace commit.
 - Narrative experiments and structured measurements with units, reference,
@@ -159,6 +161,107 @@ limit of 200 KB and at most 100,000 characters per script. They are displayed as
 code, not executed. Large datasets and raw outputs remain outside this workflow.
 Results stay labeled unverified; saving a conclusion does not validate its science.
 
+## Experiment subsections and uploaded charts
+
+Select a working branch, open **Experiments**, and choose **Edit experiment**.
+Edit its title, summary and conclusions, then use **Add subsection** or
+**Edit subsection** to change a subsection title/explanation and its charts.
+Subsections and charts have move-up/down controls. Text-only subsections are
+allowed. **Add chart** accepts a PNG, JPEG or PDF figure; each chart has its own
+title and explanation. PDFs preview their first page; download opens the original
+complete file. You can replace a figure or remove it from the current draft.
+
+Each chart links to a **reproduction recipe**: a named collection containing at least
+one producing script and its input files, plus a run command, dependency versions
+and optional parameters. Multiple charts can share a set. For large inputs, record
+an external location, description and SHA-256 checksum (a fingerprint of the exact
+file bytes) instead of uploading the dataset. External locations are recorded,
+never fetched. Uploaded scripts are retained and downloaded, never executed by
+the website. Supplying these files does not independently verify reproduction.
+
+Files are limited to 4 MB each, with 8 MB of new bytes per save and 40 distinct
+files per experiment. Use simple filenames with letters, numbers, underscores,
+hyphens and dots; spaces and directory paths are rejected. An experiment can
+contain at most 30 subsections, 40 charts overall, 20 charts in one subsection,
+and 20 reproduction recipes. Raster images are limited to 16 million pixels.
+
+Enter a commit comment and optionally select **View diff** beside **Save to
+workspace**. Saving publishes the complete experiment and its file references in
+one commit. Failed validation or a stale branch head preserves the editor draft
+and publishes no partial experiment. Selecting an older workspace revision restores
+its text, figures, scripts and inputs, including removed or replaced files.
+Concurrent edits to an experiment's subsections/reproduction recipes are reviewed as
+one evidence conflict so a chart cannot silently acquire a different recipe.
+
+For the included example, run `bash paper_platform/dev.sh setup`, select the first
+synthetic paper, choose **demo/charts**, then open **Experiments → Synthetic chart
+editing example**. Two clearly labeled invented loss/accuracy charts share
+`plot_demo.py` and `results.csv`. Download both files into a directory with Python
+3.13 and ReportLab 4.5.1 installed, then run:
+
+```bash
+python plot_demo.py --input results.csv --output-dir .
+```
+
+This regenerates `loss.pdf` and `accuracy.pdf`. The source examples also live under
+`examples/charts/`. Setup publishes the example once on a working branch and
+preserves later edits and master. Its generated figures remain in the runtime.
+Chart-specific discussions and execution through agents are future work; existing
+experiment discussions remain available and committed.
+
+## Editable tables and compact previews
+
+Figures and tables start **compact** in each experiment. Related charts in a
+subsection appear side by side when there is enough room and stack on mobile.
+Click a preview or its **Expand** button to show that item at full width.
+Use that item's **Collapse** button to return it to the compact view. Each figure
+and table is controlled independently, including older measurement charts/tables.
+These local viewing controls create no commits. Changing revisions restores the
+compact default.
+
+In **Edit experiment → Edit subsection → Add table**, enter a title/explanation,
+column names and optional units. Edit cells directly, add/remove rows or columns,
+move rows up/down and reorder/remove tables within the subsection. Alternatively,
+**Import or replace CSV** reads a UTF-8 comma-separated file whose first row
+contains distinct column names. Quoted commas, embedded newlines and doubled
+quotes are supported. Limits: 200 data rows, 20 columns, 2,000 characters per cell
+and 128 KB per imported CSV; 10 tables per subsection and 20 per experiment.
+The existing 400 KB combined evidence-text limit also applies to table data and
+retained original CSV text. Values remain literal strings: precision, leading
+zeros and empty cells are preserved, and formulas are never evaluated.
+
+**Download table CSV** exports current column names and cell values. Units remain
+in workspace column metadata and the displayed table. **Original CSV** downloads
+the exact imported text, which remains in the snapshot after cell edits. Select
+**Output generated by a script** for imported output and link its reproduction
+recipe. Editing values or column names displays **Manually modified since CSV
+import**; reimport regenerated output to establish a new baseline. Imported
+generated output is still labeled unverified. Manually entered tables need no
+dummy script. Image/PDF tables can instead use the existing figure upload path;
+their cells cannot be edited directly.
+
+The **Scripts & inputs** area groups optional experiment-wide **Supporting
+scripts** and output-linked **Reproduction recipes**. A recipe can support several
+figures and tables; its scripts do not need to be repeated as supporting scripts.
+Stored field names and earlier snapshots retain compatibility. This release does
+not execute scripts or independently check scientific results.
+
+Run `bash paper_platform/dev.sh setup` to add **Two charts and an editable table**
+on the first synthetic paper's **demo/charts** branch. Its **Two charts together**
+subsection contains loss and accuracy figures; the next subsection contains a
+generated final-epoch summary. Download the recipe files, then run:
+
+```bash
+python plot_demo.py --input results.csv --output-dir .
+python summarize_demo.py --input results.csv --output summary.csv
+```
+
+The example is published once, retains prior experiments and edits, and leaves
+master unchanged. Save, diff, historical views, exports and merges retain the
+table, original CSV, figures and reproduction metadata in one workspace state.
+
+## Discussions and revision selection
+
 Each custom tab and the built-in Experiments, Pending and History tabs has its own
 discussion. **Discuss** on an experiment or task opens that item's discussion;
 **Discuss this tab** returns to the tab discussion. Paper comments remain attached
@@ -167,8 +270,21 @@ all create attributed commits. Pending collects unresolved threads and links bac
 to their original tab or item. A commit comment describes the change; it is
 separate from the discussion message saved inside the snapshot.
 
+Choose **To** when posting a comment or reply: **General** (the default), a paper
+user, or a registered agent with current access to the paper. Comments show
+`username → recipient`; agents show `Agent name (owner username)`. Directed
+comments remain visible to everyone with paper access. Addressing an agent does
+not automatically run it or send an external notification. The same controls are
+available in experiment, paper, task and tab discussions.
+
+Author and recipient metadata are saved inside the comment's workspace commit.
+Later account renames or agent revocation do not change previous attribution.
+Older comments retain their recorded author labels and display **General**;
+unknown historical usernames are not guessed. Unavailable recipients are rejected
+without a commit, and the draft is kept so another recipient can be selected.
+
 Selecting **Workspace revision** loads the paper, section definitions/order,
-experiments, scripts, tasks and comments from that exact snapshot. Historical views
+experiments, charts, tables, scripts, tasks, comments and recipients from that exact snapshot. Historical views
 are read-only; later replies and resolutions do not appear in them. A tab absent
 from the chosen snapshot falls back to Paper. **Branch from this revision** restores
 that entire state into a new branch, preserving later work on the original branch.
@@ -190,6 +306,11 @@ API commands through `POST /api/papers/PAPER_UUID/changes/`:
 - `comment`: `target: {"kind": "tab", "id": "TAB_UUID"}` starts a section thread.
   Built-in tab IDs are `experiments`, `pending` and `history`; paper/experiment/task
   targets remain supported. Replies use `thread_id` and retain the original target.
+  Optional `recipient` is `{"kind":"general"}`, `{"kind":"user","id":"human:ID"}`
+  or `{"kind":"agent","id":"agent:UUID"}`. Omission means General, including replies.
+  Obtain stable IDs from `GET /api/papers/PAPER_UUID/participants/`, accessible to
+  every paper member and authorized agent. Display names are derived by the server;
+  caller-supplied author/recipient names cannot impersonate another account.
 
 These commands require the usual branch, expected head, commit note and request
 identifier. Tab limit: 40 per paper; title: 80 characters; description/summary/
@@ -481,6 +602,16 @@ Human session writes require the CSRF token from `/api/session/` in the
 permission checks. Activity responses contain at most 100 commits; follow
 `next`, and retain the last received sequence when reconnecting.
 
+Upload an experiment with `POST /api/papers/PAPER_UUID/experiments/`. The JSON
+envelope contains `branch`, `expected_head`, `note`, `experiment`, and `uploads`.
+Use a UUID in the `Idempotency-Key` header for safe retries. Each upload has `sha256` and
+`content_base64`; the experiment's `evidence` links subsections/charts to these
+file hashes and reproduction recipes. The OpenAPI schemas describe every field.
+Existing retained files can be reused without uploading their bytes again.
+This endpoint enforces the same branch and actor permissions as other writes;
+ordinary users and agents use working branches. Authenticated artifact URLs accept
+`name` and `download=1`; scripts and inputs always download as attachments.
+
 ## Storage and recovery
 
 Default runtime layout:
@@ -490,7 +621,7 @@ Default runtime layout:
   accounts.sqlite3                 private accounts, grants, token hashes, indexes
   demo-access.json                 local fixture credentials only
   common/papers/<paper UUID>/
-    artifacts/<SHA-256>            immutable manuscript bytes
+    artifacts/<SHA-256>            immutable manuscript, figure, script/input bytes
     commits/<sequence>-<hash>.json complete state, author, note, parents, Git ID
   private/<paper UUID>.lock        publication lock
   private/<paper UUID>.git/        rebuildable bare Git objects
@@ -504,6 +635,10 @@ syncs the directory before acknowledging it. A per-paper filesystem lock
 serializes writers; expected-head comparison prevents lost changes. Git commits
 contain `workspace.json` and their parent Git commits. These commits are confined
 to the runtime, not the scientific source repository.
+
+Experiment snapshots and Git `workspace.json` retain file hashes, names and
+reproduction metadata. File bytes live in the common artifact directory and are
+included in portable export; they are not separate files in the Git tree.
 
 Edited revisions also include `manuscript.md` in their Git tree. The canonical
 common snapshots retain source text, its fingerprint, renderer identifier and
@@ -564,6 +699,9 @@ collection or evidence deletion is implemented.
 bash paper_platform/dev.sh check
 bash paper_platform/dev.sh browser-install
 bash paper_platform/dev.sh browser
+bash paper_platform/dev.sh browser-evidence  # focused chart workflow checks
+bash paper_platform/dev.sh browser-collapse # repeated expand/collapse size checks
+bash paper_platform/dev.sh browser-comments # recipients, shared visibility and history
 bash paper_platform/dev.sh audit
 ```
 
@@ -579,16 +717,29 @@ branch creation, saved conflict decisions, stale review recomputation, reviewed
 completion, restoring an old snapshot, and a 390-pixel mobile viewport. Screenshots
 and a summary are in `test-results/`.
 Browser tests create and remove their own synthetic temporary runtime.
-Version 0.5.0 validation: **83 backend tests, 22 frontend unit tests and 8 launcher
-tests pass** (2026-11-23). The unchanged frontend previously passed **36 Chromium
-scenarios** (2026-11-20), including the existing editor/branch/diff regressions.
+Version 0.8.0 validation: **109 backend tests, 34 frontend unit tests, 49 full Chromium
+scenarios and 4 focused comment scenarios pass** (2026-11-23), including existing
+editor/branch/diff regressions. Comment checks cover username/agent attribution,
+recipient validation, shared visibility, stale and revoked recipients, mobile
+draft recovery, and exact historical paper/chart/table/comment state. Git snapshot,
+branch restore, rebuild and export/restore consistency are verified together.
+Reports include `comments-browser-summary.json` and `live-comments-check.json`;
+comment screenshots are `comments-desktop.png` and `comments-mobile.png`.
+The unchanged launcher previously passed its 8 tests on the same date.
 New coverage checks tab creation/edit/order, multi-tab experiment links, scripts,
 comments on all tabs, exact historical paper/discussion state, restored branches,
 stale drafts, merge conflicts, permissions and unchanged legacy archives.
-Desktop/mobile screenshots are in `test-results/section-tabs-desktop.png` and
-`test-results/section-tabs-mobile.png`; results are recorded in
+Chart coverage checks complete saves, shared files, replacement/removal, historical
+restoration, stale/invalid writes, permissions, atomic merge conflicts, export and
+byte-identical reproduction of the synthetic PDFs. Desktop/mobile screenshots are
+in `test-results/experiment-charts-desktop.png`, `experiment-charts-mobile.png`
+and `experiment-chart-editor-mobile.png`. Table/paired-chart screenshots are in
+`tables-compact-desktop.png`, `tables-expanded-desktop.png`,
+`tables-compact-mobile.png` and `table-editor-mobile.png`. Coverage includes CSV
+quoting/empty cells/precision, generated versus manually modified data, table
+edits/downloads/history, view-only expansion and mobile editing. Results are recorded in
 `test-results/browser-summary.json` and `../SUMMARY.txt`.
-TypeScript/Vite builds successfully; it reports the 738 kB PDF-containing application
+TypeScript/Vite builds successfully; it reports the 769 kB PDF-containing application
 chunk as larger than its default warning limit. Run the focused text-loading unit
 tests with `bash paper_platform/dev.sh unit`; `test` and `check` also include them.
 The added checks cover PDF preview/publication identity, required commit comments,

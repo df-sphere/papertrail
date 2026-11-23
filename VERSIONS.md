@@ -1,5 +1,39 @@
 # Application versions
 
+Source milestone — 2026-11-23: user-requested 0.8.0 commit, titled
+Add reproducible experiment evidence and addressed comments, records the completed
+0.6.0–0.8.0 work on top of 9f3a1bc. Validation is unchanged from the 0.8.0 entry.
+
+- 0.8.0 — 2026-11-23: comments and replies include
+  General/user/agent recipients and explicit author usernames. All comments remain
+  shared with paper participants. Identity metadata is retained in the complete
+  paper/experiment/evidence snapshot, including historical Git/export recovery.
+  All 109 backend tests, 34 frontend units, 49 full browser scenarios and 4 focused
+  comment scenarios pass; build, desktop/mobile review and live verification pass.
+  Personal inbox and automatic agent execution remain later work.
+
+Maintenance note — 2026-11-23: application remains 0.7.0. Removed Expand all and
+Collapse all at the user's request. Figures/tables still default to compact and
+keep their individual controls; no workspace data or publication behavior changes.
+
+- 0.7.0 — 2026-11-23: Native editable tables in experiment subsections, with CSV
+  import/export, rows/columns/units, retained original CSV and manual-change labels.
+  Figures/tables start compact, expand individually or all together, and pair on
+  wider screens. View changes create no commits. Scripts & inputs groups general
+  supporting code and named reproduction recipes. Repeat-safe demo adds two charts
+  together and a generated summary table without replacing earlier edits. All 102
+  backend tests, 31 frontend unit tests and 49 Chromium scenarios pass; build and
+  desktop/mobile visual checks pass. No source commit; execution remains deferred.
+
+- 0.6.0 — 2026-11-23: Editable experiment subsections with ordered PNG/JPEG/PDF
+  charts and explanations, shared reproduction scripts/inputs, commands, dependency
+  versions and checksum-pinned external references. Save with a comment and optional
+  diff creates one complete commit; history/export preserve files and evidence
+  merges as a unit. Protected branches and legacy records remain intact. Includes
+  two reproducible, clearly labeled synthetic charts on demo/charts. All 95 backend
+  tests, 26 frontend unit tests and 42 Chromium scenarios pass; build and desktop/
+  mobile visual review pass. File uploads are stored, not executed. No source commit.
+
 Commit validation — 2026-11-23: 0.5.0 now passes all 83 backend tests (including
 private-permissions LaTeX preview/commit), 22 frontend unit tests, 8 launcher tests
 and the app build. Previous 36 Chromium scenarios passed on 2026-11-20; unchanged

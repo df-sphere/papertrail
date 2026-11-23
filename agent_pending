@@ -2,8 +2,9 @@ PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
 Date: 2026-11-23
 Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
-Implementation baseline: application 0.5.0 (R07 complete, local preview launcher).
-Source milestone commit requested 2026-11-23; previous baseline f9c81d6 was 0.4.4.
+Implementation baseline: application 0.8.0 (R07, shared comments with recipients).
+Source milestone: 0.8.0, Add reproducible experiment evidence and addressed comments,
+recorded at the user's request on top of 9f3a1bc (0.5.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
 
 How to read this document
@@ -185,6 +186,88 @@ Validation: 82 backend tests, 22 frontend unit tests and 36 browser scenarios pa
   any commit loads its paper, tab definitions/order, experiments and comments
   together; never combine historical paper content with current discussions.
 
+R07 extension — experiment subsections and reproducible chart uploads
+Status, 2026-11-23: IMPLEMENTED in application 0.6.0 after user approval.
+- Edit an experiment's title, summary and conclusions (retain existing fields).
+- Add/edit subsections within an experiment; add/remove charts in a subsection
+  and edit their explanations.
+- Each new chart must be submitted with the script that created it.
+- User selected uploading the finished chart, script and reproduction inputs
+  for the first version. Running scripts through an agent is outside this choice.
+- Saving must create a workspace commit. Retain the existing branch/history
+  model so an older commit shows its matching experiment, charts and scripts.
+
+Implemented details:
+- Subsections have editable titles, order and an overall explanation; each chart
+  also has a caption/explanation and stable identity for later discussion links.
+- One experiment editing session can change its metadata and multiple subsections.
+  Save requests a commit comment, offers a diff and publishes all changes together;
+  incomplete chart uploads must not leave a partial experiment commit.
+- Include the exact plotting inputs when practical, execution command, parameters
+  and dependency versions. Large datasets remain on the cluster with versioned
+  references and checksums (content fingerprints) identifying the inputs.
+- Allow one script/input set to support multiple charts without redundant copies.
+- Removing/replacing a chart changes the current draft/snapshot while older
+  commits retain its original figure, script, inputs and explanation.
+- Distinguish reproduction files supplied from reproduction actually verified.
+- Synthetic loss/accuracy figures share an uploaded plotting script and CSV input
+  on demo/charts. Their downloaded files regenerate byte-identical PDFs.
+- PNG/JPEG/PDF previews, shared reproduction sets, external checksum references,
+  historical downloads and one atomic experiment save are covered by tests.
+
+Optional follow-up, not implemented: chart-specific comments and side-by-side
+chart replacement previews; execution through agents remains separate work.
+
+R07 follow-up — editable tables and clearer script organization
+Status, 2026-11-23: IMPLEMENTED in 0.7.0 after user approval. Includes compact
+defaults, individual expansion and paired demo. 102 backend tests, 31 unit
+tests and 49 full browser scenarios pass; live rollout recorded in SUMMARY.txt.
+- User wants tables to be updateable and asks whether a table should be a figure.
+- Legacy tables are derived from optional structured measurements, editable as
+  JSON. A rendered table can also be uploaded as a figure; individual cells in
+  that figure cannot be edited. New native tables live within subsections.
+- Native rows/columns support CSV import/export and cell editing. Each
+  table has a title, explanation and subsection position; save/diff/history follow
+  the complete experiment commit. Generated tables link to scripts and inputs;
+  manual edits are labeled by comparison with the retained original CSV. Generated
+  imports remain explicitly unverified; this workflow does not execute user code.
+- Existing supporting scripts are optional experiment-wide code attachments.
+  Reproduction sets link particular figures to scripts, inputs, commands and
+  dependencies; one set can support several outputs. No duplicate attachment in
+  both areas is required, and neither mechanism executes code.
+- Shared Scripts & inputs area, with general
+  supporting code distinguished from reproduction recipes linked to outputs.
+  Existing field names and older snapshots remain compatible.
+- Figures and tables start compact; each item has its own Expand/Collapse control,
+  including legacy measurement views. Bulk controls removed at the user's request.
+  These view preferences create no commits and reset when loading another state.
+- New repeat-safe demo/charts experiment: Two charts and an editable table.
+  Its first subsection pairs two charts; a generated summary table follows.
+  Existing examples/edits are retained and master is unchanged.
+
+R07 follow-up — experiment comment recipients
+Status, 2026-11-23: IMPLEMENTED in 0.8.0 after approval and full validation.
+- User wants comments on every experiment showing the author's username and
+  their intended recipient: General or a specific user/agent.
+- Existing Discuss control already opens experiment threads, replies and
+  resolution, all saved in workspace commits. Author labels currently use profile
+  display names; explicit username and recipient metadata are missing.
+- Agreed: show username -> General or username -> recipient on each comment
+  and reply; agents show Agent name (owner username). Offer paper participants
+  and paper-authorized agents in the recipient selector; default to General.
+- Retain author/recipient identity with each comment in its committed snapshot.
+  Validate recipients on the server and test attribution, access, replies and
+  historical loading. Preserve legacy comment records and branch protections.
+- User approved shared visibility at all times and General or one user/agent.
+  Personal inbox remains a separate follow-up. User explicitly asked to verify
+  that every comment commit includes matching paper, experiments, charts and tables.
+- Implemented recipient directory, server-derived identity snapshots and shared
+  discussion controls. Seven new backend tests prove full-state Git/history/
+  export restoration, visibility and identity validation. All 109 backend tests,
+  34 units, 49 full browser scenarios and 4 focused comment scenarios pass; build
+  and live verification pass. Old comments retain their author labels and display
+  General without rewriting archives. Inbox and agent execution remain deferred.
+
 R08. Dev workspaces and publication
 - Every human account has a Dev tab for running experiments. Agents need their
   own execution workspace rather than sharing an unrestricted writable checkout.
@@ -234,6 +317,8 @@ R13. Dark mode
 
 R14. Personal inbox for requested responses
 Requested 2026-11-20; document now, implement in a later agreed increment.
+2026-11-23: approved recipient addressing is implemented separately under R07;
+this personal inbox remains a later increment.
 - Show comments from other users asking the signed-in user to address something.
 - Each item links to its original discussion and identifies the author, paper,
   branch, tab/experiment and originating commit so the request has clear context.
@@ -247,7 +332,7 @@ Requested 2026-11-20; document now, implement in a later agreed increment.
 2. WHAT EXISTS, AND WHAT CHANGES
 ==============================
 
-Implemented baseline, application 0.5.0; validation recorded in SUMMARY.txt:
+Implemented baseline, application 0.8.0; validation recorded in SUMMARY.txt:
 - Branches, history, discussions, API agent attribution, reviewed merges, export.
 - LaTeX editing, successful-compile commit gate, temporary PDF page following,
   continuous preview, arbitrary commit comparisons and corrected Done behavior.
@@ -517,6 +602,9 @@ them or may explicitly declare locally held evidence.
 
 This remains a proposal for remaining work. R01 deployment is deferred. R07's
 interface and versioned records were delivered in 0.5.0 at the user's direction.
+Experiment subsections and reproducible chart uploads followed in 0.6.0.
+Native table editing and compact evidence views followed in 0.7.0.
+Shared comment recipient addressing followed in 0.8.0.
 
 1) Decisions and migration design
    Resolve D01-D05 first. Specify the paper-repo format, authoritative service,
@@ -531,7 +619,8 @@ interface and versioned records were delivered in 0.5.0 at the user's direction.
    Ship authenticated overview, comments/tasks, diffs and publication tools; verify
    onboarding with actual clients and two independent agents/clones.
 5) Experiment tabs and execution
-   Section tabs and editable experiment records are implemented in 0.5.0. Remaining:
+   Section tabs and editable experiment records, including chart/script/input
+   uploads, subsections and native tables, are implemented through 0.7.0. Remaining:
    execution/run lifecycle, evidence manifests, approved runners and selective
    publication. Keep large raw data off Git.
 6) Chat workers, releases and polish
@@ -539,7 +628,7 @@ interface and versioned records were delivered in 0.5.0 at the user's direction.
    Draft recovery can be delivered earlier as a small independent improvement.
 
 These are proposed increments, not assigned application version numbers or dates.
-Current implemented application is 0.5.0. R07 was explicitly authorized; other
+Current implemented application is 0.8.0. R07 was explicitly authorized; other
 sections and suggested additions are not automatically approved for implementation.
 
 8. ACCEPTANCE CHECKLIST FOR THE FUTURE IMPLEMENTATION
@@ -574,7 +663,7 @@ Local intent and baseline:
   ./pending — original notes, preserved unchanged.
   ./PAPER_TASKS.txt — earlier handoff; overridden where pending explicitly changes it.
   ./SUMMARY.txt, ./PLAN.md, ./VERSIONS.md, ./AGENTS_NOTES.md — history/status.
-  ./paper_platform/README.md — implemented 0.5.0 behavior and limitations.
+  ./paper_platform/README.md — implemented 0.7.0 behavior and limitations.
   ./paper_platform/workspace/archive.py — current Git-tree and archive construction.
   ./paper_platform/workspace/views.py — current role and account checks.
 

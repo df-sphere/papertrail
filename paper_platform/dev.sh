@@ -34,11 +34,13 @@ case "${1:-check}" in
     npm --prefix frontend run build
     ;;
   format)
-    frontend/node_modules/.bin/prettier --write frontend/src frontend/browser-test.mjs frontend/*.test.mjs frontend/package.json
+    frontend/node_modules/.bin/prettier --write frontend/src frontend/*browser*.mjs frontend/*.test.mjs frontend/package.json
     ;;
   setup)
     .venv/bin/python manage.py migrate
     .venv/bin/python manage.py seed_demo
+    .venv/bin/python manage.py seed_chart_demo
+    .venv/bin/python manage.py seed_table_demo
     ;;
   migrations)
     .venv/bin/python manage.py makemigrations workspace
@@ -51,6 +53,18 @@ case "${1:-check}" in
   browser)
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
     npm --prefix frontend run test:browser
+    ;;
+  browser-evidence)
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
+    npm --prefix frontend run test:evidence-browser
+    ;;
+  browser-collapse)
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
+    npm --prefix frontend run test:evidence-browser -- --collapse-only
+    ;;
+  browser-comments)
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
+    npm --prefix frontend run test:evidence-browser -- --comments-only
     ;;
   lock)
     .venv/bin/python -m pip freeze > requirements.lock.txt
@@ -69,5 +83,5 @@ case "${1:-check}" in
     preview_port="${2:-${PAPER_PORT:-8765}}"
     exec .venv/bin/python manage.py runserver "127.0.0.1:${preview_port}" --noreload
     ;;
-  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|audit|format|lock|schema' >&2; exit 2 ;;
+  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|browser-evidence|browser-collapse|browser-comments|audit|format|lock|schema' >&2; exit 2 ;;
 esac

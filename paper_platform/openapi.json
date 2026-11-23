@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.5.0",
-    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Custom tabs, experiment evidence and all discussions are commit-scoped. Offline isolated LaTeX previews supported; no general execution or chatbot endpoints."
+    "version": "0.8.0",
+    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints."
   },
   "servers": [
     {
@@ -121,6 +121,26 @@
                   "kind",
                   "id"
                 ]
+              },
+              "recipient": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "general",
+                      "user",
+                      "agent"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "For users/agents, copy the stable ID from participants. Omit for General."
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "description": "Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and saved in the commit."
               }
             },
             "required": [
@@ -239,6 +259,9 @@
                 "items": {
                   "$ref": "#/components/schemas/Metric"
                 }
+              },
+              "evidence": {
+                "$ref": "#/components/schemas/Evidence"
               }
             },
             "required": [
@@ -317,6 +340,398 @@
               "ids"
             ]
           }
+        ]
+      },
+      "EvidenceFile": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "sha256",
+          "name"
+        ]
+      },
+      "Reproduction": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "environment": {
+            "type": "string"
+          },
+          "parameters": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+                },
+                "media_type": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "role": {
+                  "enum": [
+                    "script",
+                    "input"
+                  ]
+                }
+              },
+              "required": [
+                "sha256",
+                "name",
+                "role"
+              ]
+            }
+          },
+          "references": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "location": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              },
+              "required": [
+                "location",
+                "description",
+                "sha256"
+              ]
+            }
+          }
+        },
+        "required": [
+          "title",
+          "command",
+          "environment",
+          "files"
+        ]
+      },
+      "Chart": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "figure": {
+            "$ref": "#/components/schemas/EvidenceFile"
+          },
+          "reproduction_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "figure",
+          "reproduction_id"
+        ]
+      },
+      "Table": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "unit": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            }
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+                  },
+                  "csv": {
+                    "type": "string",
+                    "maxLength": 128000,
+                    "description": "Original UTF-8 CSV, at most 128 KB. Retained after cell edits; first row is headers."
+                  },
+                  "kind": {
+                    "enum": [
+                      "imported",
+                      "generated"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "csv",
+                  "kind"
+                ]
+              }
+            ]
+          },
+          "reproduction_id": {
+            "type": "string",
+            "description": "Recipe UUID, or empty for manual/supplied data. Required for a generated import."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "columns",
+          "rows"
+        ]
+      },
+      "Evidence": {
+        "type": "object",
+        "properties": {
+          "subsections": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                },
+                "charts": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "$ref": "#/components/schemas/Chart"
+                  }
+                },
+                "tables": {
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "$ref": "#/components/schemas/Table"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "charts"
+              ]
+            }
+          },
+          "reproductions": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Reproduction"
+            }
+          }
+        },
+        "required": [
+          "subsections",
+          "reproductions"
+        ]
+      },
+      "ExperimentDraft": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "conclusions": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "tab_ids": {
+            "type": "array",
+            "maxItems": 40,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "scripts": {
+            "type": "array",
+            "maxItems": 10,
+            "description": "Retained text; never executed. Combined UTF-8 content limit 200 KB.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+                },
+                "content": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100000
+                }
+              },
+              "required": [
+                "name",
+                "content"
+              ]
+            }
+          },
+          "metrics": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/Metric"
+            }
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          }
+        },
+        "required": []
+      },
+      "ExperimentEdit": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "expected_head": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "experiment": {
+            "$ref": "#/components/schemas/ExperimentDraft"
+          },
+          "uploads": {
+            "type": "array",
+            "maxItems": 40,
+            "description": "At most 4 MB per decoded file and 8 MB combined; at most 40 distinct evidence files per experiment. All new files are validated before one commit is accepted.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "content_base64": {
+                  "type": "string",
+                  "contentEncoding": "base64"
+                }
+              },
+              "required": [
+                "sha256",
+                "content_base64"
+              ]
+            }
+          }
+        },
+        "required": [
+          "branch",
+          "expected_head",
+          "note",
+          "experiment"
         ]
       },
       "Change": {
@@ -420,6 +835,15 @@
           "label": {
             "type": "string"
           },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_username": {
+            "type": "string"
+          },
           "owner_id": {
             "type": "string"
           },
@@ -431,6 +855,65 @@
           "id",
           "kind",
           "label"
+        ]
+      },
+      "Recipient": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "general",
+              "user",
+              "agent"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ]
+      },
+      "Comment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/Recipient"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "actor",
+          "created_at"
         ]
       },
       "State": {
@@ -1195,6 +1678,71 @@
         }
       ]
     },
+    "/papers/{paper_id}/experiments/": {
+      "post": {
+        "summary": "Commit a complete experiment edit and uploaded figures/scripts/inputs together. Existing scripts are retained, never executed. Figures: PNG/JPEG up to 16 million pixels or PDF. Large input references require SHA-256 checksums and are not fetched. All current branch permissions apply.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Commit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentEdit"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
     "/papers/{paper_id}/history/": {
       "get": {
         "summary": "Resumable activity feed: at most 100 commits, excluding state and request metadata",
@@ -1817,6 +2365,52 @@
         }
       ]
     },
+    "/papers/{paper_id}/participants/": {
+      "get": {
+        "summary": "List General, active paper users and their active unexpired paper-scoped agents for addressing comments. Available to all paper participants; no credentials returned.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Recipient"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
     "/papers/{paper_id}/export/": {
       "get": {
         "summary": "Export retained history and referenced artifacts; excludes private security state",
@@ -2139,13 +2733,50 @@
               "type": "string",
               "pattern": "^[a-f0-9]{64}$"
             }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+            },
+            "description": "Download filename for experiment files."
+          },
+          {
+            "in": "query",
+            "name": "download",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Download rather than display the figure. Other reproduction files always download."
           }
         ],
         "responses": {
           "200": {
-            "description": "Verified manuscript bytes",
+            "description": "Checksum-verified retained manuscript or experiment file, including historical figures.",
             "content": {
               "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
                 "schema": {
                   "type": "string",
                   "format": "binary"

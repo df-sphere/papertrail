@@ -1,3 +1,237 @@
+2026-11-23 — Commit application milestone at user request — application 0.8.0
+User requested committing the completed application work. Source milestone covers
+experiment/subsection editing, reproducible chart uploads and synthetic examples,
+native editable tables, individual compact previews, shared comments with user/
+agent recipients, API contracts, tests and documentation. Parent source commit:
+9f3a1bc (0.5.0). Commit title: Add reproducible experiment evidence and addressed
+comments. Existing user edit to AGENTS.md remains outside this application commit.
+Reviewed pending paths and runtime exclusions; staged whitespace check passes.
+Latest unchanged implementation passes 109 backend tests, 34 frontend unit tests,
+49 full Chromium scenarios, 4 focused comment scenarios and TypeScript/Vite build;
+results and live checks are recorded in the preceding task entry. Tests were not
+rerun for this source-recording step. Runtime, credentials, dependencies, generated
+builds and test output remain excluded. No remote push or live paper changes.
+Updated PLAN/VERSIONS/requirements and continuation notes for the source milestone.
+Next: resume requested feature work; personal inbox remains a separate increment.
+
+2026-11-23 — Shared experiment comments with recipients complete — application 0.8.0
+User approved General or one user/agent recipient, visibility to all paper
+participants, and explicitly requested corroboration of complete-state commits.
+Extended the existing shared Discussion composer with To choices and per-comment
+username -> recipient labels; agents show Agent name (owner username). Added a
+paper-scoped participant directory, server-derived identities and committed
+recipient snapshots. Replies default to General; later renames/revocation cannot
+rewrite previous attribution. Legacy comments retain recorded names and display
+General. No private comments, inbox or automatic agent execution added.
+Verified comment publication copies the entire parent state and appends one Git
+and workspace record. New regression changes the manuscript, chart, table and
+comments afterward, then verifies the old API snapshot equals Git workspace.json,
+forks that complete old state, rebuilds Git and exports/restores it without loss.
+Tests also cover shared visibility, human/agent attribution, inaccessible/expired/
+revoked recipients, spoofed names, retries after rename, stale saves, merge union,
+legacy records and master protection. Rejected recipients preserve browser drafts.
+Validation: 109 backend tests, 34 frontend unit tests, 49 full Chromium scenarios
+and 4 focused comment scenarios pass; TypeScript/Vite build and whitespace checks
+pass. Inspected desktop/mobile screenshots. Initial backend fixture uploaded an
+obsolete figure and imported duplicate test classes; corrected fixtures. Full
+browser assertion still expected an owner's display name; updated to username and
+reran all 49 successfully. Existing bundle-size warning remains; no dependencies.
+Preview restarted with run.sh on login-ice-gnr-2:8766. Live 0.8.0 schema, participant
+choices, current/historical snapshot equality and both new assets verified;
+demo/charts remains 66bd4360873d and all branch heads unchanged by verification.
+Assets: index-CUHAoP__.js/index-umZjLs62.css. Reports: paper_platform/test-results/
+browser-summary.json, comments-browser-summary.json, live-comments-check.json;
+screenshots comments-desktop.png/comments-mobile.png. README, OpenAPI, PLAN,
+VERSIONS, agent_pending and continuation notes updated. No source commit or push;
+baseline remains 9f3a1bc and prior uncommitted changes preserved. Next: user can
+refresh, open an experiment's Discuss control and select To. Inbox remains R14.
+
+2026-11-23 — Scope experiment comment recipients — baseline 0.7.0
+User requested comments on each experiment with author username and General or
+specific user/agent recipient, and invited questions. Read repository instructions
+and handoff; inspected current Discussion/ExperimentCard, attribution, membership,
+agents and archive comment publication. Experiment comments/replies already exist
+under Discuss and create workspace commits. Current author labels use profile
+names; username-specific and recipient metadata are absent. Proposed explicit
+username/agent-owner attribution, participant selector, committed recipient state,
+server validation and tests. Asked about shared/private visibility, one/multiple
+recipients and comment-only approval versus including R14 inbox. Recommendations
+are not agreed yet. Recorded request and pending decisions in agent_pending/PLAN/
+continuation notes. No app changes, runtime writes, tests, source commit or new
+version. Next: use the answers to implement the approved scope.
+
+2026-11-23 — Remove bulk evidence controls — maintenance 0.7.0
+User requested removing Expand all/Collapse all and keeping individual controls
+with the collapsed default. Removed the toolbar, unused bulk ID list and styles;
+individual figure/table state and revision reset remain. Updated usage, current
+R07 requirements and future demo explanation. Existing committed demo content is
+unchanged. Browser checks now assert absent bulk buttons, independent expansion,
+keyboard activation, compact sizes after repeated collapse, and unchanged heads.
+Validation: 31 frontend unit tests, 13 focused chart/table browser scenarios,
+4 repeated-size desktop/mobile scenarios, TypeScript/Vite build and whitespace
+checks pass. Inspected the paired-chart desktop screenshot. Existing bundle-size
+warning remains. Live port 8766 serves index-DDK6S4a7.js/index-BM0dphYx.css with
+HTTP 200; no server restart or live workspace writes. Reports/screenshots remain
+under paper_platform/test-results (evidence-browser-summary.json,
+collapse-browser-summary.json, collapse-dimensions.json, collapse-*.png).
+Updated PLAN/VERSIONS/continuation notes. The prior bulk-collapse report was not
+reproduced; removal supersedes that investigation and its pending browser question.
+No source commit or push. Source baseline remains 9f3a1bc; prior work preserved.
+Next: browser refresh loads the updated controls; await further user feedback.
+
+2026-11-23 — Investigate reported Collapse all issue — application 0.7.0
+User reports that figures remain large after Expand all then Collapse all.
+Inspected expansion state, CSS/canvas sizing, live assets and launcher process;
+current 0.7.0 files are served on host -2 by PID 3385087. Existing browser tests
+checked state but not final figure dimensions. Added isolated browser-collapse
+checks for paired/separate fixture layouts at desktop/mobile widths, three cycles
+each, with actual canvas measurements and unchanged branch heads. All four checks
+pass: desktop figures expand to 1050x630 and collapse to 350x210. Strengthened
+table-browser measurement coverage; an initial failure was a test wait problem
+(baseline measured before PDF load), corrected before further diagnosis. All 13
+focused evidence/table scenarios then pass with the new size checks; whitespace
+checks pass. No backend/unit/build rerun needed for these test-only changes.
+No application defect reproduced or fixed yet. Asked for browser and whether
+individual buttons change to Expand; answer pending. No app/server/content changes
+or source commit. Diagnostic reports/screenshots are under paper_platform/
+test-results/collapse-{dimensions.json,browser-summary.json,*.png}. Next: use the
+user's browser/state details to reproduce the remaining symptom and fix its cause.
+
+2026-11-23 — Editable tables, compact evidence and paired example complete — 0.7.0
+Implemented the approved native table editor: CSV import/export, literal cells,
+row/column add/remove, row/table order, titles/explanations and units. Original
+CSV remains in the snapshot after edits; comparison labels manual modifications
+and generated imports remain unverified. Values retain precision, leading zeros
+and empty cells. Supporting scripts and named reproduction recipes now share a
+Scripts & inputs area, without changing old stored field names. Figures/tables
+start compact in a responsive grid; clicking one expands it, and Expand all/
+Collapse all apply per experiment, including legacy measurements. Display changes
+create no commits; saves retain the complete experiment/CSV/files together.
+Added repeat-safe seed_table_demo and trusted summarize_demo.py; user uploads are
+stored but never executed. Live setup adds Two charts and an editable table on
+demo/charts, commit 66bd4360873d, paper 57f85b99-cdc2-4c17-863c-ec4afa30cbfa. Two charts
+share one subsection; a generated summary table follows. Existing example edits
+and master are preserved. Original CSV regenerates exactly from the supplied code.
+Validation: all 102 backend tests, 31 frontend unit tests, 49 full Chromium
+scenarios, final 13 focused chart/table browser scenarios and TypeScript/Vite build
+pass. Covered invalid/stale saves, CSV quoting/limits/precision/empty cells,
+history/export/merge consistency, root protection, per-item/all expansion without
+writes, and desktop/mobile editing. Corrected test fixture reuse, Node import and
+missing test request UUIDs during validation. A new failing regression exposed
+empty one-column CSV export; fixed quoting and reran units/build/focused browser.
+Full browser run preceded only that final export correction. Screenshots inspected
+at paper_platform/test-results/tables-*.png and table-editor-mobile.png; column-unit
+spacing polished. Existing 769 kB application bundle warning remains. No new deps.
+Restarted preview via run.sh on login-ice-gnr-2.pace.gatech.edu:8766, PID 3385087,
+tmux papertrail-preview. Live helper verifies 0.7.0 schema/assets, two paired figures,
+table/original CSV, five download hashes and three-page temporary LaTeX compilation;
+branch heads unchanged by verification. Reports: test-results/browser-summary.json,
+evidence-browser-summary.json and live-tables-check.json. README/OpenAPI/PLAN/
+VERSIONS/agent_pending/continuation notes updated; git diff --check passes.
+Source baseline remains 9f3a1bc; no source commit or push. User AGENTS.md edit
+preserved. Execution, deployment and chart-specific discussions remain future work.
+
+2026-11-23 — Native tables and compact evidence in progress — application 0.7.0
+User approved table editing and script organization, requested small default
+figures/tables with individual/all expansion, and a paired-chart example. Added
+validated native table snapshots, literal cell editing, row/column controls,
+CSV import/export with retained original text and manual-change labels. Grouped
+supporting scripts and reproduction recipes under Scripts & inputs. Figure/table
+previews now use a compact grid and view-only expansion controls, including legacy
+measurement displays. New repeat-safe seed_table_demo adds paired figures and a
+generated summary table without overwriting prior experiments. Seven new backend
+tests pass (1.197s), including history/export/merge validation and exact CSV
+regeneration; initial build passed. Corrected test fixture reuse and a Node module
+import during validation. Full checks/browser/visual review, docs and live seed/
+restart remain in progress. No source commit. No user uploads are executed.
+
+2026-11-23 — Discuss editable tables and reproduction terminology — baseline 0.6.0
+User requested table updates, asked whether tables should be figures, and asked
+how supporting scripts differ from reproduction sets. Inspected Research.tsx,
+Evidence.tsx and evidence.ts: current measurement JSON drives the existing table;
+general subsection tables/cell editing are not implemented. Supporting scripts
+retain optional experiment-wide code; reproduction sets connect specific chart
+outputs to required scripts/input files or references plus command/dependencies.
+Recommended native table data with CSV import/export and editing, optional image/
+PDF presentation, normal commit/diff/history and explicit manual-edit provenance.
+Suggested clearer shared Scripts & inputs organization without duplicating code.
+Recorded requirements separately from proposed scope in agent_pending, PLAN and
+continuation notes. No application changes, runtime writes, tests or source commit.
+Next: agree table editing scope before implementation; no new version assigned.
+
+2026-11-23 — Locate live experiment chart examples — application 0.6.0
+User could not see changes after run.sh -start. Confirmed existing preview PID
+3934209 still serves current 0.6.0 schema/assets on host -2:8766. Authenticated live
+check finds both charts on demo/charts at 151547ad0d56; all four figure/script/input
+downloads match their hashes, and temporary LaTeX compilation still passes.
+Recent browser requests loaded master, which does not contain these examples.
+Explained the branch dropdown below the paper title, Current workspace revision,
+Experiments sidebar and Edit experiment. Asked whether demo/charts is visible;
+user confirmation remains pending. No application changes, restart, paper writes
+or source commit; live verification preserved branch heads. Existing browser
+suite was not rerun because no code changed. Report refreshed at
+paper_platform/test-results/live-evidence-check.json.
+
+2026-11-23 — Experiment chart editor and live examples complete — application 0.6.0
+Implemented the approved experiment title/summary/conclusions and subsection
+editor, chart add/replace/remove/reorder, explanations, shared script/input sets,
+commands/dependencies/parameters and external references with content fingerprints.
+Save with a required comment and optional diff publishes one complete workspace
+commit. Immutable artifact references preserve earlier figures, inputs and scripts;
+evidence is merged as a unit. Uploads are retained and never executed. Existing
+root-only master/merge rules and legacy records remain. New OpenAPI endpoint and
+README document file limits, reproduction and the workflow; agent_pending updated.
+Validation: bash paper_platform/dev.sh check passes all 95 backend tests (36.175s),
+26 frontend unit tests and TypeScript/Vite build. All 42 full Chromium scenarios
+and 6 focused chart scenarios pass. Desktop/mobile figures and editor inspected;
+git diff --check passes. Tests cover incomplete/stale saves, shared files,
+replacement/removal/history, export/recovery, permissions, conflict handling and
+byte-identical PDF regeneration. Initial browser helper used a relative download
+URL; corrected its URL resolution and reran successfully. Existing bundle-size
+warning remains (756 kB application chunk); no new dependencies.
+Live dev.sh setup added two explicitly synthetic loss/accuracy figures with
+plot_demo.py/results.csv on demo/charts, first paper 57f85b99-cdc2-4c17-863c-ec4afa30cbfa,
+commit 151547ad0d56; setup preserves existing accounts/master and repeated edits.
+Restarted preview via run.sh on login-ice-gnr-2.pace.gatech.edu:8766, PID 3934209,
+tmux papertrail-preview. Authenticated live check verified 0.6.0 schema/assets,
+all four downloads and hashes, and temporary three-page LaTeX compilation with
+source mapping; verification did not change branch heads. Reports/screenshots:
+paper_platform/test-results/{browser-summary.json,evidence-browser-summary.json,
+live-evidence-check.json,experiment-charts-*.png,experiment-chart-editor-mobile.png}.
+Source baseline remains 9f3a1bc; no source commit or push requested/made. Preserved
+the user's AGENTS.md change. Chart-specific discussions, script execution and
+deployment remain outside this increment. Next: user tests demo/charts editing.
+
+2026-11-23 — Experiment chart editor in progress — application 0.6.0
+User authorized the agreed subsection/chart/script/input editor and synthetic
+examples. Added /experiments/ atomic publication, validated immutable file blobs,
+subsection/chart order and explanations, shared reproduction sets with commands,
+dependency versions, input files or checksum-pinned external references. Evidence
+is a single merge-review unit; older revisions retain their exact file references.
+Added editable subsections, PDF/PNG/JPEG previews, file inputs/downloads and a diff
+beside Save. New scripts are retained, never executed. Synthetic ReportLab charts
+share one plotting script and CSV; seed_chart_demo creates an editable demo/charts
+branch without changing master and is repeat-safe. New tests: all 12 backend
+evidence/demo tests and all 26 frontend unit tests pass. Synthetic PDFs reproduce
+byte-for-byte from retained files. Build passes; browser scenarios are in progress.
+Remaining: finish browser/visual checks and full backend validation, document the
+workflow, publish live examples and restart the preview. No source commit.
+
+2026-11-23 — Brainstorm experiment subsections and charts — baseline 0.5.0
+User requested experiment editing for title/summary/conclusions, editable
+subsections containing add/remove charts and chart explanations, a producing
+script with every chart, and a commit whenever edits are saved. Inspected the
+current editor: metadata editing and experiment-level scripts already exist;
+subsections, uploaded chart assets and per-chart reproduction links are new work.
+User explicitly selected uploading chart + script + reproduction inputs for the
+first version. Proposed subsection ordering/captions, one commit for the complete
+edit, input/command/environment records, retained historical figures and optional
+chart discussions/replacement previews. These details remain proposals until
+agreed. Recorded requested behavior and proposals separately in agent_pending,
+PLAN and continuation notes. Baseline source commit 9f3a1bc; no app edits, tests,
+execution workflow, deployment or new source commit. Next: agree remaining design
+details, then implement and test the experiment workflow.
+
 2026-11-23 — User-requested source commit — application 0.5.0
 Prepared the complete pending source milestone for the user's explicit commit
 request: R07 versioned tabs/experiments/discussions, exact snapshot history, preview

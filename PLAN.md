@@ -1,5 +1,151 @@
 # Paper platform plan
 
+## 2026-11-23 — Commit completed application milestone — application 0.8.0
+
+Purpose: record completed experiment evidence, tables and addressed comments at
+the user's request, including their tests and documentation.
+
+- [x] Review pending source and runtime exclusions.
+- [x] Confirm completed validation and update milestone history/status.
+- [x] Record the approved application work in a source commit.
+
+Commit title: Add reproducible experiment evidence and addressed comments.
+Parent: 9f3a1bc (0.5.0). Latest validation: 109 backend tests, 34 units, 49 full
+browser scenarios, 4 focused comment scenarios and build pass. No implementation
+changes since validation; no test rerun needed. User AGENTS.md edit remains outside
+this commit. No remote push or live workspace changes.
+
+## 2026-11-23 — Implement experiment comment recipients — application 0.8.0
+
+Purpose: extend existing experiment discussions with explicit usernames and
+General/user/agent recipients, preserving complete workspace commits.
+
+- [x] Inspect discussion, attribution, membership and committed comment storage.
+- [x] Record requested behavior and present a concrete scope with tests.
+- [x] Agree visibility, recipient count and whether R14 inbox belongs in scope.
+- [x] Implement the approved scope and test access, replies and history.
+- [x] Run full regressions/browser checks, verify live preview and update history.
+
+User approved the proposal: shared visibility and General or one user/agent;
+personal inbox remains separate. Implemented recipient directory/validation,
+committed author usernames and recipient snapshots, and shared discussion controls.
+All 109 backend tests, 34 units, 49 full browser scenarios and 4 focused comment
+scenarios pass; build and desktop/mobile inspection pass. Complete-snapshot test verifies
+paper, charts, tables, comments, Git JSON, restored branches and export/recovery.
+Live preview restarted on host -2:8766, serves matching 0.8.0 schema/assets and
+participant choices; verification preserves branch heads. No source commit.
+
+## 2026-11-23 — Keep only individual evidence controls — maintenance 0.7.0
+
+Purpose: remove bulk expansion buttons at the user's request while keeping the
+collapsed default and individual figure/table controls.
+
+- [x] Remove bulk buttons and their unused styles; preserve individual state.
+- [x] Update browser checks for absent bulk controls and independent toggling.
+- [x] Verify compact sizes on desktop/mobile, build and serve updated assets.
+- [x] Update usage, requirements and canonical history. No source commit.
+
+Complete: 31 unit tests, 13 focused evidence/table scenarios, 4 repeated-size
+browser scenarios and TypeScript/Vite build pass. Preview on port 8766 serves
+the new assets; no restart or live workspace changes were needed.
+
+## 2026-11-23 — Investigate Collapse all sizing — baseline 0.7.0
+
+Purpose: reproduce the reported figures staying large after Expand all/Collapse all.
+
+Superseded by the user's request to remove bulk controls, completed above. The
+original symptom was not reproduced; further diagnosis and the browser question
+are no longer pending.
+
+- [x] Assert actual figure dimensions after repeated bulk collapse.
+- Cancelled: fix the bulk-control cause; the user requested removal instead.
+- Completed under the replacement task: refresh preview and record validation.
+
+Not reproduced yet: four Chromium checks cover both live-demo fixture layouts at
+1500/390 px, three cycles each, checking actual canvas dimensions and unchanged
+history. Desktop figures return from 1050×630 to 350×210 px. The browser/state
+question was superseded. Application code/server were unchanged during diagnosis;
+test harness and history updated. An initial test measured before PDF load; fixed
+its wait before measuring. No source commit.
+
+## 2026-11-23 — Editable tables and compact evidence — application 0.7.0
+
+Purpose: implement the approved table workflow and small-by-default figures/tables.
+
+- [x] Add validated native tables, CSV import/export, editing and source labels.
+- [x] Consolidate Scripts & inputs and reproduction recipe terminology.
+- [x] Add individual expansion and Expand all / Collapse all, including legacy tables.
+- [x] Publish a two-chart subsection and editable table example without replacing edits.
+- [x] Test commits/history/provenance and desktop/mobile layout; refresh live preview.
+- [x] Update documentation, requirements and canonical history. No source commit.
+
+Complete: 102 backend tests, 31 frontend unit tests, 49 full Chromium scenarios
+and 13 focused chart/table scenarios pass. Final build and desktop/mobile review
+pass. Live demo/charts commit 66bd4360873d adds Two charts and an editable table;
+prior experiments and master preserved. Preview restarted on login-ice-gnr-2:8766,
+PID 3385087. Verified table/source CSV, five downloads, assets/schema and temporary
+LaTeX preview without new history writes. Original CSV survives manual changes;
+uploaded scripts remain unexecuted. Source changes are uncommitted.
+
+## 2026-11-23 — Discuss table editing and script organization — baseline 0.6.0
+
+Purpose: clarify the requested table updates and supporting-script/reproduction
+distinction before extending the experiment editor. Future version unassigned.
+
+- [x] Inspect existing measurement tables, script fields and reproduction links.
+- [x] Record requested table editing and recommended formats/provenance behavior.
+- [x] Agree table editing scope and any script-interface simplification.
+- [x] Implement the agreed extension with commit/history tests.
+
+The discussion was followed by explicit user approval and the completed 0.7.0
+implementation above. Existing structured measurements remain supported.
+
+## 2026-11-23 — Locate chart editing examples — application 0.6.0
+
+Purpose: diagnose why the new examples were not visible after run.sh -start.
+
+- [x] Verify live version, example branch, downloads and existing server.
+- [x] Explain exact branch/revision/sidebar controls from current UI.
+- [ ] User confirms the examples and edit controls are visible.
+
+The updated server is healthy; recent browser requests loaded master. Examples
+are on demo/charts. No code changes or restart; live read/preview checks pass.
+
+## 2026-11-23 — Implement experiment subsections and chart evidence — application 0.6.0
+
+Purpose: deliver the agreed editor and uploaded chart/script/input workflow,
+with a single commit per complete save and synthetic examples for testing.
+
+- [x] Add validated figure/reproduction artifacts and atomic experiment publication.
+- [x] Add subsection/chart/reproduction editors, previews, ordering and save diff.
+- [x] Preserve historical snapshots, merge evidence consistently and test permissions.
+- [x] Add reproducible synthetic chart examples and publish a demo working branch.
+- [x] Run backend/unit/browser checks, inspect the interface and refresh preview.
+- [x] Update API/usage documentation, requirements status and canonical history.
+
+User authorized implementation and example charts. Existing branch protections
+remain. Chart discussions and agent execution are outside this first increment.
+Complete: 95 backend tests, 26 frontend unit tests and 42 Chromium scenarios pass;
+TypeScript/Vite build and desktop/mobile visual inspection pass. Live demo/charts
+commit 151547ad0d56 includes loss/accuracy PDFs, plotting script and CSV. Downloads
+match retained hashes; temporary LaTeX preview still works. Preview restarted on
+login-ice-gnr-2:8766, PID 3934209. No source commit requested or made.
+
+## 2026-11-23 — Design experiment subsections and chart uploads — baseline 0.5.0
+
+Purpose: agree the requested experiment editing workflow before implementation.
+Baseline source commit: 9f3a1bc; next implementation version unassigned.
+
+- [x] Inspect existing experiment editing, retained scripts and commit behavior.
+- [x] Record requested subsection/chart/explanation editing and commit-on-save.
+- [x] Agree initial chart creation: upload figure, producing script and inputs.
+- [x] Agree remaining subsection layout and reproduction details with the user.
+- [x] Implement the agreed workflow and test revision/branch/commit consistency.
+
+Details and optional suggestions are separated in agent_pending under R07.
+The design discussion made no application changes; subsequent user approval and
+completed implementation are recorded above under 0.6.0. No new source commit.
+
 ## 2026-11-23 — Commit completed application milestone — application 0.5.0
 
 Purpose: record the pending implementation and launcher at the user's request.

@@ -313,7 +313,9 @@ def change_view(request, paper_id):
     archive = access(request, paper_id, edit=command.get('type') not in ('comment', 'resolve'))
     branch = protect_branch(request, request.data.get('branch', 'master'))
     expected, request_id, note = envelope(request)
-    record = archive.publish(expected, request_id, attribution(request), note, command, branch=branch)
+    from .comments import resolve_recipient
+    record = archive.publish(expected, request_id, attribution(request), note, command, branch=branch,
+                             resolve_comment_recipient=lambda value: resolve_recipient(paper_id, value))
     return Response(accept_record(record))
 
 
@@ -335,13 +337,32 @@ def manuscript_view(request, paper_id):
     return Response(accept_record(archive.publish(expected, request_id, attribution(request), note, {'type': 'manuscript', 'artifact': artifact}, branch=branch)))
 
 
+@api_view(['POST'])
+def experiment_view(request, paper_id):
+    from .evidence import commit_experiment
+    archive = access(request, paper_id, edit=True)
+    branch = protect_branch(request, request.data.get('branch', 'master'))
+    expected, request_id, note = envelope(request)
+    record = commit_experiment(archive, branch, expected, attribution(request), note, request_id,
+                               request.data.get('experiment'), request.data.get('uploads', []))
+    return Response(accept_record(record))
+
+
 @api_view(['GET'])
 def artifact_view(request, paper_id, digest):
     archive = access(request, paper_id)
-    if not any(digest in r['state']['artifacts'] for r in archive.records()):
+    artifact = next((r['state']['artifacts'][digest] for r in archive.records() if digest in r['state']['artifacts']), None)
+    if not artifact:
         raise NotFound('Artifact is not published')
-    response = HttpResponse(archive.artifact(digest), content_type='application/pdf')
-    response['Content-Disposition'] = 'inline; filename="manuscript.pdf"'
+    if artifact.get('kind') == 'experiment-file':
+        from .evidence import FIGURE_TYPES, filename
+        name = filename(request.query_params.get('name', artifact['name']))
+        content_type = artifact['media_type']
+        disposition = 'attachment' if request.query_params.get('download') == '1' or content_type not in FIGURE_TYPES else 'inline'
+    else:
+        name, content_type, disposition = 'manuscript.pdf', 'application/pdf', 'inline'
+    response = HttpResponse(archive.artifact(digest), content_type=content_type)
+    response['Content-Disposition'] = f'{disposition}; filename="{name}"'
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response
@@ -393,6 +414,13 @@ def members_view(request, paper_id):
             raise ArchiveError('Owner membership cannot be replaced')
         Membership.objects.update_or_create(paper_id=paper_id, user=user, defaults={'role': role})
     return Response(list(Membership.objects.filter(paper_id=paper_id).values('user__username', 'role')))
+
+
+@api_view(['GET'])
+def participants_view(request, paper_id):
+    access(request, paper_id)
+    from .comments import participants
+    return Response(participants(paper_id))
 
 
 @api_view(['GET'])

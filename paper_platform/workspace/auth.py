@@ -36,5 +36,5 @@ def attribution(request):
     owner = owner.replace('\n', ' ').replace('\r', ' ')
     if isinstance(request.auth, Agent):
         agent = request.auth
-        return {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
-    return {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}
+        return {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'name': agent.name, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
+    return {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'username': user.username, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}

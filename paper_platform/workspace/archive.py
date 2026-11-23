@@ -316,7 +316,7 @@ class Archive:
         immutable_write(self.path / 'commits' / f'{record["sequence"]:012d}-{record["id"]}.json', canonical(record))
         return record
 
-    def publish(self, expected, request_id, actor, note, command, initial=None, branch='master'):
+    def publish(self, expected, request_id, actor, note, command, initial=None, branch='master', resolve_comment_recipient=None):
         branch = branch_name(branch)
         with self.lock():
             records = self.records()
@@ -336,7 +336,13 @@ class Archive:
                 numbers = experiment_numbers(records) if command.get('type') == 'experiment' else {}
                 item_id = uid(command['id']) if command.get('type') == 'experiment' and command.get('id') else None
                 number = numbers.get(item_id, max(numbers.values(), default=0) + 1)
-                apply_change(state, command, actor, number)
+                recipient = None
+                if command.get('type') == 'comment':
+                    from .comments import general_recipient
+                    # Resolve only after the retry check, retaining the original request hash.
+                    # A retry must still find the accepted commit after account names change.
+                    recipient = (resolve_comment_recipient or general_recipient)(command.get('recipient'))
+                apply_change(state, command, actor, number, recipient)
             return self.append(records, branch, [parent['id']] if parent else [], state, actor, note, request_id, command)
 
     def fork(self, name, base_commit, from_branch, expected, actor, note, request_id):
@@ -373,7 +379,7 @@ def initial_state(title, description='', synthetic=False):
     return {'title': text_value(title, 240), 'description': description[:3000], 'synthetic': synthetic, 'manuscript': None, 'artifacts': {}, 'experiments': {}, 'threads': {}, 'tasks': {}, 'references': {}, 'tabs': {}}
 
 
-def apply_change(state, command, actor, experiment_number=1):
+def apply_change(state, command, actor, experiment_number=1, comment_recipient=None):
     kind = command.get('type')
     if kind == 'metadata':
         state['title'] = text_value(command.get('title'), 240)
@@ -382,6 +388,9 @@ def apply_change(state, command, actor, experiment_number=1):
         from .sections import apply_tab
         apply_tab(state, command, actor)
     elif kind == 'comment':
+        from .comments import general_recipient, validate_recipient_snapshot
+        recipient = comment_recipient if comment_recipient is not None else general_recipient(command.get('recipient'))
+        validate_recipient_snapshot(recipient)
         body = text_value(command.get('body'))
         thread_id = command.get('thread_id')
         if thread_id:
@@ -409,7 +418,7 @@ def apply_change(state, command, actor, experiment_number=1):
             thread_id = str(uuid4())
             thread = {'id': thread_id, 'target': target, 'resolved': False, 'comments': []}
             state['threads'][thread_id] = thread
-        thread['comments'].append({'id': str(uuid4()), 'body': body, 'actor': actor, 'created_at': timestamp()})
+        thread['comments'].append({'id': str(uuid4()), 'body': body, 'actor': actor, 'recipient': copy.deepcopy(recipient), 'created_at': timestamp()})
     elif kind == 'resolve':
         thread = state['threads'].get(uid(command.get('id')))
         if not thread or thread.get('deleted') or not isinstance(command.get('resolved'), bool):

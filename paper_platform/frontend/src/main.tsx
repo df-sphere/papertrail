@@ -33,6 +33,14 @@ import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
+import type { EvidenceUpload } from "./evidence";
+import {
+  commentAuthor,
+  recipientLabel,
+  recipientCommand,
+  type CommentActor,
+  type Recipient,
+} from "./comments";
 import {
   orderedTabs,
   visibleTab,
@@ -45,14 +53,20 @@ import {
 } from "./sections";
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
-type Actor = { label: string; kind: string };
+type Actor = CommentActor;
 type Task = { id: string; title: string; owner: string; status: string };
 type Thread = {
   id: string;
   target: { kind: string; id: string; paper_version?: string | null };
   resolved: boolean;
   deleted?: unknown;
-  comments: { id: string; body: string; actor: Actor; created_at: string }[];
+  comments: {
+    id: string;
+    body: string;
+    actor: Actor;
+    recipient?: Recipient;
+    created_at: string;
+  }[];
 };
 type Snapshot = {
   title: string;
@@ -383,6 +397,7 @@ function Discussion({
   root,
   version,
   target,
+  participants,
 }: {
   threads: Thread[];
   readonly: boolean;
@@ -390,17 +405,19 @@ function Discussion({
   root: boolean;
   version: string | null;
   target: Target;
+  participants: Recipient[];
 }) {
   const draftId = useId();
   const [draft, setDraft] = useState(""),
-    [reply, setReply] = useState("");
+    [reply, setReply] = useState(""),
+    [recipient, setRecipient] = useState("general");
   return (
     <>
       <div className="discussion-heading">
         <h3>
           Discussion <span className="count">{threads.length}</span>
         </h3>
-        <span className="live-dot">Shared with agents</span>
+        <span className="live-dot">Visible to all paper participants</span>
       </div>
       <div className="threads">
         {!threads.length && (
@@ -431,10 +448,13 @@ function Discussion({
                     {c.actor.kind === "agent" ? (
                       <Bot size={14} />
                     ) : (
-                      c.actor.label[0]
+                      commentAuthor(c.actor)[0]
                     )}
                   </span>
-                  <strong>{c.actor.label}</strong>
+                  <strong>{commentAuthor(c.actor)}</strong>
+                  <span className="comment-recipient">
+                    → {recipientLabel(c.recipient)}
+                  </span>
                   <time>{when(c.created_at)}</time>
                 </div>
                 <p>{c.body}</p>
@@ -446,6 +466,7 @@ function Discussion({
                   onClick={() => {
                     setReply(t.id);
                     setDraft("");
+                    setRecipient("general");
                   }}
                 >
                   Reply
@@ -495,12 +516,14 @@ function Discussion({
                   type: "comment",
                   body: draft,
                   target,
+                  recipient: recipientCommand(recipient, participants),
                   ...(reply ? { thread_id: reply } : {}),
                 },
                 reply ? "Replied to discussion" : "Opened a discussion",
               );
               setDraft("");
               setReply("");
+              setRecipient("general");
             } catch {
               /* preserve draft */
             }
@@ -524,10 +547,43 @@ function Discussion({
             onChange={(e) => setDraft(e.target.value)}
             required
           />
+          <label htmlFor={`${draftId}-recipient`}>To</label>
+          <select
+            id={`${draftId}-recipient`}
+            value={recipient}
+            onChange={(e) => setRecipient(e.target.value)}
+          >
+            <option value="general">General</option>
+            <optgroup label="Users">
+              {participants
+                .filter((item) => item.kind === "user")
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="Agents">
+              {participants
+                .filter((item) => item.kind === "agent")
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
+          <small>
+            The recipient indicates who should respond. Everyone with access to
+            this paper can read the comment.
+          </small>
           <button className="primary" type="submit">
             Post comment <ArrowUpRight size={15} />
           </button>
-          <small>Saved as a new workspace commit.</small>
+          <small>
+            Saved as a new workspace commit with the current paper, experiments,
+            charts and tables.
+          </small>
         </form>
       )}
     </>
@@ -544,6 +600,7 @@ function App() {
     [branch, setBranch] = useState("master"),
     [branches, setBranches] = useState<Branch[]>([]),
     [proposals, setProposals] = useState<Proposal[]>([]),
+    [participants, setParticipants] = useState<Recipient[]>([]),
     [tab, setTab] = useState("Paper"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -599,9 +656,10 @@ function App() {
       const r = await api<Commit>(
         `papers/${id}/?branch=${encodeURIComponent(selectedBranch)}${commit ? "&commit=" + commit : ""}`,
       );
-      const [bs, ps] = await Promise.all([
+      const [bs, ps, people] = await Promise.all([
         api<Branch[]>(`papers/${id}/branches/`),
         api<Proposal[]>(`papers/${id}/merges/`),
+        api<Recipient[]>(`papers/${id}/participants/`),
       ]);
       const hs: Commit[] = [];
       let cursor: number | null = 0;
@@ -617,6 +675,7 @@ function App() {
         setHistory(hs.reverse());
         setBranches(bs);
         setProposals(ps);
+        setParticipants(people);
         setNewer(false);
       }
     } catch (e) {
@@ -652,7 +711,12 @@ function App() {
       clearInterval(timer);
     };
   }, [paperId, record?.id, history[0]?.sequence]);
-  async function save(command: Command, note: string, expected?: string) {
+  async function save(
+    command: Command,
+    note: string,
+    expected?: string,
+    uploads?: EvidenceUpload[],
+  ) {
     if (!record || saving.current)
       throw new Error("A save is already in progress");
     if (selected || branch.startsWith("review/"))
@@ -663,13 +727,25 @@ function App() {
     const id = paperId;
     const currentView = paperRef.current;
     try {
-      const signature = JSON.stringify({ id, branch, command, note, expected });
+      const signature = JSON.stringify({
+        id,
+        branch,
+        command,
+        note,
+        expected,
+        uploads,
+      });
       if (retry.current?.signature !== signature)
         retry.current = { signature, key: crypto.randomUUID() };
       await api(
-        `papers/${id}/changes/`,
+        `papers/${id}/${uploads ? "experiments" : "changes"}/`,
         "POST",
-        { expected_head: expected || record.id, branch, note, command },
+        {
+          expected_head: expected || record.id,
+          branch,
+          note,
+          ...(uploads ? { experiment: command, uploads } : { command }),
+        },
         retry.current.key,
       );
       if (currentView === paperRef.current) {
@@ -773,6 +849,7 @@ function App() {
         root={!!session?.user?.root}
         save={save}
         target={at}
+        participants={participants}
         version={state?.manuscript?.sha256 || null}
       />
     );
@@ -1253,6 +1330,7 @@ function App() {
                     .map((ex) => (
                       <ExperimentCard
                         key={ex.id}
+                        paperId={paperId}
                         experiment={ex}
                         tabs={sectionTabs}
                         editable={canEdit && !readonly}
@@ -1383,8 +1461,10 @@ function App() {
                         <div>
                           <strong>{t.comments[0]?.body}</strong>
                           <small>
-                            {t.target.kind} · {t.comments[0]?.actor.label} ·{" "}
-                            {t.comments.length} comments
+                            {t.target.kind} ·{" "}
+                            {t.comments[0] &&
+                              commentAuthor(t.comments[0].actor)}{" "}
+                            · {t.comments.length} comments
                           </small>
                         </div>
                         <ArrowUpRight size={16} />
@@ -1512,6 +1592,7 @@ function App() {
           ) : (modal === "Add experiment" || modal === "Edit experiment") &&
             record ? (
             <ExperimentForm
+              paperId={paperId}
               experiment={
                 modal === "Edit experiment"
                   ? state?.experiments[experimentId]

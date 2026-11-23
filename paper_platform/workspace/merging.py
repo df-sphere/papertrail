@@ -76,7 +76,8 @@ def merge_states(base, target, source, resolutions=None):
             (t.get('resolution') != b.get('resolution') and s.get('resolution') != b.get('resolution')) or
             (t['resolved'] and s['comments'] != b['comments']) or
             (s['resolved'] and t['comments'] != b['comments']))
-        atomic = path == ['manuscript'] or (path and path[-1] == 'actor')
+        experiment_evidence = len(path) == 3 and path[0] == 'experiments' and path[-1] == 'evidence'
+        atomic = path == ['manuscript'] or (path and path[-1] == 'actor') or experiment_evidence
         descend = isinstance(t, dict) and isinstance(s, dict) and not atomic
         if not resolution_conflict and not descend and t == b:
             return copy.deepcopy(s) if s is not MISSING else MISSING
@@ -86,6 +87,8 @@ def merge_states(base, target, source, resolutions=None):
             return conflict(path, b, t, s, 'record', path[0] in ('threads', 'experiments'))
         if path == ['manuscript']:
             return conflict(path, b, t, s, 'manuscript')
+        if experiment_evidence:
+            return conflict(path, b, t, s, 'experiment-evidence')
         if path and path[-1] == 'actor':
             return conflict(path, b, t, s, 'attribution')
         if path and path[-1] == 'metrics':
@@ -129,6 +132,10 @@ def validate_state(state):
         text_value(task['title'], 240)
         text_value(task['owner'], 100)
     for thread in state['threads'].values():
+        from .comments import validate_recipient_snapshot
+        for comment in thread['comments']:
+            if 'recipient' in comment:
+                validate_recipient_snapshot(comment['recipient'])
         target = thread['target']
         if target['kind'] in ('experiment', 'task'):
             collection = state['experiments' if target['kind'] == 'experiment' else 'tasks']

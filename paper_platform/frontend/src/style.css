@@ -836,6 +836,7 @@ main {
   flex-wrap: wrap;
 }
 .author strong {
+  overflow-wrap: anywhere;
   font-size: 11px;
 }
 .author time {
@@ -848,6 +849,10 @@ main {
   line-height: 1.8;
   margin: 12px 0 17px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.comment-recipient {
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .comment + .comment {
@@ -1132,6 +1137,326 @@ td small {
 }
 .modal h2 {
   margin: 0;
+}
+.modal:has(.experiment-editor-form) {
+  width: 940px;
+}
+.evidence-editor {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #dce7e1;
+}
+.evidence-editor .section-heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.evidence-editor h3,
+.evidence-editor h4 {
+  margin: 0;
+}
+.subsection-editor,
+.reproduction-editor {
+  margin: 16px 0;
+  padding: 18px;
+  border: 1px solid #dce7e1;
+  border-radius: 10px;
+  background: #f8fbf9;
+  min-width: 0;
+}
+.chart-editor {
+  margin: 18px 0;
+  padding: 18px;
+  border: 1px solid #cdded5;
+  border-radius: 8px;
+  background: white;
+  min-width: 0;
+}
+.evidence-editor label {
+  display: block;
+  margin: 14px 0;
+}
+.evidence-editor small {
+  display: block;
+  margin: 8px 0;
+  color: #5b6e65;
+}
+.evidence-file-picker input[type="file"] {
+  padding: 10px;
+  background: white;
+  max-width: 100%;
+}
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.evidence-grid-item {
+  min-width: 0;
+}
+.evidence-grid-item.expanded {
+  grid-column: 1 / -1;
+}
+.evidence-preview {
+  margin: 0;
+  border: 1px solid #dce6e2;
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+  background: #fff;
+}
+.evidence-preview > .section-heading {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.evidence-preview h5 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.evidence-preview .section-heading button {
+  flex-shrink: 0;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.evidence-preview-content {
+  position: relative;
+  min-width: 0;
+}
+.preview-hit-target {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.preview-hit-target:hover {
+  background: #24634f0b;
+}
+.preview-hit-target:focus-visible {
+  outline: 3px solid #24634f;
+  outline-offset: 2px;
+}
+.evidence-preview.compact .chart-figure {
+  height: 210px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.evidence-preview.compact .chart-figure img,
+.evidence-preview.compact .chart-figure canvas {
+  max-height: 210px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+.evidence-preview.compact .table-scroll {
+  max-height: 210px;
+  overflow: hidden;
+}
+.evidence-preview.compact .metric-chart {
+  max-height: 210px;
+  overflow: hidden;
+}
+.evidence-preview.compact .evidence-explanation {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.evidence-preview figcaption,
+.evidence-preview > small {
+  display: block;
+  margin: 12px 0 8px;
+}
+.evidence-preview .chart-links {
+  font-size: 12px;
+  margin-top: 12px;
+}
+.legacy-evidence {
+  margin: 20px 0;
+}
+.table-editor,
+.native-table-editor > fieldset {
+  min-width: 0;
+}
+.table-editor {
+  margin-top: 18px;
+}
+.native-table-editor {
+  display: grid;
+  gap: 12px;
+}
+.table-edit-grid {
+  max-height: 460px;
+}
+.table-edit-grid table {
+  min-width: 460px;
+}
+.table-edit-grid input {
+  min-width: 135px;
+}
+.table-edit-grid th input {
+  margin-bottom: 6px;
+}
+.table-edit-grid th {
+  vertical-align: top;
+}
+.table-edit-grid th:first-child {
+  min-width: 40px;
+}
+.table-edit-grid .editor-actions {
+  flex-wrap: nowrap;
+}
+.table-edit-grid td,
+.table-edit-grid th {
+  padding: 7px;
+}
+.native-table td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 360px;
+}
+.native-table th {
+  white-space: normal;
+}
+.native-table th small {
+  display: block;
+  margin-top: 3px;
+  font-weight: normal;
+}
+.native-table-editor > fieldset {
+  border: 1px solid #dce6e2;
+  border-radius: 8px;
+  padding: 10px;
+}
+.table-origin {
+  font-size: 12px;
+  color: #71531e;
+}
+.scripts-inputs {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #dce6e2;
+}
+.scripts-inputs > p {
+  margin-bottom: 18px;
+}
+@media (max-width: 700px) {
+  .evidence-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .evidence-preview {
+    padding: 10px;
+  }
+  .table-edit-grid table {
+    font-size: 12px;
+  }
+}
+.chart-figure {
+  padding: 12px;
+  background: white;
+  border: 1px solid #e3eae6;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.chart-figure img,
+.chart-figure canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: auto;
+}
+.experiment-subsection {
+  margin: 26px 0;
+  padding-top: 18px;
+  border-top: 1px solid #dce7e1;
+}
+.experiment-subsection h4 {
+  margin: 0;
+  font-size: 17px;
+}
+.experiment-chart {
+  margin: 22px 0;
+}
+.experiment-chart h5 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+.evidence-explanation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.experiment-chart figcaption {
+  margin: 12px 0;
+}
+.chart-links,
+.reproduction-file,
+.experiment-save-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.chart-links {
+  justify-content: space-between;
+  color: #5b6e65;
+  font-size: 12px;
+}
+.chart-links a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.chart-links a,
+a.reproduction-file {
+  color: #24634f;
+}
+.reproduction-details {
+  border: 1px solid #dce7e1;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 12px 0;
+}
+.reproduction-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.reproduction-details pre {
+  padding: 12px;
+  overflow: auto;
+  background: #f3f7f4;
+}
+.reproduction-file {
+  border-bottom: 1px solid #e3eae6;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.reproduction-file small {
+  display: block;
+  margin: 4px 0;
+  color: #5b6e65;
+}
+.reproduction-file button {
+  margin-left: auto;
+}
+.external-input {
+  margin: 12px 0;
+  padding: 12px;
+  border-left: 3px solid #b4cbc0;
+  overflow-wrap: anywhere;
+}
+.experiment-save-actions {
+  justify-content: flex-end;
+  margin: 20px 0 12px;
+}
+.experiment-diff pre {
+  max-height: 400px;
+  overflow: auto;
 }
 .editor-form textarea {
   min-height: 100px;
