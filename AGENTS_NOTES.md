@@ -1,5 +1,62 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested after confirmation of save-triggered pushes:
+  Add paper repository sync and managed SSH keys; parent67c6b85. Includes completed
+  0.11/0.12 implementation/tests/docs. Prior validation retained; no code changes
+  or retest for commit-only task. User AGENTS.md/pending_paper.txt excluded; runtime
+  remains ignored. No source push requested. Earlier no-commit statements describe
+  the state before this milestone; preview stays running with its data intact.
+
+- 2026-11-24 COMPLETE 0.12.0 approved managed SSH key flow. RepositorySSHKey
+  model + nullable PaperUpstream.ssh_key, migration0005. ssh_keys.py creates Ed25519
+  keys under PRIVATE_ROOT/ssh_keys/<uuid>/identity (directories700/private600),
+  public metadata only in DB/API. GET/POST account/ssh-keys and POST account/
+  repository-connection are root-human only. URL-bound identities selected by
+  ssh_key_id for clone/worker; managed SSH uses -F /dev/null, only selected -i,
+  IdentityAgent=none, StrictHostKeyChecking=yes. Operator override known-host file
+  PAPER_SSH_KNOWN_HOSTS; otherwise normal host trust files. No host auto-trust.
+  Repositories.tsx adds generation/copy/test-before-clone and Account key list/test.
+  Existing server SSH mode explicit. Read checks never claim write verification.
+  All 160 backend +39 units, 62 full +11 focused browser scenarios pass; final
+  focused real SSH/API test also passes. Nine new SSH tests use real localhost sshd.
+  Final production build/schema/migration/whitespace checks pass. GitSSHServer fixture
+  uses temporary keys/known_hosts and restricts Git RPCs to its temporary repo.
+  Full suite caught prior late0.11 branch-path guard vs working branch 'review';
+  now reserves bare review at creation and fixture uses collaborator-review.
+  New Account browser assertion initially matched success text too exactly despite
+  the Last tested timestamp; fixed test matcher and verified actual HTTP result.
+  Migration 0005 applied and gnr-1:8766 restarted; assets index-iTAVjNUw.js and
+  index-4C5ieNYT.css. Private DB backup accounts-pre-0.12.sqlite3; fingerprints in
+  .runtime/preview/pre-0.12-files.json verify all 32 retained files unchanged.
+  Live root UI/API/compile checks pass; seven heads/demo c9d2ee4b8f9f retained.
+  Reviewed SSH setup desktop/mobile and Account dark screenshots. Reports in
+  test-results/repositories-browser-summary.json(11), browser-summary.json(62),
+  live-repositories-browser.json and live-ownership-login-ice-gnr-1.pace.gatech.edu.json.
+  No live key or remote created. Preserve uncommitted0.11, AGENTS.md/pending_paper.txt.
+  No source commit requested; baseline67c6b85. Ready for user to generate/authorize
+  a repository public key in Add paper, test access and clone an approved URL.
+
+- 2026-11-24 COMPLETE 0.11.0 repository management/outgoing synchronization.
+  User superseded URL-edit settings with root-only add/remove papers. SSH clone
+  accepts only empty repos or full Papertrail repos, rejects other contents.
+  Models/migrations0003/0004 hold registration/removal, imported ownership boundary,
+  outbox/status. upstream.py pushes original branch refs + papertrail/archive
+  (all immutable records/artifacts) atomically, no force. serve.py supervises web
+  and sync_upstream worker; run.sh uses dev.sh serve. Repositories.tsx adds UI,
+  root account controls and all-branch status; logo returns to Paper. API writes
+  queue after publication, periodic scans catch missed queues. Imported authors
+  stay unchanged; request-local AttributedActor blocks accidental ID-based grants.
+  Tests: initial147 backend,39units,8repo-browser,8launcher,4supervisor pass; later
+  focused tests cover evidence roundtrip/import failures/Git-valid branch names.
+  Full browser rerun62 passes after fixing overly broad table selector. Later tests
+  add lost-readback recovery and bad Git reconstruction handling. Build/schema/
+  migration/whitespace pass. Migrations0003/0004 applied and live gnr-1:8766 restarted;
+  assets index-CQQmj_d5.js/index-B-jJY4jN.css. Live root management/add form/logo/status
+  and API/Git/compile checks pass; all32 retained files/seven heads unchanged.
+  Private DB backup .runtime/preview/accounts-pre-0.11.sqlite3 retained. Ignored live
+  probe live_repositories_browser.mjs required approved host Chromium execution.
+  No real upstream supplied/no source commit. Preserve AGENTS.md/pending_paper.txt.
+
 - 2026-11-24 SOURCE MILESTONE requested after acceptance of page controls:
   Store account preferences in database and sync page controls, parent dac0910.
   Includes database preferences, migration, synchronized controls, no-store HTML,

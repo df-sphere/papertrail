@@ -30,11 +30,20 @@ def issue_agent(owner, name, papers):
     return agent, token
 
 
+class AttributedActor(dict):
+    """Serializable author snapshot with request-local authorization context."""
+    def __init__(self, values, unclaimed_branches=()):
+        super().__init__(values)
+        self.unclaimed_branches = frozenset(unclaimed_branches)
+
+
 def attribution(request):
     user = request.user
     owner = user.get_full_name() or user.username
     owner = owner.replace('\n', ' ').replace('\r', ' ')
     if isinstance(request.auth, Agent):
         agent = request.auth
-        return {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'name': agent.name, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
-    return {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'username': user.username, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}
+        values = {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'name': agent.name, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
+    else:
+        values = {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'username': user.username, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}
+    return AttributedActor(values, getattr(request, '_unclaimed_branches', ()))

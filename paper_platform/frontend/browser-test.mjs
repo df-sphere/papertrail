@@ -295,7 +295,7 @@ try {
     await page
       .getByRole("heading", { name: "Illustrative shade survey" })
       .waitFor();
-    assert.equal(await page.locator("tbody tr").count(), 2);
+    assert.equal(await page.locator(".content tbody tr").count(), 2);
     await page.getByRole("cell", { name: "-2.4 °C", exact: true }).waitFor();
     await page.getByRole("button", { name: /^Pending/ }).click();
     await page
@@ -331,7 +331,7 @@ try {
       .waitFor();
   });
   await check(
-    "unrelated narrative-only paper and empty onboarding",
+    "unrelated narrative-only paper and root-only onboarding",
     async () => {
       await page
         .getByLabel("Selected paper")
@@ -342,19 +342,12 @@ try {
       await page
         .getByRole("heading", { name: "A place for your manuscript" })
         .waitFor();
-      await page
-        .getByRole("button", { name: "New paper", exact: true })
-        .click();
-      await page
-        .getByLabel("Title", { exact: true })
-        .fill("Oral histories of a coastal town");
-      await page
-        .getByLabel("Description", { exact: true })
-        .fill("A narrative paper created through the interface.");
-      await page.getByRole("button", { name: "Save to workspace" }).click();
-      await page
-        .getByRole("heading", { name: "Oral histories of a coastal town" })
-        .waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Add paper", exact: true })
+          .count(),
+        0,
+      );
       await forkUI("draft/coastal-review");
       await page.getByRole("button", { name: "Edit details" }).click();
       await page

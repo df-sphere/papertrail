@@ -24,7 +24,7 @@ from .archive import Archive, ArchiveError, Conflict, initial_state, immutable_w
 from .merging import MergeReview
 from .editing import base_record, commit_edit, document, render_pdf
 from .auth import attribution, issue_agent
-from .models import Paper, Membership, Agent, LoginAttempt
+from .models import Paper, Membership, Agent, LoginAttempt, PaperUpstream
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ def human_only(request):
 
 def require_root(request):
     if not attribution(request).get('deletion_admin'):
-        raise PermissionDenied('Only the human root account can commit to master or complete a merge')
+        raise PermissionDenied('This operation requires the human root account')
 
 
 def protect_branch(request, branch, archive=None, content=True):
@@ -59,6 +59,10 @@ def protect_branch(request, branch, archive=None, content=True):
 
 def access(request, paper_id, edit=False, owner=False):
     paper_id = uid(paper_id)
+    registration = PaperUpstream.objects.filter(paper_id=paper_id).first()
+    if registration and registration.removed_at:
+        raise NotFound('Paper not found')
+    request._unclaimed_branches = registration.imported_branches if registration else ()
     membership = Membership.objects.filter(paper_id=paper_id, user=request.user).first()
     if not membership:
         raise NotFound('Paper not found')
@@ -83,6 +87,13 @@ def accept_record(record):
         index_record(record)
     except Exception:
         logger.exception('Disposable index update failed for accepted commit %s', record['id'])
+    try:
+        from .upstream import enqueue
+        enqueue(record)
+    except Exception:
+        # The accepted immutable commit must never become a failed save because
+        # of an outgoing push. The periodic scan also catches unqueued advances.
+        logger.exception('Upstream queue update failed for accepted commit %s', record['id'])
     return record
 
 
@@ -176,6 +187,27 @@ def preferences_view(request):
 
 
 @api_view(['GET', 'POST'])
+def ssh_keys_view(request):
+    require_root(request)
+    from .models import RepositorySSHKey
+    from .ssh_keys import generate_key, public_metadata
+    if request.method == 'POST':
+        if set(request.data) != {'git_url'}:
+            raise ArchiveError('Provide only the repository git_url to generate its SSH key.')
+        return Response(public_metadata(generate_key(request.data['git_url'])), status=201)
+    return Response([public_metadata(key) for key in RepositorySSHKey.objects.order_by('created_at')])
+
+
+@api_view(['POST'])
+def repository_connection_view(request):
+    require_root(request)
+    from .ssh_keys import test_connection
+    if set(request.data) - {'git_url', 'ssh_key_id'}:
+        raise ArchiveError('Provide the repository git_url and optional ssh_key_id.')
+    return Response(test_connection(request.data.get('git_url'), request.data.get('ssh_key_id')))
+
+
+@api_view(['GET', 'POST'])
 def agents_view(request):
     human_only(request)
     if request.method == 'POST':
@@ -204,36 +236,37 @@ def revoke_agent(request, agent_id):
 @api_view(['GET', 'POST'])
 def papers_view(request):
     if request.method == 'POST':
-        human_only(request)
-        paper_id = uid(request.data.get('id'))
-        archive = Archive(paper_id)
-        uid(request.headers.get('Idempotency-Key', ''))
-        state = initial_state(request.data.get('title'), str(request.data.get('description', '')), request.data.get('synthetic') is True)
-        # Serialize identifier claims as well as content publication. Security
-        # grants cannot be reconstructed by claiming an existing archived UUID.
-        with archive.lock():
-            existing = Membership.objects.filter(paper_id=paper_id)
-            owns = existing.filter(user=request.user, role='owner').exists()
-            if (existing.exists() or archive.records()) and not owns:
-                raise PermissionDenied('Identifier already used')
-            Membership.objects.get_or_create(paper_id=paper_id, user=request.user, defaults={'role': 'owner'})
-        record = archive.publish(None, request.headers.get('Idempotency-Key', ''), attribution(request), 'Created paper workspace', {'type': 'create', 'state': state}, initial=state)
+        require_root(request)
+        from .papers import add_paper
+        record = add_paper(request.user, attribution(request), request.data, request.headers.get('Idempotency-Key', ''))
         return Response(accept_record(record), status=201)
     papers = []
-    for membership in Membership.objects.filter(user=request.user):
+    removed = PaperUpstream.objects.filter(removed_at__isnull=False).values('paper_id')
+    for membership in Membership.objects.filter(user=request.user).exclude(paper_id__in=removed):
         if isinstance(request.auth, Agent) and str(membership.paper_id) not in request.auth.paper_ids:
             continue
         archive = Archive(membership.paper_id)
         if not (archive.path / 'commits').exists():
             continue
         head = archive.head()
-        papers.append({'id': head['paper_id'], 'title': head['state']['title'], 'head': head['id'], 'synthetic': head['state']['synthetic'], 'role': membership.role})
+        item = {'id': head['paper_id'], 'title': head['state']['title'], 'head': head['id'], 'synthetic': head['state']['synthetic'], 'role': membership.role}
+        if attribution(request).get('deletion_admin'):
+            config = PaperUpstream.objects.filter(paper_id=membership.paper_id).first()
+            item['git_url'] = config.git_url if config else ''
+            item['ssh_key_id'] = str(config.ssh_key_id) if config and config.ssh_key_id else None
+        papers.append(item)
     return Response(papers)
 
 
-@api_view(['GET'])
+@api_view(['GET', 'DELETE'])
 def paper_view(request, paper_id):
+    if request.method == 'DELETE':
+        require_root(request)
     archive = access(request, paper_id)
+    if request.method == 'DELETE':
+        from .papers import remove_paper
+        remove_paper(paper_id)
+        return Response(status=204)
     records = archive.records()
     branch = branch_name(request.query_params.get('branch', 'master'), internal=True)
     head = archive.head(branch, records)
@@ -284,9 +317,20 @@ def branches_view(request, paper_id):
     from .branch_policy import branch_creator, can_edit_branch
     records = archive.records()
     editor = Membership.objects.filter(paper_id=paper_id, user=request.user, role__in=('owner', 'editor')).exists()
+    from .upstream import branch_statuses
+    synchronization = branch_statuses(archive, records)
     return Response([{'name': name, 'head': head['id'], 'sequence': head['sequence'], 'review': name.startswith('review/'),
-                      'creator': branch_creator(records, name), 'can_edit': editor and can_edit_branch(records, name, attribution(request))}
+                      'creator': branch_creator(records, name), 'can_edit': editor and can_edit_branch(records, name, attribution(request)),
+                      'sync': synchronization[name]}
                      for name, head in branch_heads(records).items()])
+
+
+@api_view(['GET'])
+def upstream_view(request, paper_id):
+    require_root(request)
+    access(request, paper_id, owner=True)
+    from .upstream import configuration
+    return Response(configuration(paper_id))
 
 
 @api_view(['GET', 'POST'])

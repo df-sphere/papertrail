@@ -24,9 +24,7 @@ class PreferenceTests(RuntimeMixin, TestCase):
         self.reviewer = APIClient(); self.reviewer.force_login(self.bob)
         self.root_client = APIClient(); self.root_client.force_login(self.root)
         self.pid = str(uuid4())
-        response = self.client.post('/api/papers/', {'id': self.pid, 'title': 'Preference test'},
-                                    format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
-        self.assertEqual(response.status_code, 201)
+        self.seed_paper(self.alice, self.pid, 'Preference test')
         self.archive = Archive(self.pid)
 
     def test_defaults_are_private_and_do_not_create_rows_or_commits(self):

@@ -22,6 +22,8 @@ def can_edit_branch(records, branch, actor):
         return actor.get('kind') == 'human' and bool(actor.get('deletion_admin'))
     if branch.startswith('review/'):
         return False
+    if branch in getattr(actor, 'unclaimed_branches', ()):
+        return False
     creator = branch_creator(records, branch)
     return bool(creator and creator['id'] == actor['id'])
 
@@ -31,6 +33,8 @@ def require_working_creator(records, branch, actor):
     # rules. This guard also runs under the archive lock at the append boundary.
     if branch == 'master' or branch.startswith('review/'):
         return
+    if branch in getattr(actor, 'unclaimed_branches', ()):
+        raise BranchPermissionDenied('This branch was imported from another installation. Create your own branch to edit; comments are still allowed.')
     creator = branch_creator(records, branch)
     if creator and creator['id'] != actor['id']:
         raise BranchPermissionDenied('Only this branch\'s creator can change its content. You can comment or create your own branch.')

@@ -23,7 +23,7 @@ class ComparisonTests(RuntimeMixin, TestCase):
         self.outsider = User.objects.create_user(username='outsider')
         self.client = APIClient(); self.client.force_login(self.root)
         self.pid = str(uuid4()); self.url = f'/api/papers/{self.pid}/'
-        self.initial = self.client.post('/api/papers/', {'id':self.pid,'title':'Original paper'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        self.initial = self.seed_paper(self.root, self.pid, 'Original paper')
         self.archive = Archive(self.pid)
         Membership.objects.create(paper_id=self.pid, user=self.reviewer, role='reviewer')
 
@@ -84,7 +84,7 @@ class ComparisonTests(RuntimeMixin, TestCase):
         stranger=APIClient();stranger.force_login(self.outsider)
         self.assertEqual(self.compare(self.initial,self.initial,stranger).status_code,404)
         self.assertIn(self.compare(self.initial,self.initial,APIClient()).status_code,(401,403))
-        other=self.client.post('/api/papers/',{'id':str(uuid4()),'title':'Other paper'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        other=self.seed_paper(self.root, str(uuid4()), 'Other paper')
         self.assertEqual(self.compare(self.initial,other).status_code,404)
 
     def test_unknown_or_git_expression_arguments_are_rejected_before_git_runs(self):

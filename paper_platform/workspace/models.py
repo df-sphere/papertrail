@@ -43,3 +43,30 @@ class UserPreferences(models.Model):
     auto_compile = models.BooleanField(null=True, default=None)
     show_paper_comments = models.BooleanField(null=True, default=None)
     show_experiment_comments = models.BooleanField(null=True, default=None)
+
+
+class RepositorySSHKey(models.Model):
+    """Public metadata only. Private key bytes never enter the database or archive."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    git_url = models.CharField(max_length=2000, unique=True)
+    public_key = models.TextField()
+    fingerprint = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_test_at = models.DateTimeField(null=True, default=None)
+    last_test_ok = models.BooleanField(null=True, default=None)
+    last_test_message = models.CharField(max_length=1000, blank=True, default='')
+
+
+class PaperUpstream(models.Model):
+    paper_id = models.UUIDField(primary_key=True)
+    git_url = models.CharField(max_length=2000, blank=True, default='')
+    ssh_key = models.ForeignKey(RepositorySSHKey, null=True, default=None, on_delete=models.PROTECT)
+    generation = models.PositiveIntegerField(default=0)
+    requested_sequence = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, default=None, db_index=True)
+    checked_at = models.DateTimeField(null=True, default=None)
+    branches = models.JSONField(default=dict)
+    removed_at = models.DateTimeField(null=True, default=None)
+    imported_branches = models.JSONField(default=list)
+    registration_key = models.UUIDField(null=True, unique=True)
+    registration_hash = models.CharField(max_length=64, blank=True, default='')

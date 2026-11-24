@@ -35,7 +35,7 @@ class EvidenceTests(RuntimeMixin, TestCase):
         self.root_client = APIClient(); self.root_client.force_login(self.root_user)
         self.reviewer = APIClient(); self.reviewer.force_login(self.bob)
         self.pid = str(uuid4()); self.url = f'/api/papers/{self.pid}/'
-        self.initial = self.client.post('/api/papers/', {'id': self.pid, 'title': 'Evidence paper'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        self.initial = self.seed_paper(self.alice, self.pid, 'Evidence paper')
         Membership.objects.create(paper_id=self.pid, user=self.root_user, role='owner')
         Membership.objects.create(paper_id=self.pid, user=self.bob, role='reviewer')
         self.client.post(self.url+'branches/', {'name': 'draft/charts', 'base_commit': self.initial['id'], 'expected_head': self.initial['id'], 'note': 'Work on charts'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))

@@ -1,5 +1,65 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested synchronization source milestone — 0.12.0
+
+Purpose: record the accepted repository management, synchronization and SSH work.
+
+- [x] Review completed 0.11/0.12 changes and recorded validation.
+- [x] Update history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime data.
+
+Title: Add paper repository sync and managed SSH keys; parent 67c6b85.
+No source remote push requested. Existing tests/preview behavior remain unchanged.
+
+## 2026-11-24 — Managed repository SSH keys — 0.12.0
+
+Purpose: root can generate a dedicated SSH key for a paper repository, copy its
+public key to the Git provider, test access, then clone and synchronize with it.
+User approved this workflow; no real repository URL or provider changes requested.
+
+- [x] Add protected per-repository key files and private database metadata.
+- [x] Add root-only generation/listing and non-mutating connection tests.
+- [x] Use the selected key consistently for clone, remote verification and push.
+- [x] Add public-key setup/copy/test controls to Add paper and Account settings.
+- [x] Test authorization, secret isolation, failure recovery and real local SSH.
+- [x] Update docs, migrate/restart preview and verify existing papers unchanged.
+
+Read access is verified by Test connection; write access is confirmed by actual
+pushes. Host-key verification stays enabled. Existing server SSH configuration
+remains available explicitly. No source commit requested.
+Complete: 160 backend tests, 39 frontend units, 62 full and 11 repository browser
+scenarios pass, plus a final focused SSH/API regression. Real local SSH covers
+authorization, clone, pushes, revoked access and unknown-host rejection. Migration
+0005 applied; live gnr-1:8766 controls/API/temporary compile verified, all 32 retained
+record/artifact files and seven branch heads unchanged. No live key/remote created.
+
+## 2026-11-24 — Per-paper upstream synchronization — 0.11.0
+
+Purpose: root adds a paper by cloning an SSH Git repository, either empty or a
+valid Papertrail archive. Saves queue pushes; a service retries every branch.
+
+- [x] Make the Papertrail logo return to the selected paper's main page.
+- [x] Add root-only SSH clone/import and removal in Account settings and the sidebar.
+- [x] Preserve existing local demo papers without inventing upstream URLs.
+- [x] Preserve existing commit IDs; mirror branch refs and complete published files.
+- [x] Queue accepted saves and run a durable periodic synchronization worker.
+- [x] Show per-branch synchronization and actionable failure warnings.
+- [x] Test local bare remotes, failures/retries, isolation, files and import validation.
+- [x] Verify browser onboarding, removal, logo navigation and synchronization status.
+- [x] Update launcher/docs, apply migration and verify the live preview.
+
+User replaced editable URLs/local-only onboarding with root-only add/delete papers.
+Accept empty repositories or existing Papertrail repositories; reject other contents.
+Import preserves authors/history and excludes private accounts/permissions. Imported
+working branches require a new local branch for content edits; comments remain allowed.
+Removal hides the paper and stops pushes; remote and retained local history survive.
+Configured pushes are authorized; no live URL has been supplied.
+No force pushes, automatic merges/rebases or source-repository commit requested.
+Complete: 147-test full backend pass plus focused new regressions; 39 frontend
+units, 62 full and eight repository browser scenarios, eight launcher and four
+supervisor tests pass. Migrations applied; live gnr-1:8766 verified with all 32
+retained files unchanged. No real SSH destination supplied; local-remote tests only.
+
 ## 2026-11-24 — Requested preference source milestone — 0.10.0
 
 Purpose: record the user-approved database preferences and synchronized controls.

@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.9.0
+# Papertrail — local paper collaboration, 0.12.0
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -77,6 +77,124 @@ connection on your computer must remain open while browsing.
 
 Launcher regression tests use isolated mock processes and do not touch a running
 preview: `python3 paper_platform/test_launcher.py -v` from `paper_rnd`.
+
+## Paper repositories and synchronization
+
+Sign in as **root** and use **Add paper** in the sidebar or
+**Account & agents → Papers**. Supply an SSH Git URL such as
+`git@github.com:team/paper.git`. Each paper uses its own repository.
+
+For a private repository, use the built-in SSH setup:
+
+1. Enter the repository's SSH URL and click **Generate repository key**.
+2. Click **Copy public key** and authorize it for this repository at your Git
+   provider. On GitHub, use the repository's **Settings → Deploy keys → Add deploy
+   key** and enable **Allow write access**. See [GitHub's deploy-key instructions](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys).
+3. Click **Test connection**. This performs a read-only Git query; it creates no
+   paper and changes no remote references. A successful test verifies read access.
+   The first actual push verifies write permission and reports any rejection.
+4. Click **Clone and add paper**. The selected key is recorded for this paper and
+   reused by the worker for remote checks and pushes, even with the browser closed.
+
+Reopening the form or retrying generation for the same URL reuses its key.
+**Account & agents → Papers → SSH repository keys** lists public keys and lets
+root copy them or retest access later. Changing the URL or authentication choice
+requires another connection test. Only human root can generate/list/test keys;
+agent accounts, including root's agents, cannot access those endpoints.
+
+Private Ed25519 keys stay under `private/ssh_keys/<key UUID>/identity`, outside
+paper repositories. Key directories have permission 0700 and private files 0600.
+The database stores public metadata and repository/key associations, never private
+key bytes. The API/browser never receives private key bytes or storage paths.
+Keys have no passphrase so the background worker can operate unattended; protect
+the service account and back up these key files with the private database. Removing
+a paper retains its key for restoration. Rotation/deleting keys is not implemented.
+
+Managed keys use only the selected identity, without an SSH agent or fallback to
+personal keys. **SSH host verification remains required.** If Test connection reports
+an unknown/changed host, the server administrator must verify that Git host's SSH
+fingerprint independently and update the service account's `known_hosts` file.
+Papertrail never automatically trusts a host or disables its verification.
+`PAPER_SSH_KNOWN_HOSTS` optionally selects an administrator-managed known-hosts file.
+
+Select **Use existing server SSH configuration** if the service already has Git
+access through configured keys, host aliases, proxy settings or an SSH agent.
+Managed keys use direct hostnames and ignore SSH config to prevent other identities
+being offered. Neither mode opens interactive password/passphrase prompts. The web
+root login and a browser port-forwarding tunnel do not supply Git authentication.
+
+- An **empty repository** starts a paper with the supplied title (or Untitled
+  paper). Use Edit paper to write the manuscript, then add experiments/comments.
+- An **existing Papertrail repository** restores its title, all branches, complete
+  history, experiments, comments, charts, tables and supporting files. Import
+  verifies retained hashes, artifacts, Git commit identities and branch heads.
+- Other nonempty repositories are rejected with a format error. Ordinary LaTeX
+  repositories are not automatically converted. Import does not execute scripts,
+  check out files or import passwords, memberships or agent credentials.
+
+Root receives local ownership on import and invites collaborators through the
+existing membership controls. Authors in imported history remain unchanged.
+Working branches imported from another installation are available for reading,
+comments and forks; create a new local branch to edit their content. This prevents
+coincident user IDs from granting another installation's branch permissions.
+Root can continue master. Removing and readding a paper on the same installation
+retains its existing local permissions; conflicting local history is never replaced.
+
+**Remove paper** in Account & agents hides the paper from all participants and
+stops its synchronization. Confirmation explains that the upstream repository
+and retained local history remain intact. No remote branch or repository is deleted.
+The existing demonstration papers remain local because no upstream was supplied.
+
+Every accepted save queues a push without making a successful local commit depend
+on network availability. The worker checks the queue every second and checks all
+configured paper branches every **60 seconds**, including when no browser is open.
+The page refreshes **Branch synchronization** every three seconds. Expand it to see
+every branch's status and last check. Failed pushes show a warning, retain local
+commits and retry automatically. A fresh remote verification is required to report
+Synchronized. Conflicting remote history is reported, never force-pushed or rebased.
+Inbound remote editing/merging is not implemented; use one active service per paper.
+
+Content branches retain their original Git IDs and contain `workspace.json` and
+manuscript source. The reserved **papertrail/archive** branch contains `paper.json`
+(schema 1 and paper UUID), every canonical `commits/<sequence>-<hash>.json` record,
+and all actual `artifacts/<sha256>` bytes. The service updates content refs and this
+complete archive together with an atomic Git push. The upstream must support atomic
+pushes. The `papertrail` branch namespace is reserved; branch names must be valid
+Git refs and cannot conflict as paths (for example, `draft` and `draft/results`).
+The bare name `review` is also reserved so that merge proposals can create
+`review/<identifier>` branches.
+
+`./run.sh -start` and `dev.sh serve` now supervise both the web process and the
+worker; failure of either stops the pair. A plain `manage.py runserver` does not
+start the worker. For separate service management, run `manage.py sync_upstream`;
+`manage.py sync_upstream --once` checks all configured papers once. Settings:
+`PAPER_SYNC_INTERVAL` (seconds, default 60, minimum 5), `PAPER_GIT_TIMEOUT`
+(seconds per Git operation, default 15). Clone requests have a 120-second timeout;
+imports allow 12 MB per retained file and 512 MB total. The debug-only
+`PAPER_ALLOW_LOCAL_GIT_REMOTES=1` switch is for isolated local-repository tests.
+
+To update an existing installation, stop the preview, apply migrations, build,
+and restart (from the application repository root):
+
+```bash
+./run.sh -stop
+paper_platform/.venv/bin/python paper_platform/manage.py migrate --noinput
+bash paper_platform/dev.sh build
+./run.sh -start
+```
+
+Focused browser coverage: `bash paper_platform/dev.sh browser-repositories`.
+Worker/web lifecycle tests: `python3 paper_platform/test_serve.py`.
+Tests use temporary repositories and never push demo or research papers.
+SSH integration/browser tests require OpenSSH's `ssh`, `ssh-keygen` and `sshd`.
+Their isolated loopback server uses temporary keys and permits Git commands only
+for its test repository; it never changes the service account's SSH configuration.
+0.12.0 validation: 160 backend tests, 39 frontend units, 62 full and 11 repository
+browser scenarios pass, plus a final SSH/API regression. Real SSH checks cover
+authorization, clone, pushes, revoked access and unknown-host rejection. The
+unchanged launcher/supervisor retains its 12 passing 0.11.0 checks. Migration and
+live UI/API/temporary compilation checks pass; all retained demo files and heads
+are unchanged. No real Git-provider destination was supplied for a live push test.
 
 The local fixture credentials are in
 `.runtime/preview/demo-access.json` inside `paper_platform`, readable only by the
@@ -532,10 +650,10 @@ owned by root, have no bypass. They work on non-master branches and submit merge
 reviews. Existing histories are preserved, including commits created before this
 rule was introduced.
 
-Creating an empty paper establishes its initial master snapshot; all subsequent
-commits to master are protected. Root still needs paper access: a new paper's owner
-can invite the existing root account under **Account & agents**. The synthetic demo
-already grants root access to both demonstration papers.
+Only root can add a paper. Creating one from an empty repository establishes its
+initial master snapshot; all subsequent commits to master are protected. Root is
+granted local paper ownership during registration. The synthetic demo already
+grants root access to both demonstration papers.
 
 ## Branches and reviewed merges
 
@@ -702,6 +820,7 @@ Default runtime layout:
     commits/<sequence>-<hash>.json complete state, author, note, parents, Git ID
   private/<paper UUID>.lock        publication lock
   private/<paper UUID>.git/        rebuildable bare Git objects
+  private/ssh_keys/<key UUID>/     durable service SSH key pair; never published
 ```
 
 SHA-256 is a content fingerprint used to detect changed bytes. Each accepted
@@ -715,7 +834,8 @@ to the runtime, not the scientific source repository.
 
 Experiment snapshots and Git `workspace.json` retain file hashes, names and
 reproduction metadata. File bytes live in the common artifact directory and are
-included in portable export; they are not separate files in the Git tree.
+included in portable export and the upstream papertrail/archive branch. Existing
+content-branch trees remain unchanged, preserving their original commit IDs.
 
 Edited revisions also include `manuscript.md` in their Git tree. The canonical
 common snapshots retain source text, its fingerprint, renderer identifier and
@@ -740,6 +860,11 @@ corruption; they are not author signatures. Backups remain necessary.
 
 The `Paper` database table and private Git objects are disposable indexes. Paper
 memberships are deliberately separate security state and survive index rebuilds.
+PaperUpstream is durable private database state: repository registration, removal,
+imported-branch ownership boundaries, SSH key association, pending pushes and last synchronization results.
+It must be backed up with the account database; it is not a disposable index.
+RepositorySSHKey stores public key metadata and connection-test results. Its private
+files under `private/ssh_keys/` are also durable and cannot be rebuilt from a paper.
 If an index is lost, with the server stopped:
 
 ```bash

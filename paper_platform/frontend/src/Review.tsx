@@ -21,6 +21,7 @@ export type Branch = {
     owner_username?: string;
   };
   can_edit?: boolean;
+  sync?: { state: string; message: string; checked_at: string | null };
 };
 export type Proposal = {
   id: string;

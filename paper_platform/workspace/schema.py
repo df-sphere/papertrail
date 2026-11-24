@@ -47,9 +47,11 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.10.0'
+SCHEMA['info']['version'] = '0.12.0'
 SCHEMA['info']['description'] += ' Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission.'
 SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and creator/root restrictions.'}},['name','head','sequence','review','creator','can_edit'])
+SCHEMA['components']['schemas']['Branch']['properties']['sync'] = obj({'state':{'enum':['local_only','pending','syncing','synchronized','failed']},'message':S,'checked_at':{'type':['string','null'],'format':'date-time'},'local_commit':S,'remote_commit':{'type':['string','null']}},['state','message','checked_at'])
+SCHEMA['info']['description'] += ' Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit.'
 for name in ('Change', 'PaperEdit', 'ExperimentEdit'):
     SCHEMA['components']['schemas'][name]['properties']['expected_head'] = {'type':'string','description':'Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head.'}
 paths=SCHEMA['paths']
@@ -68,12 +70,27 @@ paths['/account/preferences/'] = {
 }
 for preference_operation in paths['/account/preferences/'].values():
     preference_operation['security'] = [{'sessionCookie': []}]
+SCHEMA['components']['schemas']['RepositorySSHKey'] = obj({'id':UUID,'git_url':S,'public_key':S,'fingerprint':S,
+    'created_at':{'type':'string','format':'date-time'},'last_test_at':{'type':['string','null'],'format':'date-time'},
+    'last_test_ok':{'type':['boolean','null']},'last_test_message':S},['id','git_url','public_key','fingerprint','created_at','last_test_at','last_test_ok','last_test_message'])
+paths['/account/ssh-keys/'] = {
+    'get':operation('Human root lists public repository key metadata. Private keys and paths are never returned.', result={'type':'array','items':ref('RepositorySSHKey')}),
+    'post':operation('Human root generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.',{**obj({'git_url':S},['git_url']),'additionalProperties':False},ref('RepositorySSHKey')),
+}
+paths['/account/ssh-keys/']['post']['responses']['201']=paths['/account/ssh-keys/']['post']['responses'].pop('200')
+paths['/account/repository-connection/'] = {'post':operation('Human root tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.',
+    {**obj({'git_url':S,'ssh_key_id':{'type':['string','null'],'format':'uuid'}},['git_url']),'additionalProperties':False},
+    obj({'ok':{'type':'boolean'},'message':S,'checked_at':{'type':'string','format':'date-time'}},['ok','message','checked_at']))}
+for path in ('/account/ssh-keys/','/account/repository-connection/'):
+    for method in paths[path].values(): method['security'] = [{'sessionCookie': []}]
 paths['/agents/']={'get':operation('List owned agents'),'post':operation('Create agent scoped to selected papers; token returned once',obj({'name':S,'paper_ids':{'type':'array','items':UUID}},['name','paper_ids']))}
 paths['/agents/{agent_id}/revoke/']={'parameters':[{'in':'path','name':'agent_id','required':True,'schema':UUID}],'post':operation('Revoke an owned agent',obj({}))}
-paths['/papers/']={'get':operation('List accessible papers'),'post':operation('Human creates an empty generic paper',obj({'id':UUID,'title':S,'description':S,'synthetic':{'type':'boolean'}},['id','title']),ref('Commit'),True)}
+paths['/papers/']={'get':operation('List accessible papers; root also sees each paper Git URL'),'post':operation('Human root clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
 paths['/papers/']['post']['responses']['201']=paths['/papers/']['post']['responses'].pop('200')
 paths['/agents/']['post']['responses']['201']=paths['/agents/']['post']['responses'].pop('200')
 paths['/papers/{paper_id}/']={'get':operation('Read current workspace or one historical commit',result=ref('Commit'))}
+paths['/papers/{paper_id}/']['delete']={'summary':'Human root removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.','responses':{'204':{'description':'Paper removed'},'403':{'description':'Human root required'}}}
+paths['/papers/{paper_id}/upstream/']={'get':operation('Human root reads the paper repository URL and periodic synchronization interval')}
 paths['/papers/{paper_id}/']['get']['parameters']=[{'in':'query','name':'commit','schema':S,'description':'Must be reachable from the selected branch. Omit for current head.'},{'in':'query','name':'branch','schema':{'type':'string','default':'master'}}]
 paths['/papers/{paper_id}/changes/']={'post':operation('Publish one validated change against an expected head',ref('Change'),ref('Commit'),True)}
 paths['/papers/{paper_id}/experiments/']={'post':operation('Commit a complete experiment edit and uploaded figures/scripts/inputs together. Existing scripts are retained, never executed. Figures: PNG/JPEG up to 16 million pixels or PDF. Large input references require SHA-256 checksums and are not fetched. All current branch permissions apply.',ref('ExperimentEdit'),ref('Commit'),True)}

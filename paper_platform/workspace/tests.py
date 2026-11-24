@@ -20,6 +20,17 @@ from .models import Membership, Paper, Agent
 
 
 class RuntimeMixin:
+    def seed_paper(self, user, paper_id, title):
+        """Legacy/local fixture; repository onboarding has its own integration tests."""
+        actor = {'id': f'human:{user.pk}', 'kind': 'human', 'label': user.get_full_name() or user.username,
+                 'deletion_admin': user.username == 'root' and user.is_superuser}
+        record = Archive(paper_id).publish(None, str(uuid4()), actor, 'Created paper workspace',
+                                           {'type': 'create'}, initial_state(title))
+        Membership.objects.create(paper_id=paper_id, user=user, role='owner')
+        from .views import index_record
+        index_record(record)
+        return record
+
     def setUp(self):
         super().setUp()
         self.temp = tempfile.TemporaryDirectory()
@@ -139,9 +150,7 @@ class APITests(RuntimeMixin, TestCase):
         self.root=User.objects.create_user(username='root',password='test-password-823',is_superuser=True)
         self.client=APIClient();self.client.force_login(self.alice)
         self.pid=str(uuid4())
-        response=self.client.post('/api/papers/',{'id':self.pid,'title':'A generic paper'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
-        self.assertEqual(response.status_code,201,response.content)
-        self.master_initial=response.json()
+        self.master_initial=self.seed_paper(self.alice, self.pid, 'A generic paper')
         self.initial=self.client.post(f'/api/papers/{self.pid}/branches/',{'name':'draft','from_branch':'master','base_commit':self.master_initial['id'],'expected_head':self.master_initial['id'],'note':'Prepare an independent working branch'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
         Membership.objects.create(paper_id=self.pid,user=self.bob,role='reviewer')
         self.agent,self.token=issue_agent(self.alice,'ResearchAgent',[self.pid])
@@ -295,12 +304,15 @@ class APITests(RuntimeMixin, TestCase):
             self.assertIsNone(anonymous.get('/api/session/').json()['demo_login'])
 
     def test_malformed_envelopes_fail_cleanly(self):
+        self.client.force_login(self.root)
         response=self.client.post('/api/papers/',b'{"title":"Invalid","value":1e999}',content_type='application/json')
         self.assertEqual(response.status_code,400)
         response=self.client.post('/api/papers/',[],format='json')
         self.assertEqual(response.status_code,400)
+        self.client.force_login(self.alice)
         response=self.post({'type':'experiment','title':'Invalid','question':'Invalid','metrics':[42]})
         self.assertEqual(response.status_code,400)
+        self.client.force_login(self.root)
         self.assertEqual(self.client.post('/api/papers/',{'id':'../../escape','title':'Invalid'},format='json').status_code,400)
 
     def test_login_csrf_throttle_and_private_data(self):

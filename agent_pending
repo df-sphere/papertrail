@@ -2,9 +2,9 @@ PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
 Date: 2026-11-24
 Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
-Implementation baseline: application 0.10.0 (account preferences and separate comment visibility).
-Source milestone: 0.10.0, Store account preferences in database and sync page controls,
-recorded at the user's request on top of dac0910 (0.9.0).
+Implementation baseline: application 0.12.0 (managed repository SSH keys).
+Source milestone: 0.12.0, Add paper repository sync and managed SSH keys,
+recorded at the user's request on top of 67c6b85 (0.10.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
 
 How to read this document
@@ -107,14 +107,34 @@ continuing startup design versus implementation was superseded by the user's
 Operating-system support, exact commands and deployment configuration remain
 unsettled. No centralized service or hosting provider has been selected/deployed.
 
-R02. One paper per repository, configured from the terminal
-- Initial project setup requires a common-directory path and upstream repository.
-- Each paper has exactly one paper repository; another paper requires another repo.
-- Remove ordinary "add new paper" onboarding from the website for this mode.
-- A future administrator interface may register additional repositories; it is a
-  later feature, not permission to retain unrestricted multi-paper creation.
-- Decide whether the first deployment serves one configured repo or several
-  separately configured repos; neither choice may mix papers in one repo. See D04.
+R02. One repository per paper, managed by root
+User decision, 2026-11-24, supersedes terminal-only onboarding: root can add/delete
+papers in the website, with multiple papers using independent repositories.
+- Adding requires an SSH Git URL. Clone an empty repo to start from scratch, or
+  restore an existing Papertrail repository, including full history and files.
+- Reject nonempty repos that do not match Papertrail format; no ordinary LaTeX import.
+- Only human root can register/remove papers. Account settings lists the papers.
+- Removal hides the paper and stops sync; upstream and local history are retained.
+- Imported authors stay recorded; private accounts/permissions are not imported.
+  Imported working branches must be forked for local content edits; comments allowed.
+Implementation 0.11.0 complete: root-only API/UI, validated import, immutable
+retention and deletion state in the private database. Existing demos stay local.
+
+Approved addition, 2026-11-24 — 0.12.0 implemented and validated:
+- Root generates a dedicated repository SSH key, copies its public part to the Git
+  provider with write access, tests the connection, then clones the paper.
+- Private keys stay in protected server files outside paper repos; public metadata
+  and each paper's key association are in the database. Private bytes are never
+  exposed through the API/browser or committed with paper content.
+- The same selected key is used for clone and background checks/pushes. Existing
+  server SSH configuration remains an explicit option for aliases/proxies/agents.
+- Connection tests verify read access without writing refs. Actual pushes verify
+  write permission. Host keys must be trusted independently; never bypass checks.
+- Root can view/copy public keys and retest them in Account settings. Key rotation
+  and removal are not included in this stage.
+Validation: 160 backend tests, 39 frontend units, 62 full and 11 repository browser
+scenarios pass. Real local SSH tests cover authorization, clone/push and failures.
+Live migration/UI/API verified; existing history unchanged. No real remote supplied.
 
 R03. Owners, members and agent subaccounts
 - A project may have multiple owners. Owners can merge to master and release/tag
@@ -340,6 +360,14 @@ R10. Chat served by a terminal agent
 - Decide how live chat and its durable project comments are retained (D06).
 
 R11. Commit, push and synchronization status
+2026-11-24 outgoing synchronization implemented and validated (0.11.0):
+saved paper/experiment/comment changes enqueue pushes; a supervised worker retries
+every configured branch every 60 seconds without an open browser. UI shows current
+and all-branch statuses plus failure warnings. Atomic pushes carry original branch
+commits and a complete papertrail/archive branch with records and artifact bytes.
+Remote readback confirms synchronization. No force push, rebase or branch deletion.
+Inbound synchronization, remote-provider protections and agent upstream-only base
+selection below remain future work; current centralized service is authoritative.
 - Attempt upstream push after every accepted local commit. If it fails, retain the
   local work, warn the user, retry regularly and show status on the main page.
 - Other agents must use only upstream-confirmed changes as shared work. A local
@@ -397,19 +425,18 @@ Implemented baseline, application 0.8.0; validation recorded in SUMMARY.txt:
 New work or changed policy:
 - Current master writes/final merges require human root. R03 instead introduces
   project-owner authority; update every browser/API/merge authorization path.
-- Current onboarding permits multiple papers and website creation. R02 replaces
-  that flow with terminal-configured, one-paper-per-repository onboarding.
+- R02 now authorizes root-only website registration of multiple independent SSH
+  paper repositories, accepting only empty or existing Papertrail repositories.
 - Current agent creation checks the human's paper access but does not implement
   the separate owner-approval workflow proposed in D03.
-- MCP, autonomous chat polling, general Dev execution, upstream synchronization,
+- MCP, autonomous chat polling, general Dev execution, inbound synchronization,
   release browsing and the R14 personal inbox remain future work. R13 Light/Dark
   mode is implemented and validated (2026-11-24).
 - Current canonical content is the append-only common archive. Private Git objects
   are a rebuildable index: trees contain workspace.json and manuscript source, but
   PDF/artifact bytes live separately, and branch heads are archive events.
-  Therefore pushing the existing private Git directory is NOT enough to satisfy
-  "every agent clones the repo": design materialized branches and include all
-  published assets, or an explicit portable manifest/download contract.
+  0.11.0 materializes original content branch refs and publishes a separate
+  papertrail/archive branch containing the complete portable records/files.
 - Existing application root-only comment/experiment deletion rules are not
   explicitly changed by pending. Keep them until separately decided. Shared branch
   deletion remains forbidden regardless of record-level deletion policy.

@@ -21,6 +21,10 @@ if not DEBUG and DATABASES['default']['ENGINE'].endswith('sqlite3'):
     raise RuntimeError('Production requires PostgreSQL; SQLite is local-preview only')
 ARCHIVE_ROOT = RUNTIME / 'common'
 PRIVATE_ROOT = RUNTIME / 'private'
+UPSTREAM_SYNC_INTERVAL = max(5, int(os.environ.get('PAPER_SYNC_INTERVAL', '60')))
+UPSTREAM_GIT_TIMEOUT = max(1, int(os.environ.get('PAPER_GIT_TIMEOUT', '15')))
+ALLOW_LOCAL_GIT_REMOTES = os.environ.get('PAPER_ALLOW_LOCAL_GIT_REMOTES') == '1' and DEBUG
+SSH_KNOWN_HOSTS_FILE = os.environ.get('PAPER_SSH_KNOWN_HOSTS', '')
 REST_FRAMEWORK = {'DEFAULT_AUTHENTICATION_CLASSES': ['workspace.auth.AgentAuthentication', 'rest_framework.authentication.SessionAuthentication'], 'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'], 'EXCEPTION_HANDLER': 'workspace.views.exception_handler'}
 PASSWORD_HASHERS = ['django.contrib.auth.hashers.PBKDF2PasswordHasher']
 AUTH_PASSWORD_VALIDATORS = [{'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 12}}, {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'}]

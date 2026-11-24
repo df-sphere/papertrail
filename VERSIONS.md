@@ -1,5 +1,36 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested 0.12.0 commit, titled
+Add paper repository sync and managed SSH keys, records the completed 0.11/0.12
+implementation, tests and documentation on top of 67c6b85. No source remote push.
+
+- 0.12.0 — 2026-11-24: root-managed per-repository SSH
+  keys and public-key setup/copy/test controls. Private files stay protected on
+  the server; database metadata binds the selected identity to clone and worker
+  pushes. Read-only connection checks distinguish read access from push permission;
+  strict host verification and no fallback identities for managed keys. Existing
+  server SSH configuration remains available. All 160 backend tests and 39 frontend
+  units pass; real loopback SSH validates authentication, clone/push, revocation and
+  unknown-host rejection. All 62 full and 11 focused browser scenarios pass;
+  public-key setup/account controls reviewed on desktop/mobile and dark mode.
+  Migration 0005 applied; live gnr-1:8766 UI/API/temporary compile checks pass and
+  all 32 retained files/seven branch heads are unchanged. No live key/remote or
+  source commit created; baseline 67c6b85.
+
+- 0.11.0 — 2026-11-24: root-only SSH repository
+  onboarding accepts empty or valid Papertrail repositories. Root can remove
+  papers from the website without deleting upstream/retained history. Complete
+  records and artifact bytes are pushed with original content branch IDs;
+  a durable worker retries every branch, and the UI reports status/warnings.
+  Papertrail logo returns to the paper page. Repository imports preserve authors
+  but never grant ownership through coincident foreign user IDs. Existing demos
+  remain local. Full147 backend tests plus focused import/branch/evidence checks,
+  39 frontend units,62 full/eight repository browser scenarios and12 launcher/
+  supervisor tests pass. Migrations applied and gnr-1:8766 restarted; live UI/API/
+  temporary compilation verified and all32 retained files unchanged. No real SSH
+  remote supplied; synchronization verified against temporary local repositories.
+  No source commit requested; parent 67c6b85.
+
 Source milestone — 2026-11-24: user-requested 0.10.0 commit, titled
 Store account preferences in database and sync page controls, records database
 preferences and completed maintenance work below on top of dac0910.

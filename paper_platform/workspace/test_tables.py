@@ -73,6 +73,31 @@ class TableCommitTests(RuntimeMixin, TestCase):
             Archive.restore_bundle(exported)
             self.assertEqual(Archive(self.pid).export(), exported)
 
+    @override_settings(ALLOW_LOCAL_GIT_REMOTES=True)
+    def test_upstream_roundtrip_keeps_tables_chart_script_inputs_and_comment_together(self):
+        from . import upstream
+        from .papers import read_repository
+        from .models import PaperUpstream
+        remote = Path(self.temp.name) / 'evidence-upstream.git'
+        subprocess.run(['git', 'init', '--bare', str(remote)], check=True, capture_output=True)
+        upstream.configure(self.archive, str(remote))
+        self.add_table(True)
+        response = self.publish()
+        self.assertEqual(response.status_code, 200, response.content)
+        record = response.json()
+        self.assertEqual(PaperUpstream.objects.get(paper_id=self.pid).requested_sequence, record['sequence'])
+        response = self.client.post(self.url+'changes/', {'branch':'draft/charts', 'expected_head':record['id'],
+            'note':'Review evidence', 'command':{'type':'comment','body':'The chart and table support this paper'}},
+            format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(response.status_code, 200, response.content)
+        record = response.json()
+        upstream.run_due()
+        self.assertEqual(upstream.branch_statuses(self.archive, self.archive.records())['draft/charts']['state'], 'synchronized')
+        remote_state = json.loads(subprocess.check_output(['git','--git-dir',str(remote),'show','refs/heads/draft/charts:workspace.json']))
+        self.assertEqual(remote_state, record['state'])
+        self.assertEqual(len(remote_state['artifacts']), 3)
+        self.assertEqual(read_repository(remote), self.archive.export())
+
     def test_invalid_tables_and_missing_recipe_publish_nothing(self):
         table = self.add_table(True)
         variants = []

@@ -30,7 +30,7 @@ class EditingTests(RuntimeMixin, TestCase):
         self.root_client=APIClient();self.root_client.force_login(self.root)
         self.reviewer=APIClient();self.reviewer.force_login(self.bob)
         self.pid=str(uuid4());self.url=f'/api/papers/{self.pid}/'
-        self.initial=self.client.post('/api/papers/',{'id':self.pid,'title':'Original paper'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        self.initial=self.seed_paper(self.alice, self.pid, 'Original paper')
         Membership.objects.create(paper_id=self.pid,user=self.root,role='owner')
         Membership.objects.create(paper_id=self.pid,user=self.bob,role='reviewer')
         self.agents=[]

@@ -473,6 +473,164 @@ code {
   font-weight: 650;
   letter-spacing: -1px;
 }
+.branch-sync {
+  margin: 0 40px 20px;
+  font-size: 13px;
+}
+.branch-sync summary {
+  cursor: pointer;
+  display: list-item;
+}
+.sync-badge {
+  display: inline-block;
+  border-radius: 14px;
+  padding: 3px 9px;
+  font-size: 12px;
+  background: #eceff2;
+  color: #475569;
+  margin-left: 7px;
+}
+.sync-badge.synchronized {
+  background: #e7f3ed;
+  color: #225c43;
+}
+.sync-badge.failed,
+.sync-warning {
+  background: #fff3db;
+  color: #755015;
+}
+.sync-warning {
+  padding: 12px 16px;
+  border-radius: 9px;
+  margin-bottom: 12px;
+}
+.sync-warning p {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.sync-table {
+  overflow-x: auto;
+  margin-top: 12px;
+}
+.sync-table table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+}
+.sync-table th,
+.sync-table td {
+  padding: 8px;
+  vertical-align: top;
+  border-bottom: 1px solid #e3e6e9;
+}
+.sync-table td small {
+  display: block;
+  max-width: 520px;
+  margin: 5px 0;
+}
+.paper-management {
+  padding: 16px 0;
+}
+.ssh-setup {
+  border: 1px solid #dce1e5;
+  border-radius: 10px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.ssh-setup h3,
+.ssh-setup p {
+  margin: 0;
+}
+.repository-key {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.repository-key textarea {
+  width: 100%;
+  min-width: 0;
+  font: 12px/1.5 monospace;
+  overflow-wrap: anywhere;
+}
+.repository-key code,
+.repository-keys summary {
+  overflow-wrap: anywhere;
+}
+.repository-keys summary {
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+.repository-keys {
+  margin-top: 24px;
+}
+.connection-result {
+  border-radius: 7px;
+  padding: 10px 12px;
+}
+.connection-result small {
+  display: block;
+  margin-top: 6px;
+}
+.connection-result.success {
+  background: #e7f3ed;
+  color: #225c43;
+}
+.connection-result.failure {
+  background: #fff3db;
+  color: #755015;
+}
+:root[data-theme="dark"] .ssh-setup {
+  border-color: #3d4652;
+}
+:root[data-theme="dark"] .connection-result.success {
+  background: #213d31;
+  color: #b0dec4;
+}
+:root[data-theme="dark"] .connection-result.failure {
+  background: #423821;
+  color: #f0d7a1;
+}
+.repository-row {
+  border-bottom: 1px solid #dce1e5;
+  padding: 16px 0;
+}
+.repository-row > small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 5px 0 10px;
+}
+:root[data-theme="dark"] .sync-badge {
+  background: #333d49;
+  color: #d3dae5;
+}
+:root[data-theme="dark"] .sync-badge.synchronized {
+  background: #213d31;
+  color: #b0dec4;
+}
+:root[data-theme="dark"] :is(.sync-badge.failed, .sync-warning) {
+  background: #423821;
+  color: #f0d7a1;
+}
+:root[data-theme="dark"] :is(.sync-table th, .sync-table td, .repository-row) {
+  border-color: #3d4652;
+}
+@media (max-width: 700px) {
+  .branch-sync {
+    margin: 0 18px 16px;
+  }
+}
+.brand-home {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.brand-home:hover {
+  opacity: 0.8;
+}
 .brand > span {
   font-size: 12px;
   margin-left: auto;

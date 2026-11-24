@@ -54,6 +54,10 @@ case "${1:-check}" in
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
     npm --prefix frontend run test:browser
     ;;
+  browser-repositories)
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
+    node frontend/repository-browser.mjs
+    ;;
   browser-evidence)
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
     npm --prefix frontend run test:evidence-browser
@@ -93,7 +97,7 @@ case "${1:-check}" in
   serve)
     export PAPER_DEMO_LOGIN="${PAPER_DEMO_LOGIN:-1}"
     preview_port="${2:-${PAPER_PORT:-8765}}"
-    exec .venv/bin/python manage.py runserver "127.0.0.1:${preview_port}" --noreload
+    exec .venv/bin/python serve.py "$preview_port"
     ;;
-  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|browser-evidence|browser-collapse|browser-comments|browser-preferences|browser-ownership|browser-theme|audit|format|lock|schema' >&2; exit 2 ;;
+  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|browser-repositories|browser-evidence|browser-collapse|browser-comments|browser-preferences|browser-ownership|browser-theme|audit|format|lock|schema' >&2; exit 2 ;;
 esac

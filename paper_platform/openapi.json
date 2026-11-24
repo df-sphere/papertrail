@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.10.0",
-    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints. Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission."
+    "version": "0.12.0",
+    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints. Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
     {
@@ -1139,6 +1139,44 @@
           "can_edit": {
             "type": "boolean",
             "description": "Whether this caller may change branch content, including membership and creator/root restrictions."
+          },
+          "sync": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "enum": [
+                  "local_only",
+                  "pending",
+                  "syncing",
+                  "synchronized",
+                  "failed"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "checked_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "local_commit": {
+                "type": "string"
+              },
+              "remote_commit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "message",
+              "checked_at"
+            ]
           }
         },
         "required": [
@@ -1182,6 +1220,54 @@
           "showExperimentComments"
         ],
         "additionalProperties": false
+      },
+      "RepositorySSHKey": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "git_url": {
+            "type": "string"
+          },
+          "public_key": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_test_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_test_ok": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "last_test_message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "git_url",
+          "public_key",
+          "fingerprint",
+          "created_at",
+          "last_test_at",
+          "last_test_ok",
+          "last_test_message"
+        ]
       }
     }
   },
@@ -1541,6 +1627,180 @@
         ]
       }
     },
+    "/account/ssh-keys/": {
+      "get": {
+        "summary": "Human root lists public repository key metadata. Private keys and paths are never returned.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RepositorySSHKey"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Human root generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositorySSHKey"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "git_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "git_url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/account/repository-connection/": {
+      "post": {
+        "summary": "Human root tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "checked_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "message",
+                    "checked_at"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "git_url": {
+                    "type": "string"
+                  },
+                  "ssh_key_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "git_url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/agents/": {
       "get": {
         "summary": "List owned agents",
@@ -1686,7 +1946,7 @@
     },
     "/papers/": {
       "get": {
-        "summary": "List accessible papers",
+        "summary": "List accessible papers; root also sees each paper Git URL",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -1716,7 +1976,7 @@
         }
       },
       "post": {
-        "summary": "Human creates an empty generic paper",
+        "summary": "Human root clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -1755,19 +2015,23 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "git_url": {
+                    "type": "string"
+                  },
                   "title": {
                     "type": "string"
                   },
                   "description": {
                     "type": "string"
                   },
-                  "synthetic": {
-                    "type": "boolean"
+                  "ssh_key_id": {
+                    "type": "string",
+                    "format": "uuid"
                   }
                 },
                 "required": [
                   "id",
-                  "title"
+                  "git_url"
                 ]
               }
             }
@@ -1835,6 +2099,60 @@
             }
           }
         ]
+      },
+      "delete": {
+        "summary": "Human root removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.",
+        "responses": {
+          "204": {
+            "description": "Paper removed"
+          },
+          "403": {
+            "description": "Human root required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/upstream/": {
+      "get": {
+        "summary": "Human root reads the paper repository URL and periodic synchronization interval",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
       },
       "parameters": [
         {

@@ -58,6 +58,8 @@ def branch_name(value, internal=False):
         raise ArchiveError('Use a branch name of 1–80 letters, numbers, dots, dashes or slashes')
     if value.startswith('review/') and not internal:
         raise ArchiveError('Review branches are managed through merge proposals')
+    if (value == 'papertrail' or value.startswith('papertrail/')) and not internal:
+        raise ArchiveError('The papertrail namespace is reserved for the complete upstream archive')
     return value
 
 
@@ -300,6 +302,14 @@ class Archive:
 
     def append(self, records, branch, parents, state, actor, note, request_id, command, **metadata):
         """Internal publication primitive; caller holds the paper lock."""
+        heads = branch_heads(records)
+        if branch not in heads:
+            if branch == 'review':
+                raise ArchiveError('The review namespace is reserved for merge proposals. Choose another branch name.')
+            if subprocess.run(['git', 'check-ref-format', 'refs/heads/' + branch], capture_output=True).returncode:
+                raise ArchiveError('This branch name is not valid in Git. Choose a different name.')
+            if any(name.startswith(branch + '/') or branch.startswith(name + '/') for name in heads):
+                raise ArchiveError('This branch name conflicts with an existing Git branch path. Choose a different name.')
         from .branch_policy import is_discussion_change, require_working_creator
         if not is_discussion_change(command):
             require_working_creator(records, branch, actor)

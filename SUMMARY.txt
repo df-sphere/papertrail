@@ -1,3 +1,120 @@
+2026-11-24 — Requested repository synchronization source milestone — application 0.12.0
+User requested a commit after confirming automatic pushes and failure warnings.
+Reread repository guidance/history and reviewed the completed 0.11/0.12 changes.
+Recording root-only repository onboarding/removal, save-triggered and periodic
+all-branch synchronization, warnings/status, logo navigation and managed SSH keys
+as Add paper repository sync and managed SSH keys, on top of 67c6b85. Includes
+migrations, tests, documentation and supervised web/worker lifecycle. Retain prior
+validation: 160 backend tests, 39 frontend units, 62 full +11 repository browser
+scenarios, focused SSH/API regression, build/schema/migration/live checks and
+12 launcher/supervisor checks. No functional edits or test rerun for this commit
+task; whitespace and staged-scope checks only. Exclude user-owned AGENTS.md and
+pending_paper.txt; private runtime data/keys remain ignored. No source remote push
+requested. Next: user-directed work; current preview and paper history retained.
+
+2026-11-24 — Confirm save-triggered pushes and warnings — application 0.12.0
+User asked whether paper, experiment and comment saves attempt pushes and warn on
+failure. Reread guidance/history and verified shared accept_record/enqueue paths,
+worker polling and UI warning/status refresh against the existing passing11-case
+repository browser report. Confirmed asynchronous pushes after accepted commits,
+retained local changes on failure, automatic retries/all-branch checks (default60s)
+and Local only behavior without an upstream. No functional changes, new test run,
+remote operation or source commit. Existing validation remains applicable.
+
+2026-11-24 — Managed repository SSH keys complete — application 0.12.0
+Implemented user-approved root-managed per-repository keys after rereading guidance
+and history. Ed25519 private keys stay under private/ssh_keys with 0700 directories
+and 0600 files, outside paper repos; database/API contain public metadata and key
+associations only. Root generates/copies/tests keys in Add paper and recovers/tests
+public keys in Account settings. URL-bound identity is reused by clone, remote
+checks and worker pushes. Managed mode disables fallback identities and retains
+strict host verification; existing server SSH config remains an explicit option.
+Test connection verifies read access without remote writes; actual pushes confirm
+write permission. Private key backup and host-trust setup documented.
+Validation: full 160 backend, 39 frontend units, 62 full +11 repository browser
+scenarios pass, plus a final focused SSH/API regression. Real loopback SSH covers
+unauthorized/authorized access, clone/push, revocation, unknown-host rejection,
+all-branch retry and browser-closed synchronization. Full suite exposed the prior
+0.11 review branch-path collision; reserve bare review at creation and rename the
+working-branch fixture to collaborator-review. New Account browser matcher fixed
+to allow Last tested timestamp and verify actual connection response. Production
+build, schema export, migration consistency and whitespace checks pass; existing
+large frontend bundle warning remains. Desktop/mobile/dark screenshots reviewed.
+Applied migration0005 and restarted gnr-1:8766. Private DB backup retained at
+.runtime/preview/accounts-pre-0.12.sqlite3; all32 record/artifact file hashes and
+seven branch heads unchanged, demo/charts c9d2ee4b8f9f retained. Live root controls,
+API/assets/Git/temporary compile checks pass. Assets index-iTAVjNUw.js and
+index-4C5ieNYT.css. Reports in paper_platform/test-results: browser-summary.json(62),
+repositories-browser-summary.json(11), live-repositories-browser.json and
+live-ownership-login-ice-gnr-1.pace.gatech.edu.json. README/PLAN/VERSIONS/agent_pending
+and continuation notes updated. No live key generated, real Git URL supplied,
+provider settings changed or source commit requested; baseline67c6b85. Existing
+uncommitted0.11 and user-owned AGENTS.md/pending_paper.txt preserved. Complete;
+next root supplies an SSH URL, authorizes the generated public key and tests/clones.
+
+2026-11-24 — Private repository SSH authentication review — application 0.11.0
+User identified the need for SSH credentials for private repositories. Reread
+guidance/history and inspected the Git subprocess configuration: service uses
+noninteractive SSH under its Linux account, retaining that account's SSH config
+and agent environment. Web root credentials and browser port forwarding do not
+supply Git authentication. Reviewed GitHub's official deploy-key documentation.
+Propose root-managed dedicated per-repository server keys, public-key copy/setup
+with repository write access, and connection testing before clone. This new key
+management workflow requires scope approval under AGENTS.md; not implemented or
+enabled yet. No private keys inspected/generated, Git hosts contacted, application
+behavior changed, tests run or source commit made. Next: agree built-in key setup
+versus using existing server SSH credentials; no repository URL supplied yet.
+
+2026-11-24 — Root demo account clarification — application 0.11.0
+User asked for the root account. Reread project guidance/history; inspected only
+the requested demo credential and verified it against the active superuser's
+database password hash. Explained application root versus SSH/Linux accounts and
+provided the existing login. No credential changes, tests or source commit;
+credential values are not recorded in this history. No remaining work.
+
+2026-11-24 — Repository onboarding and synchronization complete — application 0.11.0
+User requested logo navigation, automatic pushes/warnings and periodic synchronization
+of every local paper branch. Replaced earlier per-paper URL settings proposal with
+root-only add/delete: clone SSH repositories that are empty or valid Papertrail
+archives, reject other contents. Read AGENTS.md/AGENT.md and reference requirements.
+Implemented uncommitted durable queue/status/configuration, supervised web/worker,
+atomic non-force pushes including complete artifacts on papertrail/archive, root-only
+clone/import/removal APIs and UI, branch status polling and logo navigation. Imported
+author IDs do not grant local branch ownership; memberships remain private. Removal
+retains local/remote history and stops synchronization. Existing demos remain local.
+Validation: full147 backend pass followed by focused import/branch/edit/evidence
+regressions (47,20,10 and lost-verification recovery1); all39 frontend units,62 full
+browser scenarios,eight repository browser scenarios,eight launcher/four supervisor
+tests pass. Existing browser table selector narrowed to experiment content after
+new branch-status table exposed its overly broad match. Git-invalid/colliding branch
+names rejected before publication. Verified complete chart/table/script/input/comment
+roundtrip and recovery after a lost push confirmation without duplicate publication.
+Production build, migration consistency, exported API schema and whitespace pass.
+Applied migrations0003/0004 and restarted gnr-1:8766 with supervised web/worker. Backed
+up private database at .runtime/preview/accounts-pre-0.11.sqlite3 (ignored, private).
+Live root/browser/API/assets/temporary compile checks pass; seven heads, demo/charts
+c9d2ee4b8f9f and all32 canonical record/artifact files unchanged. Assets are
+index-CQQmj_d5.js/index-B-jJY4jN.css. Reports: repositories-browser-summary.json(8),
+browser-summary.json(62), live-repositories-browser.json and live-ownership-gnr1
+report in paper_platform/test-results; root account/add dialogs visually reviewed.
+Live Chromium required approved host execution because sandbox launch was blocked.
+README/PLAN/VERSIONS/agent_pending/continuation notes updated. No real SSH Git URL
+provided, so only isolated local remotes were pushed. No source commit requested;
+baseline67c6b85. Preserve user-owned AGENTS.md/pending_paper.txt. Complete; next root
+can add an empty or valid Papertrail SSH repository through Account & agents → Papers.
+
+2026-11-24 — Begin per-paper upstream synchronization — planned 0.11.0
+Read AGENTS.md, AGENT.md, history, PAPER_TASKS and agent_pending. User requested
+logo navigation, pushes after paper/experiment/comment saves, periodic all-branch
+pushes and branch status. Clarified logo versus login. User specified root's
+Account settings with an independent Git URL per paper; blank means Local only,
+no attempts/warnings. Existing paper Git indexes have no remotes or branch refs;
+published files remain in common storage outside their Git snapshot trees.
+Plan preserves existing IDs, adds upstream refs and a complete archive backup,
+database configuration/outbox/status, worker lifecycle and UI. No implementation
+or external pushes yet. Source baseline 67c6b85; preserve AGENTS.md/pending_paper.txt.
+Next: implement/test against temporary local bare repositories, then refresh preview.
+
 2026-11-24 — Requested preference source milestone — application 0.10.0
 User accepted the page controls and requested a commit. Reviewed repository
 guidance, pending scope and recorded validation. Recording database account

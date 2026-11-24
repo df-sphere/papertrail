@@ -42,6 +42,7 @@ import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
 import type { EvidenceUpload } from "./evidence";
 import { useAccountPreferences } from "./useAccountPreferences";
+import { AddPaperForm, BranchSync, PaperManagement } from "./Repositories";
 import {
   commentAuthor,
   recipientLabel,
@@ -108,6 +109,8 @@ type Paper = {
   role: string;
   synthetic: boolean;
   head: string;
+  git_url?: string;
+  ssh_key_id?: string | null;
 };
 type Session = {
   user: null | { username: string; label: string; root: boolean };
@@ -630,6 +633,7 @@ function App() {
     [selected, setSelected] = useState(""),
     [branch, setBranch] = useState("master"),
     [branches, setBranches] = useState<Branch[]>([]),
+    [syncUnavailable, setSyncUnavailable] = useState(false),
     [proposals, setProposals] = useState<Proposal[]>([]),
     [participants, setParticipants] = useState<Recipient[]>([]),
     [tab, setTab] = useState("Paper"),
@@ -682,7 +686,9 @@ function App() {
   async function list() {
     const p = await api<Paper[]>("papers/");
     setPapers(p);
-    setPaperId((old) => old || p[0]?.id || "");
+    setPaperId((old) =>
+      p.some((item) => item.id === old) ? old : p[0]?.id || "",
+    );
     return p;
   }
   useEffect(() => {
@@ -758,6 +764,31 @@ function App() {
       clearInterval(timer);
     };
   }, [paperId, record?.id, history[0]?.sequence]);
+  useEffect(() => {
+    if (!paperId || !session?.user) return;
+    let live = true,
+      pending = false;
+    setSyncUnavailable(false);
+    const timer = setInterval(async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const result = await api<Branch[]>(`papers/${paperId}/branches/`);
+        if (live) {
+          setBranches(result);
+          setSyncUnavailable(false);
+        }
+      } catch {
+        if (live) setSyncUnavailable(true);
+      } finally {
+        pending = false;
+      }
+    }, 3000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [paperId, session?.user?.username, record?.id]);
   async function save(
     command: Command,
     note: string,
@@ -1026,9 +1057,13 @@ function App() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">
+        <button
+          className="brand brand-home"
+          aria-label="Papertrail · Paper home"
+          onClick={() => navigateTab("Paper")}
+        >
           <BookOpen size={25} /> Papertrail <span>α</span>
-        </div>
+        </button>
         <div className="workspace-label">RESEARCH WORKSPACE</div>
         <label className="sr-only" htmlFor="paper-switch">
           Selected paper
@@ -1048,9 +1083,11 @@ function App() {
             </option>
           ))}
         </select>
-        <button className="new-paper" onClick={() => setModal("New paper")}>
-          <Plus size={16} /> New paper
-        </button>
+        {session.user.root && (
+          <button className="new-paper" onClick={() => setModal("Add paper")}>
+            <Plus size={16} /> Add paper
+          </button>
+        )}
         <nav>
           {[
             [BookOpen, "Paper"],
@@ -1218,6 +1255,13 @@ function App() {
             {preferences.error}
           </div>
         )}
+        {record && (
+          <BranchSync
+            branches={branches}
+            branch={branch}
+            unavailable={syncUnavailable}
+          />
+        )}
         {error && (
           <div className="banner error" role="alert">
             {error}
@@ -1290,10 +1334,18 @@ function App() {
             </div>
           )}
         {!paperId ? (
-          <Empty title="Create your first paper">
-            <button className="primary" onClick={() => setModal("New paper")}>
-              New paper
-            </button>
+          <Empty
+            title={
+              session.user.root ? "Add your first paper" : "No papers available"
+            }
+          >
+            {session.user.root ? (
+              <button className="primary" onClick={() => setModal("Add paper")}>
+                Add paper
+              </button>
+            ) : (
+              "Ask root to add a paper and invite you."
+            )}
           </Empty>
         ) : !state ? (
           <Empty title="Loading workspace">
@@ -1698,8 +1750,23 @@ function App() {
       )}
       {modal && (
         <Modal title={modal} close={() => setModal("")}>
-          {modal === "Account & agents" ? (
+          {modal === "Add paper" && session.user.root ? (
+            <AddPaperForm
+              api={api}
+              added={async (id) => {
+                await list();
+                switchPaper(id);
+              }}
+            />
+          ) : modal === "Account & agents" ? (
             <Account
+              root={session.user.root}
+              papers={papers}
+              addPaper={() => setModal("Add paper")}
+              removedPaper={async (id) => {
+                const remaining = await list();
+                if (id === paperId) switchPaper(remaining[0]?.id || "");
+              }}
               paperId={paperId}
               preferences={preferences}
               owner={role === "owner"}
@@ -1751,21 +1818,7 @@ function App() {
                 setError("");
                 setBusy(true);
                 try {
-                  if (modal === "New paper") {
-                    const id = crypto.randomUUID();
-                    await api(
-                      "papers/",
-                      "POST",
-                      {
-                        id,
-                        title: f.get("title"),
-                        description: f.get("description"),
-                      },
-                      crypto.randomUUID(),
-                    );
-                    await list();
-                    switchPaper(id);
-                  } else if (modal === "Upload manuscript") {
+                  if (modal === "Upload manuscript") {
                     f.append("expected_head", record!.id);
                     f.append("branch", branch);
                     await api(
@@ -1846,7 +1899,7 @@ function App() {
                   </label>
                 </>
               )}
-              {["New paper", "Edit paper", "Add task"].includes(modal) && (
+              {["Edit paper", "Add task"].includes(modal) && (
                 <label>
                   Title
                   <input
@@ -1857,7 +1910,7 @@ function App() {
                   />
                 </label>
               )}
-              {["New paper", "Edit paper"].includes(modal) && (
+              {modal === "Edit paper" && (
                 <label>
                   Description
                   <textarea
@@ -1913,6 +1966,10 @@ function App() {
 }
 
 function Account({
+  root,
+  papers,
+  addPaper,
+  removedPaper,
   paperId,
   preferences,
   owner,
@@ -1920,6 +1977,10 @@ function Account({
   onLogout,
   onUpdated,
 }: {
+  root: boolean;
+  papers: Paper[];
+  addPaper: () => void;
+  removedPaper: (id: string) => Promise<void>;
   paperId: string;
   preferences: ReturnType<typeof useAccountPreferences>;
   owner: boolean;
@@ -1998,6 +2059,14 @@ function Account({
         </small>
         {preferences.error && <p role="alert">{preferences.error}</p>}
       </section>
+      {root && (
+        <PaperManagement
+          papers={papers}
+          api={api}
+          add={addPaper}
+          removed={removedPaper}
+        />
+      )}
       <h3>Your agents</h3>
       <p>
         Each agent acts as its owner within its assigned papers. Tokens expire
