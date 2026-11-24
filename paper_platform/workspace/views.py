@@ -47,10 +47,13 @@ def require_root(request):
         raise PermissionDenied('Only the human root account can commit to master or complete a merge')
 
 
-def protect_branch(request, branch):
+def protect_branch(request, branch, archive=None, content=True):
     branch = branch_name(branch)
     if branch == 'master':
         require_root(request)
+    elif archive is not None and content:
+        from .branch_policy import require_working_creator
+        require_working_creator(archive.records(), branch, attribution(request))
     return branch
 
 
@@ -269,7 +272,12 @@ def branches_view(request, paper_id):
     if request.method == 'POST':
         expected, key, note = envelope(request)
         return Response(accept_record(archive.fork(request.data.get('name'), request.data.get('base_commit'), request.data.get('from_branch', 'master'), expected, attribution(request), note, key)), status=201)
-    return Response([{'name': name, 'head': head['id'], 'sequence': head['sequence'], 'review': name.startswith('review/')} for name, head in branch_heads(archive.records()).items()])
+    from .branch_policy import branch_creator, can_edit_branch
+    records = archive.records()
+    editor = Membership.objects.filter(paper_id=paper_id, user=request.user, role__in=('owner', 'editor')).exists()
+    return Response([{'name': name, 'head': head['id'], 'sequence': head['sequence'], 'review': name.startswith('review/'),
+                      'creator': branch_creator(records, name), 'can_edit': editor and can_edit_branch(records, name, attribution(request))}
+                     for name, head in branch_heads(records).items()])
 
 
 @api_view(['GET', 'POST'])
@@ -311,7 +319,8 @@ def change_view(request, paper_id):
     if command.get('type') in ('manuscript', 'create'):
         raise ArchiveError('Use the manuscript upload or paper creation endpoint')
     archive = access(request, paper_id, edit=command.get('type') not in ('comment', 'resolve'))
-    branch = protect_branch(request, request.data.get('branch', 'master'))
+    from .branch_policy import is_discussion_change
+    branch = protect_branch(request, request.data.get('branch', 'master'), archive, content=not is_discussion_change(command))
     expected, request_id, note = envelope(request)
     from .comments import resolve_recipient
     record = archive.publish(expected, request_id, attribution(request), note, command, branch=branch,
@@ -322,7 +331,7 @@ def change_view(request, paper_id):
 @api_view(['POST'])
 def manuscript_view(request, paper_id):
     archive = access(request, paper_id, edit=True)
-    branch = protect_branch(request, request.data.get('branch', 'master'))
+    branch = protect_branch(request, request.data.get('branch', 'master'), archive)
     upload = request.FILES.get('file')
     if not upload or upload.size > 12 * 1024 * 1024:
         raise ArchiveError('Upload a PDF no larger than 12 MB')
@@ -341,7 +350,7 @@ def manuscript_view(request, paper_id):
 def experiment_view(request, paper_id):
     from .evidence import commit_experiment
     archive = access(request, paper_id, edit=True)
-    branch = protect_branch(request, request.data.get('branch', 'master'))
+    branch = protect_branch(request, request.data.get('branch', 'master'), archive)
     expected, request_id, note = envelope(request)
     record = commit_experiment(archive, branch, expected, attribution(request), note, request_id,
                                request.data.get('experiment'), request.data.get('uploads', []))
@@ -391,7 +400,7 @@ def edit_paper_view(request, paper_id):
     branch = branch_name(request.data.get('branch', 'master'))
     new_branch = request.data.get('new_branch')
     if new_branch is None:
-        protect_branch(request, branch)
+        protect_branch(request, branch, archive)
     elif branch_name(new_branch) == 'master':
         require_root(request)
     expected, key, note = envelope(request)

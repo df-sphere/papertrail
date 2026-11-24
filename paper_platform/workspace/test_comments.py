@@ -190,7 +190,7 @@ class CommentTests(RuntimeMixin, TestCase):
 
     def test_stale_comments_and_master_permissions_do_not_write(self):
         before = self.archive.head('draft/charts')
-        first = self.change(self.comment(recipient=self.user_recipient)).json()
+        first = self.change({'type': 'metadata', 'title': 'Updated content'}).json()
         self.assertEqual(self.change(self.comment(body='Stale'), expected=before['id']).status_code, 409)
         self.assertEqual(self.archive.head('draft/charts')['id'], first['id'])
         self.assertEqual(self.change(self.comment(), branch='master').status_code, 403)

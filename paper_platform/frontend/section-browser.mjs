@@ -11,7 +11,7 @@ export async function sectionBrowserChecks({
 }) {
   const branch = "draft/section-snapshots";
   const master = await rootApi(`papers/${pid}/`);
-  await rootApi(`papers/${pid}/branches/`, "POST", {
+  await api(`papers/${pid}/branches/`, "POST", {
     name: branch,
     from_branch: "master",
     base_commit: master.id,
@@ -454,6 +454,11 @@ export async function sectionBrowserChecks({
         type: "comment",
         target: { kind: "tab", id: methods },
         body: "Concurrent agent section comment",
+      });
+      await publish({
+        type: "metadata",
+        title: (await head()).state.title,
+        description: "Concurrent content edit while reviewing",
       });
       await page
         .getByRole("button", { name: "Post comment", exact: true })

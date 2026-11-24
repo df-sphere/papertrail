@@ -687,6 +687,16 @@ main {
   font-size: 11px;
   max-width: 240px;
 }
+.workspace-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+}
+.workspace-preferences .checkbox-label {
+  margin: 0;
+}
 .content {
   padding: 0 36px 40px;
 }

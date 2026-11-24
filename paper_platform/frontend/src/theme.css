@@ -1,0 +1,292 @@
+:root {
+  color-scheme: light;
+  --muted: #728185;
+}
+
+.appearance-preferences {
+  padding-bottom: 22px;
+  border-bottom: 1px solid #d7e0df;
+}
+.appearance-preferences h3 {
+  margin-top: 0;
+}
+.appearance-preferences label {
+  max-width: 260px;
+}
+.appearance-preferences p {
+  margin: 12px 0 8px;
+}
+.appearance-preferences small {
+  display: block;
+  line-height: 1.6;
+}
+.pdf-tools {
+  flex-wrap: wrap;
+}
+.pdf-colors {
+  font-size: 11px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e3e9e9;
+  background: #1b2226;
+  --muted: #a6b4b6;
+  --surface: #242c30;
+  --surface-soft: #20282c;
+  --surface-raised: #2c373c;
+  --border: #435158;
+  --accent: #9bd4c3;
+}
+
+:root[data-theme="dark"]
+  :is(
+    button,
+    .button,
+    input,
+    textarea,
+    select,
+    .topbar,
+    .document,
+    .thread,
+    .card,
+    .modal,
+    .chart-editor,
+    .evidence-preview,
+    .login-card,
+    .paper-editor-header,
+    .editor-writing,
+    .editor-preview,
+    .compare-choice,
+    .compare-patch,
+    .compare-empty,
+    :where(.conflict-values, .editor-stale) pre,
+    :where(.composer) textarea,
+    :where(.evidence-file-picker) input
+  ) {
+  background: var(--surface);
+  color: #e3e9e9;
+  border-color: var(--border);
+}
+:root[data-theme="dark"] :is(button:hover, .button:hover) {
+  background: var(--surface-raised);
+}
+:root[data-theme="dark"] :is(input, textarea)::placeholder {
+  color: #96a6aa;
+}
+:root[data-theme="dark"]
+  :is(
+    small,
+    .muted,
+    code,
+    .experiment-number,
+    .page-heading p,
+    .eyebrow,
+    .section-heading p,
+    .author time,
+    .account-settings p,
+    .evidence-editor small,
+    .chart-links,
+    .reproduction-file small,
+    .editor-format span,
+    .editor-notice,
+    .preview-follow-controls small,
+    .preview-draft-note,
+    .editor-placeholder,
+    .commit-composer dt,
+    .editor-loading,
+    .source-diff p,
+    .compare-attribution,
+    .compare-result-heading p,
+    .compare-pdfs small,
+    .compare-patch .file-header,
+    .login-card p,
+    .native-table th,
+    th
+  ) {
+  color: var(--muted);
+}
+:root[data-theme="dark"]
+  :is(
+    .experiment-narrative h4,
+    .experiment-scripts h4,
+    .private-badge,
+    .thread-status,
+    .live-dot,
+    .branch-label,
+    .empty h3,
+    .chart-links a,
+    a.reproduction-file,
+    .thread-actions button,
+    .subtle,
+    .login-card .brand
+  ) {
+  color: var(--accent);
+}
+:root[data-theme="dark"] a:not(.button):not(.icon) {
+  color: var(--accent);
+}
+:root[data-theme="dark"]
+  :is(
+    .experiment-scripts details,
+    .merge-create,
+    .metric-chart,
+    .subsection-editor,
+    .reproduction-editor,
+    .reproduction-details pre,
+    .editor-import,
+    .paper-editor-overlay .manuscript-input.latex-input,
+    .source-diff pre,
+    .pdf-tools
+  ) {
+  background: var(--surface-soft);
+  border-color: var(--border);
+}
+:root[data-theme="dark"] :is(.paper-editor-overlay, .pdf-pages) {
+  background: #1b2226;
+  color: #e3e9e9;
+}
+:root[data-theme="dark"]
+  :is(
+    .experiment-scripts pre,
+    .tab-choices,
+    .script-editor,
+    .script-fields,
+    .merge-detail,
+    .merge-discussion,
+    .pdf-search,
+    .comment + .comment,
+    td,
+    th,
+    .task,
+    .pending-thread,
+    .evidence-editor,
+    .native-table-editor > fieldset,
+    .scripts-inputs,
+    .experiment-subsection,
+    .reproduction-details,
+    .reproduction-file,
+    .external-input,
+    .agent-row,
+    .source-diff,
+    .editor-branch-bar,
+    .editor-import,
+    .commit-composer dl,
+    .editor-writing .paper-title-input,
+    .editor-writing .editor-format,
+    .appearance-preferences
+  ) {
+  border-color: var(--border);
+}
+:root[data-theme="dark"]
+  :is(
+    .banner:not(.error),
+    .merge-approval,
+    .token,
+    .proposal-item.selected,
+    .history-row.chosen,
+    .editor-branch-bar,
+    .revision > span:first-child,
+    .compare-pdfs,
+    .compare-files button[aria-pressed="true"]
+  ) {
+  background: #263e39;
+  border-color: #4e7668;
+  color: #dceee8;
+}
+:root[data-theme="dark"] .primary {
+  background: #2e7566;
+  border-color: #579786;
+  color: #fff;
+}
+:root[data-theme="dark"] .primary:hover {
+  background: #368574;
+}
+:root[data-theme="dark"]
+  :is(
+    .icon,
+    .subtle,
+    .thread-actions button,
+    .preview-hit-target,
+    .revision > span:first-child select
+  ) {
+  background: transparent;
+}
+:root[data-theme="dark"] :is(.icon:hover, .preview-hit-target:hover) {
+  background: #ffffff0a;
+}
+:root[data-theme="dark"] .sidebar {
+  background: #142225;
+}
+:root[data-theme="dark"] :is(.sidebar nav button, .new-paper, .account) {
+  background: transparent;
+  color: #b5cac5;
+}
+:root[data-theme="dark"] :is(.sidebar nav button.active, .sidebar select) {
+  background: #2b4544;
+  color: #f0f6f3;
+  border-color: #4a6661;
+}
+:root[data-theme="dark"] .sidebar nav button:hover {
+  background: #213735;
+}
+:root[data-theme="dark"] :is(.count, .avatar, .bar-space) {
+  background: #364d47;
+  color: #c2dfd3;
+}
+:root[data-theme="dark"] .avatar.agent {
+  background: #433c57;
+  color: #d3c5f0;
+}
+:root[data-theme="dark"] :is(.tag, .preview-badge, .status-stale) {
+  background: #443b28;
+  color: #e3c688;
+}
+:root[data-theme="dark"] :is(.table-origin, .root-note) {
+  color: #e3c688;
+}
+:root[data-theme="dark"] :is(.conflict-card, .editor-stale) {
+  background: #333027;
+  border-color: #756347;
+}
+:root[data-theme="dark"] :is(.status-merged, .task-circle.done) {
+  background: #2c4938;
+  color: #b1dfbe;
+}
+:root[data-theme="dark"] .status-cancelled {
+  background: #3b4144;
+  color: #c4cdcf;
+}
+:root[data-theme="dark"]
+  :is(.error, .source-diff .removed, .compare-patch .removed) {
+  background: #482e30;
+  color: #ffc3bb;
+}
+:root[data-theme="dark"] .logout {
+  color: #efb8a9;
+}
+:root[data-theme="dark"] :is(.source-diff .added, .compare-patch .added) {
+  background: #294637;
+  color: #b6e8c6;
+}
+:root[data-theme="dark"] .compare-patch .hunk {
+  background: #293e51;
+  color: #beddf4;
+}
+:root[data-theme="dark"] .overlay {
+  background: #080d11bb;
+}
+:root[data-theme="dark"] .modal {
+  box-shadow: 0 20px 100px #0008;
+}
+:root[data-theme="dark"] .pdf-pages canvas {
+  box-shadow: 0 3px 16px #0005;
+}
+:root[data-theme="dark"] .login {
+  background: #1b2226;
+}
+/* Evidence figures retain their original colors; only manuscript canvases use
+   PDF.js reading colors. Downloads always serve the original artifact. */
+:root[data-theme="dark"] .chart-figure {
+  border-color: var(--border);
+}

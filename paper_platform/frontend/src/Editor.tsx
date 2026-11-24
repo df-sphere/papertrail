@@ -15,6 +15,7 @@ import { getDocument } from "pdfjs-dist";
 import type { Branch } from "./Review";
 import { editablePdfText, pageText } from "./manuscriptText";
 import { toLatex, sourceDiff, type Source } from "./latexSource";
+import { useSavedPreference } from "./useSavedPreference";
 import {
   hasManuscriptChanges,
   manuscriptProblem,
@@ -71,15 +72,18 @@ export function PaperEditor({
   close,
   committed,
 }: Props) {
+  function canSaveTo(value: string) {
+    return value === "master"
+      ? root
+      : branches.some((item) => item.name === value && item.can_edit === true);
+  }
   const [base, setBase] = useState<RecordData | null>(null),
     [branch, setBranch] = useState(initialBranch),
     [title, setTitle] = useState(""),
     [body, setBody] = useState(""),
     [mode, setMode] = useState<Source["format"]>("latex"),
     [description, setDescription] = useState("");
-  const [newBranch, setNewBranch] = useState(
-      !root && initialBranch === "master",
-    ),
+  const [newBranch, setNewBranch] = useState(!canSaveTo(initialBranch)),
     [name, setName] = useState(`draft/${username}-${Date.now().toString(36)}`);
   const [step, setStep] = useState<"edit" | "commit">("edit"),
     [note, setNote] = useState(""),
@@ -99,8 +103,9 @@ export function PaperEditor({
     [loadingText, setLoadingText] = useState(true),
     [showPreview, setShowPreview] = useState(false),
     [showDiff, setShowDiff] = useState(false),
-    [autoCompile, setAutoCompile] = useState(false),
     [compiling, setCompiling] = useState(false);
+  const [autoCompile, setAutoCompile, compilePreferenceFailed] =
+    useSavedPreference(username, "autoCompile");
   const [mapping, setMapping] = useState<SourcePage[]>([]),
     [activeLine, setActiveLine] = useState(1),
     [followEdits, setFollowEdits] = useState(true),
@@ -131,6 +136,7 @@ export function PaperEditor({
       description !== base.state.description ||
       body !== initialText.body);
   const protectedMaster = !root && branch === "master";
+  const protectedBranch = !canSaveTo(branch);
   const target = newBranch ? name : branch;
   const sourceProblem = manuscriptProblem(source);
   const destinationProblem = branchProblem(
@@ -157,8 +163,8 @@ export function PaperEditor({
   const commitProblem =
     sourceProblem ||
     destinationProblem ||
-    (protectedMaster && !newBranch
-      ? "Master is protected. Choose a new working branch."
+    (protectedBranch && !newBranch
+      ? "Choose a new branch or a branch you created to save content changes."
       : "") ||
     (stale && !newBranch
       ? "This branch changed. Compare the latest revision or choose a new branch."
@@ -206,7 +212,7 @@ export function PaperEditor({
       setBody(text.body);
       setMode(text.format);
       setInitialText(text);
-      setNewBranch(!root && value === "master");
+      setNewBranch(!canSaveTo(value));
       setNote("");
       setStep("edit");
       setStale(false);
@@ -468,6 +474,12 @@ export function PaperEditor({
                 />
                 Continuous preview · after 3 seconds idle
               </label>
+              {compilePreferenceFailed && (
+                <small role="alert">
+                  This browser could not save continuous preview. It will apply
+                  until you close the editor.
+                </small>
+              )}
               <button
                 disabled={
                   busy ||
@@ -618,9 +630,13 @@ export function PaperEditor({
             disabled={busy}
             onChange={(e) => setNewBranch(e.target.value === "new")}
           >
-            <option value="existing" disabled={protectedMaster}>
+            <option value="existing" disabled={protectedBranch}>
               {branch}
-              {protectedMaster ? " (root only)" : ""}
+              {protectedMaster
+                ? " (root only)"
+                : protectedBranch
+                  ? " (creator only)"
+                  : ""}
             </option>
             <option value="new">Create a new branch</option>
           </select>
@@ -650,6 +666,12 @@ export function PaperEditor({
         <p className="editor-notice">
           Master is protected. Save on a working branch, then ask root to merge
           your changes.
+        </p>
+      )}
+      {protectedBranch && !protectedMaster && (
+        <p className="editor-notice">
+          This branch belongs to another participant. Save your edits on a new
+          branch.
         </p>
       )}
       {stale && (

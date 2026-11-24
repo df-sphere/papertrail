@@ -397,8 +397,12 @@ export async function tableBrowserChecks({
         {
           branch,
           expected_head: before.id,
-          note: "Concurrent table review",
-          command: { type: "comment", body: "Review table while editor open" },
+          note: "Concurrent content edit",
+          command: {
+            type: "metadata",
+            title: before.state.title,
+            description: "Changed content while the table editor is open",
+          },
         },
         crypto.randomUUID(),
       );

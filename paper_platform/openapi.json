@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.8.0",
-    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints."
+    "version": "0.9.0",
+    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints. Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission."
   },
   "servers": [
     {
@@ -696,7 +696,8 @@
             "type": "string"
           },
           "expected_head": {
-            "type": "string"
+            "type": "string",
+            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
           },
           "note": {
             "type": "string"
@@ -742,7 +743,8 @@
             "default": "master"
           },
           "expected_head": {
-            "type": "string"
+            "type": "string",
+            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
           },
           "note": {
             "type": "string"
@@ -791,7 +793,8 @@
             "type": "string"
           },
           "expected_head": {
-            "type": "string"
+            "type": "string",
+            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
           },
           "new_branch": {
             "type": [
@@ -1113,6 +1116,38 @@
           "paper_id",
           "records",
           "artifacts"
+        ]
+      },
+      "Branch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "head": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "creator": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether this caller may change branch content, including membership and creator/root restrictions."
+          }
+        },
+        "required": [
+          "name",
+          "head",
+          "sequence",
+          "review",
+          "creator",
+          "can_edit"
         ]
       }
     }
@@ -1871,14 +1906,17 @@
     },
     "/papers/{paper_id}/branches/": {
       "get": {
-        "summary": "List reconstructed branch heads, including managed review branches",
+        "summary": "List branch heads, original creators and caller content permissions, including managed review branches",
         "responses": {
           "200": {
             "description": "Accepted result",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Branch"
+                  }
                 }
               }
             }
@@ -1901,7 +1939,7 @@
         }
       },
       "post": {
-        "summary": "Fork an official revision without changing its source branch",
+        "summary": "Fork an official revision as its new creator without changing the source branch",
         "responses": {
           "400": {
             "description": "Invalid data"

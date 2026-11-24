@@ -1,10 +1,10 @@
 PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
-Date: 2026-11-23
+Date: 2026-11-24
 Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
-Implementation baseline: application 0.8.0 (R07, shared comments with recipients).
-Source milestone: 0.8.0, Add reproducible experiment evidence and addressed comments,
-recorded at the user's request on top of 9f3a1bc (0.5.0).
+Implementation baseline: application 0.9.0 (R07, shared comments, branch ownership).
+Source milestone: 0.9.0, Add branch ownership and saved dark reading preferences,
+recorded at the user's request on top of 258d4a5 (0.8.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
 
 How to read this document
@@ -125,6 +125,30 @@ R03. Owners, members and agent subaccounts
   an agent identity and approving its project access may be separate steps (D03).
 - Resolve human-only versus agent merge/release authority (D01), and who can write
   to another person's working branch (D07).
+
+Branch ownership, 2026-11-24 — implemented and validated in 0.9.0:
+- User requires only a branch's creator to change its content; other paper
+  participants may add comments. Comments must remain committed with the complete
+  paper/experiment/chart/table state on that same branch.
+- Implemented: authorize commands by change type. Creator-only content changes;
+  participant comments/replies advance the same branch with their real author.
+  Record stable ownership at branch creation, never infer it from the most recent
+  commit's author or the authors of inherited history. Show the owner in the UI.
+- Enforce the policy on every content publication path and merge destination,
+  including paper edits, uploads, experiments, metadata, tabs and tasks. Preserve
+  root-only master content/final-merge rules and existing deletion restrictions.
+- Other editors can fork a branch to propose content changes under their own
+  ownership. A comment on someone's branch never grants content editing rights.
+- All commits are published locally by the centralized server, under its per-paper
+  lock. Preserve the latest discussions when an owner's save follows discussion-only
+  advances. Actual content changes, even later reverted, require conflict review.
+  New comments can also append after other discussions; resolution/deletion and
+  merge/fork requests remain strict about current heads. No rebasing/history rewrite.
+- Retain current master protection for every write, including comments. Agents
+  have separate creator identities and can create their own branches; no implicit
+  delegation from their owner. Root may merge to master or root-created branches,
+  and cannot overwrite another creator's branch content. Earlier optional questions
+  about broader agent/master permissions remain unapproved future decisions.
 
 R04. Agent integration through a documented MCP server
 - Expose human workflows through the same permission-checked API and MCP tools.
@@ -268,6 +292,18 @@ Status, 2026-11-23: IMPLEMENTED in 0.8.0 after approval and full validation.
   and live verification pass. Old comments retain their author labels and display
   General without rewriting archives. Inbox and agent execution remain deferred.
 
+R07 maintenance — saved comment visibility and compilation preferences
+Requested 2026-11-23; IMPLEMENTED as 0.8.0 maintenance. 37 units, 49 full browser
+scenarios and 3 preference scenarios pass; build and live assets verified.
+- Always show comments in the main-page controls opens experiment discussions
+  automatically; paper comments already render beside the manuscript.
+- Remember this option and the editor's three-second idle continuous compilation
+  checkbox for each username in the current browser. Initial defaults remain off.
+- Preferences apply across papers/branches and survive reload/editor reopening.
+  They are personal view settings, separate from committed paper/comment content.
+- Keep individual Discuss controls when automatic display is off, handle blocked
+  browser storage without crashing, and test account isolation and unchanged heads.
+
 R08. Dev workspaces and publication
 - Every human account has a Dev tab for running experiments. Agents need their
   own execution workspace rather than sharing an unrestricted writable checkout.
@@ -311,6 +347,13 @@ R12. Releases
   snapshot with its manuscript, experiment references and release notes (P06).
 
 R13. Dark mode
+Implemented and validated, 2026-11-24 — user requested Light/Dark in menu/preferences,
+gray paper with white text for reading, and restoration on the next login.
+Uses existing username-scoped browser preferences. Applies to paper and temporary
+compile preview; original page colors are available for inspecting embedded figures.
+Experiment figures/downloads retain original colors. System-following mode remains
+a suggestion outside this increment. All 39 frontend units, 55 browser scenarios
+and build pass; desktop/mobile and live verification preserve paper history.
 - Add a dark theme with readable editor text, diagnostics, diffs and chart labels.
 - Suggested detail: system/light/dark preference; keep paper PDF rendering legible
   without blindly inverting scientific figure colors.
@@ -348,7 +391,8 @@ New work or changed policy:
 - Current agent creation checks the human's paper access but does not implement
   the separate owner-approval workflow proposed in D03.
 - MCP, autonomous chat polling, general Dev execution, upstream synchronization,
-  release browsing, dark mode and the R14 personal inbox remain future work.
+  release browsing and the R14 personal inbox remain future work. R13 Light/Dark
+  mode is implemented and validated (2026-11-24).
 - Current canonical content is the append-only common archive. Private Git objects
   are a rebuildable index: trees contain workspace.json and manuscript source, but
   PDF/artifact bytes live separately, and branch heads are archive events.
@@ -584,12 +628,17 @@ comments? Recommendation: all published research decisions are visible project
 records; live operational chat does not silently become permanent public history.
 
 D07. Working branches and simultaneous work
-Can members/agents edit each other's branches? Who can finalize working-branch
-merges? Define branch ownership/protection, task claims and conflict review. Clarify
+2026-11-24: creator-only branch content and centralized append-only saves implemented
+under R03; 118 backend, 37 unit and 52 browser checks passed; live verified. Other
+participants comment on working branches; owner saves retain discussion-only
+advances. Master stays root-only, agents own their own branches, and root merge
+completion honors destination ownership. Broader delegation/master comments and
+task claims remain future decisions. Clarify
 how the no-deletion rule relates to private clone housekeeping; service policy
 cannot physically prevent someone altering files in a clone they control.
-Recommendation: explicit collaboration grants; no silent overwrites or auto-merges
-of scientific conclusions. Root/owners still cannot delete shared branches.
+Earlier suggestion of general collaboration grants is superseded by the requested
+creator-only content rule. No silent overwrites or auto-merges of scientific
+conclusions. Root/owners still cannot delete shared branches.
 
 D08. Bootstrap/import and excluded evidence
 Define acceptance for an initially empty repo and existing PDF-only manuscripts,
@@ -624,12 +673,14 @@ Shared comment recipient addressing followed in 0.8.0.
    execution/run lifecycle, evidence manifests, approved runners and selective
    publication. Keep large raw data off Git.
 6) Chat workers, releases and polish
-   Add durable polling/claims, scoped approvals, release browsing and dark mode.
+   Add durable polling/claims, scoped approvals and release browsing. Dark mode is
+   a completed, separately authorized maintenance increment.
    Draft recovery can be delivered earlier as a small independent improvement.
 
 These are proposed increments, not assigned application version numbers or dates.
-Current implemented application is 0.8.0. R07 was explicitly authorized; other
-sections and suggested additions are not automatically approved for implementation.
+Current implemented application is 0.9.0. R07, creator-owned branches and R13
+Light/Dark mode were explicitly authorized; other sections and suggested additions
+are not automatically approved for implementation.
 
 8. ACCEPTANCE CHECKLIST FOR THE FUTURE IMPLEMENTATION
 ====================================================
@@ -654,7 +705,8 @@ sections and suggested additions are not automatically approved for implementati
 [ ] Published claims point to confirmed experiment evidence and retained scripts.
 [ ] Release content/notes correspond to the selected confirmed revision.
 [ ] A restore test recovers content plus private security/operational state.
-[ ] Dark mode, keyboard navigation and status/error messages remain readable.
+[x] Light/Dark views and status/diff text remain readable on desktop/mobile; broader
+    keyboard/accessibility coverage remains part of future UI work.
 
 9. REFERENCES
 =============

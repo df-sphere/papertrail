@@ -28,8 +28,8 @@ class BranchTests(RuntimeMixin, SimpleTestCase):
     def change(self,branch,command,actor=None):
         return self.archive.publish(self.archive.head(branch)['id'],str(uuid4()),actor or self.actor,'Changed '+command['type'],command,branch=branch)
 
-    def fork(self,name,base=None):
-        return self.archive.fork(name,base or self.archive.head()['id'],'master',self.archive.head()['id'],self.actor,'Start independent review',str(uuid4()))
+    def fork(self,name,base=None,actor=None):
+        return self.archive.fork(name,base or self.archive.head()['id'],'master',self.archive.head()['id'],actor or self.actor,'Start independent review',str(uuid4()))
 
     def propose(self,source):
         record=self.reviews.create(source,'master',self.archive.head(source)['id'],self.archive.head()['id'],self.actor,'Review proposed changes',str(uuid4()))
@@ -122,7 +122,7 @@ class BranchTests(RuntimeMixin, SimpleTestCase):
 
     def test_deletion_and_resurrection_always_require_root_even_without_other_changes(self):
         r=self.change('master',{'type':'experiment','title':'Evidence','question':'Keep original record'})
-        ex=next(iter(r['state']['experiments']));self.fork('deleted')
+        ex=next(iter(r['state']['experiments']));self.fork('deleted',actor=self.root)
         self.change('deleted',{'type':'delete','kind':'experiment','id':ex,'reason':'Mistake'},self.root)
         p=self.propose('deleted');self.assertEqual(p['unresolved'],1)
         self.assertTrue(p['conflicts'][0]['root_required'])

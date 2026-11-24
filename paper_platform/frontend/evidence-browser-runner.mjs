@@ -16,13 +16,25 @@ import { chromium } from "playwright";
 import { evidenceBrowserChecks } from "./evidence-browser.mjs";
 import { collapseBrowserChecks } from "./collapse-browser.mjs";
 import { commentBrowserChecks } from "./comment-browser.mjs";
+import { preferenceBrowserChecks } from "./preference-browser.mjs";
+import { ownershipBrowserChecks } from "./ownership-browser.mjs";
+import { themeBrowserChecks } from "./theme-browser.mjs";
+const themeOnly = process.argv.includes("--theme-only");
+const ownershipOnly = process.argv.includes("--ownership-only");
 const collapseOnly = process.argv.includes("--collapse-only");
 const commentsOnly = process.argv.includes("--comments-only");
-const report = commentsOnly
-  ? "comments-browser-summary.json"
-  : collapseOnly
-    ? "collapse-browser-summary.json"
-    : "evidence-browser-summary.json";
+const preferencesOnly = process.argv.includes("--preferences-only");
+const report = themeOnly
+  ? "theme-browser-summary.json"
+  : ownershipOnly
+    ? "ownership-browser-summary.json"
+    : preferencesOnly
+      ? "preferences-browser-summary.json"
+      : commentsOnly
+        ? "comments-browser-summary.json"
+        : collapseOnly
+          ? "collapse-browser-summary.json"
+          : "evidence-browser-summary.json";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-chart-browser-"));
@@ -46,7 +58,11 @@ try {
   for (const args of [
     ["migrate", "--noinput"],
     ["seed_demo"],
-    ...(collapseOnly || commentsOnly
+    ...(collapseOnly ||
+    commentsOnly ||
+    preferencesOnly ||
+    ownershipOnly ||
+    themeOnly
       ? [["seed_chart_demo"], ["seed_table_demo"]]
       : []),
   ])
@@ -125,11 +141,17 @@ try {
     process.stdout.write("PASS " + label + "\n");
   }
   await (
-    commentsOnly
-      ? commentBrowserChecks
-      : collapseOnly
-        ? collapseBrowserChecks
-        : evidenceBrowserChecks
+    themeOnly
+      ? themeBrowserChecks
+      : ownershipOnly
+        ? ownershipBrowserChecks
+        : preferencesOnly
+          ? preferenceBrowserChecks
+          : commentsOnly
+            ? commentBrowserChecks
+            : collapseOnly
+              ? collapseBrowserChecks
+              : evidenceBrowserChecks
   )({
     page,
     api: alice.api,
@@ -140,6 +162,7 @@ try {
     app,
     runtime,
     python,
+    fixture,
   });
   assert.deepEqual(errors, []);
   writeFileSync(

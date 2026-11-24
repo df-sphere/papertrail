@@ -14,6 +14,8 @@ import { createServer } from "node:net";
 import assert from "node:assert/strict";
 import { sectionBrowserChecks } from "./section-browser.mjs";
 import { evidenceBrowserChecks } from "./evidence-browser.mjs";
+import { ownershipBrowserChecks } from "./ownership-browser.mjs";
+import { themeBrowserChecks } from "./theme-browser.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-browser-"));
@@ -147,6 +149,23 @@ try {
     assert.ok(r.ok(), JSON.stringify(value));
     return value;
   }
+  async function humanApi(path, method = "GET", data) {
+    if (path === `papers/${pid}/`)
+      path += `?branch=${encodeURIComponent(apiBranch)}`;
+    if (path === `papers/${pid}/changes/` && data && !data.branch)
+      data = { ...data, branch: apiBranch };
+    const csrf = (
+      await (await context.request.get(base + "/api/session/")).json()
+    ).csrf;
+    const response = await context.request.fetch(base + "/api/" + path, {
+      method,
+      data,
+      headers: { "X-CSRFToken": csrf, "Idempotency-Key": crypto.randomUUID() },
+    });
+    const result = await response.json();
+    assert.ok(response.ok(), JSON.stringify(result));
+    return result;
+  }
   async function forkUI(name) {
     await page
       .getByRole("button", { name: "Branch from this revision", exact: true })
@@ -228,35 +247,24 @@ try {
       .first()
       .waitFor();
   });
-  await check("stale draft retained and safely retried", async () => {
-    await page.getByLabel("Add a review note").fill("Keep my stale draft");
-    await agentComment("Concurrent agent note");
-    await page
-      .getByRole("button", { name: "Post comment", exact: true })
-      .click();
-    await page
-      .getByRole("alert")
-      .filter({ hasText: "The paper changed" })
-      .waitFor();
-    assert.equal(
-      await page.getByLabel("Add a review note").inputValue(),
-      "Keep my stale draft",
-    );
-    await page
-      .getByRole("button", { name: "Refresh snapshot", exact: true })
-      .click();
-    await page
-      .locator(".comment")
-      .getByText("Concurrent agent note", { exact: true })
-      .waitFor();
-    await page
-      .getByRole("button", { name: "Post comment", exact: true })
-      .click();
-    await page
-      .locator(".comment")
-      .getByText("Keep my stale draft", { exact: true })
-      .waitFor();
-  });
+  await check(
+    "concurrent comments append once without refresh or rebasing",
+    async () => {
+      await page.getByLabel("Add a review note").fill("Keep my stale draft");
+      await agentComment("Concurrent agent note");
+      await page
+        .getByRole("button", { name: "Post comment", exact: true })
+        .click();
+      await page
+        .locator(".comment")
+        .getByText("Concurrent agent note", { exact: true })
+        .waitFor();
+      await page
+        .locator(".comment")
+        .getByText("Keep my stale draft", { exact: true })
+        .waitFor();
+    },
+  );
   await check("PDF search finds extracted text", async () => {
     await page.getByLabel("Search manuscript").fill("sampling");
     await page.getByRole("button", { name: "Find", exact: true }).click();
@@ -1472,14 +1480,18 @@ Keep original evidence and record the review decision.
       await editor
         .getByLabel("Commit comment", { exact: true })
         .fill("Added a limitations paragraph");
-      const concurrent = await api(
+      const concurrent = await humanApi(
         `papers/${pid}/changes/`,
         "POST",
         {
           branch: "draft/manuscript-edit",
           expected_head: original.id,
-          note: "Agent adds evidence during editing",
-          command: { type: "comment", body: "Concurrent agent evidence" },
+          note: "Owner changes content in another session",
+          command: {
+            type: "metadata",
+            title: original.state.title,
+            description: "Concurrent content update",
+          },
         },
         crypto.randomUUID(),
       );
@@ -1754,10 +1766,17 @@ Keep original evidence and record the review decision.
       await page.setViewportSize({ width: 1500, height: 1100 });
     },
   );
-  await sectionBrowserChecks({ page, api, rootApi, pid, output, check });
+  await sectionBrowserChecks({
+    page,
+    api: humanApi,
+    rootApi,
+    pid,
+    output,
+    check,
+  });
   await evidenceBrowserChecks({
     page,
-    api,
+    api: humanApi,
     rootApi,
     pid,
     output,
@@ -1765,6 +1784,24 @@ Keep original evidence and record the review decision.
     app,
     runtime,
     python,
+  });
+  await ownershipBrowserChecks({
+    page,
+    api: humanApi,
+    rootApi,
+    pid,
+    output,
+    check,
+    sourceBranch: "draft/chart-evidence",
+  });
+  await themeBrowserChecks({
+    page,
+    api: humanApi,
+    pid,
+    fixture: credentials,
+    output,
+    check,
+    sourceBranch: "draft/chart-evidence",
   });
   assert.deepEqual(errors, [], "Browser console errors");
   writeFileSync(

@@ -34,7 +34,7 @@ export async function evidenceBrowserChecks({
   ]);
   const branch = "draft/chart-evidence";
   const master = await rootApi(`papers/${pid}/`);
-  await rootApi(`papers/${pid}/branches/`, "POST", {
+  await api(`papers/${pid}/branches/`, "POST", {
     name: branch,
     from_branch: "master",
     base_commit: master.id,
@@ -458,10 +458,11 @@ export async function evidenceBrowserChecks({
         {
           branch,
           expected_head: before.id,
-          note: "Concurrent review",
+          note: "Concurrent content edit",
           command: {
-            type: "comment",
-            body: "Review while the experiment editor is open",
+            type: "metadata",
+            title: before.state.title,
+            description: "Changed content while the experiment editor is open",
           },
         },
         crypto.randomUUID(),

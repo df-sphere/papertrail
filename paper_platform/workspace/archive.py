@@ -300,6 +300,9 @@ class Archive:
 
     def append(self, records, branch, parents, state, actor, note, request_id, command, **metadata):
         """Internal publication primitive; caller holds the paper lock."""
+        from .branch_policy import is_discussion_change, require_working_creator
+        if not is_discussion_change(command):
+            require_working_creator(records, branch, actor)
         note = text_value(note, 1000)
         request_id = uid(request_id)
         for artifact in state['artifacts'].values():
@@ -326,7 +329,14 @@ class Archive:
             parent = branch_heads(records).get(branch)
             if parent is None and records:
                 raise ArchiveError('Create the branch before publishing changes')
-            if expected != (parent['id'] if parent else None):
+            if parent:
+                from .branch_policy import is_discussion_change, require_working_creator, require_compatible_head
+                if not is_discussion_change(command):
+                    require_working_creator(records, branch, actor)
+                if command.get('type') in ('resolve', 'delete') and parent['id'] != expected:
+                    raise Conflict('The paper changed. Refresh and review your draft before retrying.')
+                require_compatible_head(records, parent, expected)
+            elif expected is not None:
                 raise Conflict('The paper changed. Refresh and review your draft before retrying.')
             state = copy.deepcopy(parent['state'] if parent else initial)
             if state is None:

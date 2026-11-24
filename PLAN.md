@@ -1,5 +1,94 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested source milestone — 0.9.0
+
+Purpose: record the user-approved application work in the source repository.
+
+- [x] Review completed branch ownership, saved preferences and dark reading work.
+- [x] Confirm existing validation and record the milestone documentation.
+- [x] Prepare the requested commit, excluding AGENTS.md and pending_paper.txt.
+
+Title: Add branch ownership and saved dark reading preferences; parent 258d4a5.
+No remote push requested. Application behavior and validation are unchanged.
+
+## 2026-11-24 — Saved dark reading mode — maintenance 0.9.0
+
+Purpose: add the requested menu/preferences theme selector and readable gray
+paper with light text, remembering the user's choice for the next login.
+
+- [x] Read instructions/history and inspect shared preferences/PDF rendering.
+- [x] Add per-username saved theme and original-page-colors reading option.
+- [x] Theme workspace, dialogs, editor, tables and diff views; recolor paper PDFs.
+- [x] Verify saved settings, actual PDF pixels, original figures and login restore.
+- [x] Run regressions, inspect desktop/mobile and verify the served assets.
+- [x] Update canonical history and continuation notes. No source commit requested.
+
+Uses the existing browser preference storage, independent of workspace commits.
+PDF.js reading colors cover the manuscript and temporary compile preview; original
+page colors are available for figure inspection. Evidence images keep their colors.
+Complete: 39 frontend units, 55 browser scenarios and production build pass. Tests
+exposed/fixed a logout-during-load busy-state race; mobile account/Theme selectors
+have explicit accessible names. Live assets and unchanged paper history verified
+on gnr-1:8766. No backend change or restart needed.
+
+## 2026-11-24 — Creator-owned branches and centralized commits — 0.9.0
+
+Purpose: enforce the approved creator-only content policy while retaining shared
+comment commits and avoiding rebasing for discussion-only advances.
+
+- [x] Resume after command-runner outage; user authorized continuation.
+- [x] Enforce creator identity across content routes and merge destinations.
+- [x] Preserve latest discussion state when the server appends an owner's save.
+- [x] Show creator and allowed content actions; allow forks for other editors.
+- [x] Add regressions: 118 backend tests, 37 units and production build pass.
+- [x] Complete 52 browser scenarios and refresh the running preview.
+- [x] Record final validation and continuation notes. No source commit requested.
+
+Master remains root-only for all writes. Agents retain separate creator identities;
+unanswered optional delegation/master-comment proposals do not expand permissions.
+Existing per-paper server lock serializes publication. Real content changes,
+including changed-then-reverted history, still require conflict review. Every
+accepted comment and save is a complete immutable workspace/Git snapshot.
+Live 0.9.0 verified on gnr-1:8766 with unchanged heads and working LaTeX preview.
+Stopped the existing duplicate on gnr-2 after a shared-runtime SQLite I/O error.
+Use one host for this SQLite preview. See SUMMARY.txt for validation details.
+
+## 2026-11-23 — Design branch ownership with shared comments — baseline 0.8.0
+
+Superseded by the authorized implementation above.
+
+Purpose: agree how creator-only content changes coexist with other participants'
+comments in one complete commit history per branch. No new version assigned.
+
+- [x] Inspect branch creation, actor identity, publication and stale-head checks.
+- [x] Record requested ownership and proposed content/discussion permissions.
+- [ ] Agree agent delegation, master comments and implementation scope.
+- [ ] Implement approved policy across write paths with history/permission tests.
+
+Current implementation protects master but permits editors to change other working
+branches. Proposed ownership comes from the creation event; comments remain real
+branch commits. Proposed handling of comment-only advances preserves new comments
+without accepting content conflicts. No application or runtime changes in this task.
+
+## 2026-11-23 — Remember comment visibility and compilation — maintenance 0.8.0
+
+Purpose: add a saved main-page option for visible experiment comments and retain
+the existing continuous-compilation checkbox between editor sessions.
+
+- [x] Inspect discussion/preview behavior and repository instructions.
+- [x] Add username-scoped browser preferences and an Always show comments option.
+- [x] Persist continuous compilation with its existing three-second idle behavior.
+- [x] Add preference unit tests; run units and build (37 tests pass).
+- [x] Validate browser persistence, account isolation, regressions and live assets.
+- [x] Update final history and continuation notes. No source commit requested.
+
+User did not answer the optional browser/account storage question; after time to
+reply, proceeded with the stated browser-per-username recommendation. Paper comments
+already render beside the manuscript. Preferences stay outside workspace commits.
+Complete: 37 units, 49 full browser scenarios and 3 preference scenarios pass;
+build, mobile inspection and live asset verification pass. No backend changes,
+server restart, live workspace writes or source commit.
+
 ## 2026-11-23 — Commit completed application milestone — application 0.8.0
 
 Purpose: record completed experiment evidence, tables and addressed comments at

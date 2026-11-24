@@ -1,5 +1,78 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested after user accepted dark mode:
+  Add branch ownership and saved dark reading preferences, parent 258d4a5.
+  Includes completed 0.9.0 and preceding saved preferences, tests and docs.
+  Existing validation retained (118 backend; final 39 units/55 browser/build).
+  Exclude user-owned AGENTS.md and pending_paper.txt. No remote push requested.
+  Earlier no-commit notes describe the state before this milestone.
+
+- 2026-11-24 COMPLETE dark reading mode, maintenance 0.9.0: user requested
+  menu/preferences Light/Dark, gray paper with light text, and next-login retention.
+  Added darkMode/originalPaperColors to existing username-scoped browser storage;
+  App controls theme.css and PDF.js pageColors for main/compiled manuscript views.
+  Menu Account & agents has Preferences/Theme. Original page colors is a saved
+  reader checkbox; experiment figures/download bytes keep their colors. Unit39
+  and build pass; all 55 full browser scenarios pass, including 3 theme checks.
+  Verified pixels, figure hashes, refresh/login, account isolation, compiled PDF
+  and mobile layout. Inspected dark screenshots. Browser suite exposed an existing
+  logout/load race: onLogout now invalidates generation and clears busy; deliberate
+  delayed refresh regression passes. Explicit Theme/mobile account aria-labels.
+  Live assets index-us-vLH2H.js/index-Ck5mCfen.css verified on gnr-1:8766, unchanged
+  seven heads and demo/charts c9d2ee4b8f9f. Reports browser-summary.json (55),
+  theme-browser-summary.json (3), dark-*.png and live-ownership-login-ice-gnr-1.
+  pace.gatech.edu.json under test-results. No backend changes/restart/source commit.
+  Preserve all prior uncommitted work and user-owned files; baseline 258d4a5.
+
+- 2026-11-24 COMPLETE 0.9.0: command runner recovered; user authorized work
+  via yes/continue and try again. branch_policy.py derives first named-branch actor,
+  enforces strict creator ID for content (including root and separate owner agents),
+  and walks history to accept only discussion-only advances. Checks run under the
+  archive lock; content routes preflight before blobs/compilation. Edit saves copy
+  latest head and append to it. Master and managed review restrictions preserved.
+  UI shows creator, disables nonowner content actions and defaults paper edits to
+  a new branch. All 118 backend, 37 units and 52 browser scenarios pass; build passes.
+  Nested runner sandbox caused false LaTeX cache errors; running tests
+  with approved host permissions passes. Previous design questions do not authorize
+  master discussion or owner-agent delegation. No source commit requested.
+  Live host is now login-ice-gnr-1:8766 (this session's host). Both -1 and -2 had
+  existing managed previews; refreshed both, but -2 returned SQLite disk I/O while
+  accessing the shared runtime concurrently. Stopped duplicate -2; use one host.
+  Live .runtime/check_branch_preview.py verifies schema 0.9.0, permissions, asset
+  bytes, current/historical/Git equality, temporary LaTeX build and unchanged heads.
+  demo/charts c9d2ee4b8f9f retained. Assets index-C-_7qnRj.js/index-7XEXsE4-.css.
+  Reports test-results/live-ownership-login-ice-gnr-1.pace.gatech.edu.json and
+  browser-summary.json (52).
+  Branch ownership screenshot inspected. Preserve pending preference changes and
+  user AGENTS.md/pending_paper.txt. Source baseline 258d4a5; no commit made.
+
+- 2026-11-23 SUPERSEDED branch ownership design: user wants creator-only content
+  changes, other members may comment, asks how this fits branch commits. Inspected
+  protect_branch/access/fork and edit/evidence publication: no working-branch owner
+  check exists; creation record has actor; all head advances currently stale edits.
+  Recommend stable creator ownership, command-type permission checks, same-branch
+  attributed comment commits/full snapshots and owner visible in UI. Proposed
+  narrow carry-forward of latest discussions when non-discussion content has not
+  changed, with real conflicts rejected. Not implemented or approved as a full
+  change yet. Async questions: owner's agents share access? non-root comments on
+  master? Recommendations yes to both; answers pending. Preserve deletion/merge
+  safeguards; do not infer broader root/agent override powers. R03/D07 and PLAN
+  updated. Prior preference work remains uncommitted, baseline 258d4a5.
+
+- 2026-11-23 COMPLETED maintenance 0.8.0: saved Always show comments checkbox
+  under branch/revision controls and continuous compilation preference. New
+  preferences.ts/useSavedPreference.ts use browser local storage by username;
+  both defaults false, preferences outside commits. Optional account-vs-browser
+  question unanswered; stated browser default used. Paper discussion already
+  visible; automatic option opens all experiment discussions, including custom
+  tabs. Three new units and three preference browser scenarios pass (37 units
+  total); build and all 49 existing browser scenarios pass. Live assets now
+  index-B240nkRV.js/index-7XEXsE4-.css, no restart, unchanged heads by verification.
+  Latest user branch state observed c9d2ee4b8f9f; task did not write live content.
+  Reports preferences-browser-summary.json, preferences-*.png, live-comments-check.
+  Mobile screenshot inspected; docs/history and whitespace checks complete.
+  Preserve user AGENTS.md and pending_paper.txt; no source commit authorized.
+
 - 2026-11-23 SOURCE MILESTONE 0.8.0: user requested commit of the completed work.
   Title: Add reproducible experiment evidence and addressed comments; parent
   9f3a1bc. Includes all pending 0.6.0–0.8.0 application work, fixtures, tests and

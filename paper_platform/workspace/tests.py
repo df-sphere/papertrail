@@ -52,7 +52,7 @@ class ArchiveTests(RuntimeMixin, SimpleTestCase):
         self.assertEqual(len(self.archive.head()['state']['threads']),1)
         self.assertFalse(list((self.archive.path/'commits').glob('.pending-*')))
 
-    def test_two_writers_conflict_then_keep_both_comments(self):
+    def test_two_writers_append_both_comments_without_rebasing(self):
         barrier=Barrier(2)
         def writer(body):
             barrier.wait()
@@ -60,9 +60,10 @@ class ArchiveTests(RuntimeMixin, SimpleTestCase):
             except Conflict: return None
         with ThreadPoolExecutor(max_workers=2) as pool:
             results=list(pool.map(writer,['Human note','Agent note']))
-        self.assertEqual(sum(x is not None for x in results),1)
-        kept=next(iter(self.archive.head()['state']['threads'].values()))['comments'][0]['body']
-        self.change({'type':'comment','body':'Agent note' if kept=='Human note' else 'Human note'})
+        self.assertEqual(sum(x is not None for x in results),2)
+        records = self.archive.records()
+        self.assertEqual(len(records), 3)
+        self.assertEqual(records[2]['parent'], records[1]['id'])
         bodies=[t['comments'][0]['body'] for t in self.archive.head()['state']['threads'].values()]
         self.assertCountEqual(bodies,['Human note','Agent note'])
 
@@ -149,12 +150,10 @@ class APITests(RuntimeMixin, TestCase):
     def post(self,command,client=None,head=None,key=None,branch='draft'):
         return (client or self.client).post(f'/api/papers/{self.pid}/changes/',{'branch':branch,'expected_head':head or Archive(self.pid).head(branch)['id'],'note':'Review change','command':command},format='json',HTTP_IDEMPOTENCY_KEY=key or str(uuid4()))
 
-    def test_human_agent_reply_same_record_and_stale_conflict(self):
+    def test_human_agent_reply_preserves_intervening_comments(self):
         human=self.post({'type':'comment','body':'Human question'})
         thread=next(iter(human.json()['state']['threads']))
-        stale=self.post({'type':'comment','thread_id':thread,'body':'Agent answer'},self.agent_client,head=self.initial['id'])
-        self.assertEqual(stale.status_code,409)
-        reply=self.post({'type':'comment','thread_id':thread,'body':'Agent answer','actor':{'label':'root'}},self.agent_client)
+        reply=self.post({'type':'comment','thread_id':thread,'body':'Agent answer','actor':{'label':'root'}},self.agent_client,head=self.initial['id'])
         self.assertEqual(reply.status_code,200,reply.content)
         comments=self.client.get(f'/api/papers/{self.pid}/?branch=draft').json()['state']['threads'][thread]['comments']
         self.assertEqual([x['actor']['label'] for x in comments],['Alice','ResearchAgent (Alice)'])
@@ -181,7 +180,11 @@ class APITests(RuntimeMixin, TestCase):
         self.assertEqual(self.post({'type':'metadata','title':'Rewrite'},reviewer).status_code,403)
         self.assertEqual(reviewer.post(f'/api/papers/{self.pid}/members/',{'username':'bob','role':'editor'},format='json').status_code,403)
         self.assertEqual(self.client.post(f'/api/papers/{self.pid}/members/',{'username':'bob','role':'editor'},format='json').status_code,200)
-        self.assertEqual(self.post({'type':'metadata','title':'Allowed'},reviewer).status_code,200)
+        self.assertEqual(self.post({'type':'metadata','title':'Other creator'},reviewer).status_code,403)
+        head = Archive(self.pid).head('draft')
+        fork = reviewer.post(f'/api/papers/{self.pid}/branches/', {'name': 'bob', 'from_branch': 'draft', 'base_commit': head['id'], 'expected_head': head['id'], 'note': 'Own edits'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(fork.status_code, 201, fork.content)
+        self.assertEqual(self.post({'type':'metadata','title':'Allowed'},reviewer,branch='bob').status_code,200)
 
     def test_only_human_root_tombstones(self):
         response=self.post({'type':'comment','body':'Retained evidence'})

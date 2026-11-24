@@ -126,6 +126,7 @@ class SectionArchiveTests(RuntimeMixin, SimpleTestCase):
         key = str(uuid4())
         first = self.change(command, key=key, head=head)
         self.assertEqual(self.change(command, key=key, head=head), first)
+        self.change({'type': 'metadata', 'title': 'Changed content'})
         with self.assertRaises(Conflict):
             self.change({**command, 'body': 'Stale'}, head=head)
         self.assertEqual(len(self.archive.head()['state']['threads']), 1)
@@ -213,7 +214,7 @@ class SectionAPITests(RuntimeMixin, TestCase):
         return (client or self.client).post(f'/api/papers/{self.pid}/changes/', {'branch': branch, 'expected_head': Archive(self.pid).head(branch)['id'], 'note': 'Review section', 'command': command}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
 
     def test_agent_and_human_comments_are_commits_in_the_same_snapshot(self):
-        r = self.post({'type': 'tab', 'title': 'Methods'}, self.agent)
+        r = self.post({'type': 'tab', 'title': 'Methods'})
         self.assertEqual(r.status_code, 200, r.content)
         tab_id = next(iter(r.json()['state']['tabs']))
         first = self.post({'type': 'comment', 'target': {'kind': 'tab', 'id': tab_id}, 'body': 'Human request'}).json()

@@ -1,4 +1,10 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -28,12 +34,14 @@ import {
 import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./style.css";
+import "./theme.css";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
 import type { EvidenceUpload } from "./evidence";
+import { useSavedPreference } from "./useSavedPreference";
 import {
   commentAuthor,
   recipientLabel,
@@ -189,10 +197,16 @@ function Pdf({
   url,
   navigation,
   preservePage = false,
+  darkMode,
+  originalColors,
+  setOriginalColors,
 }: {
   url: string;
   navigation?: PdfNavigation;
   preservePage?: boolean;
+  darkMode: boolean;
+  originalColors: boolean;
+  setOriginalColors: (value: boolean) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroll = useRef<HTMLDivElement>(null),
@@ -277,6 +291,10 @@ function Pdf({
         render = p.render({
           canvas: c,
           viewport,
+          pageColors:
+            darkMode && !originalColors
+              ? { background: "#303438", foreground: "#edf0f2" }
+              : undefined,
           transform:
             devicePixelRatio === 1
               ? undefined
@@ -292,7 +310,7 @@ function Pdf({
       live = false;
       render?.cancel();
     };
-  }, [doc, page, zoom]);
+  }, [doc, page, zoom, darkMode, originalColors]);
   async function search() {
     if (!doc || !query.trim()) return;
     setSearchResult("Searching…");
@@ -352,6 +370,16 @@ function Pdf({
             </option>
           ))}
         </select>
+        {darkMode && (
+          <label className="checkbox-label pdf-colors">
+            <input
+              type="checkbox"
+              checked={originalColors}
+              onChange={(e) => setOriginalColors(e.target.checked)}
+            />
+            Original page colors
+          </label>
+        )}
         <a
           href={url}
           download="manuscript.pdf"
@@ -613,6 +641,20 @@ function App() {
       id: "paper",
     }),
     [newer, setNewer] = useState(false);
+  const [alwaysShowComments, setAlwaysShowComments, commentsPreferenceFailed] =
+    useSavedPreference(session?.user?.username || "", "alwaysShowComments");
+  const [darkMode, setDarkMode, themePreferenceFailed] = useSavedPreference(
+    session?.user?.username || "",
+    "darkMode",
+  );
+  const [
+    originalPaperColors,
+    setOriginalPaperColors,
+    paperColorsPreferenceFailed,
+  ] = useSavedPreference(session?.user?.username || "", "originalPaperColors");
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+  }, [darkMode]);
   // Never render an old branch/revision while the next snapshot is loading.
   const record =
     loadedRecord?.paper_id === paperId &&
@@ -768,7 +810,8 @@ function App() {
     protectedMaster = branch === "master" && !session?.user?.root,
     readonly = historical || busy || protectedMaster,
     canEdit = role === "owner" || role === "editor",
-    canWrite = canEdit && !protectedMaster;
+    currentBranch = branches.find((item) => item.name === branch),
+    canWrite = canEdit && currentBranch?.can_edit === true;
   const state = record?.state,
     sectionTabs = orderedTabs(state?.tabs),
     currentTab = visibleTab(tab, state?.tabs),
@@ -864,7 +907,8 @@ function App() {
         <div className="section-heading">
           <h3>{tabLabel} discussion</h3>
         </div>
-        {target.kind === "experiment" || target.kind === "task" ? (
+        {!alwaysShowComments &&
+        (target.kind === "experiment" || target.kind === "task") ? (
           <button onClick={() => setTarget(at)}>
             <MessageSquare size={16} />
             Discuss this tab
@@ -1032,12 +1076,13 @@ function App() {
         </div>
         <button
           className="account"
+          aria-label="Account & agents · Preferences"
           onClick={() => setModal("Account & agents")}
         >
           <span className="avatar">{session.user.label[0]}</span>
           <div>
             <strong>{session.user.label}</strong>
-            <small>Account & agents</small>
+            <small>Account & agents · Preferences</small>
           </div>
           <Settings size={17} />
         </button>
@@ -1113,6 +1158,13 @@ function App() {
                 ))}
             </select>
             {record && <code>{record.id.slice(0, 8)}</code>}
+            {currentBranch?.creator &&
+              !currentBranch.review &&
+              branch !== "master" && (
+                <span className="branch-creator">
+                  Branch creator: {commentAuthor(currentBranch.creator)}
+                </span>
+              )}
             {record && (
               <button onClick={() => setComparing(true)} disabled={busy}>
                 <FileDiff size={15} /> Git diff
@@ -1130,6 +1182,27 @@ function App() {
               <span className="muted">Saved {when(record.created_at)}</span>
             )}
           </div>
+          {record && (
+            <div className="workspace-preferences">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={alwaysShowComments}
+                  onChange={(e) => setAlwaysShowComments(e.target.checked)}
+                />
+                Always show comments
+              </label>
+              <small className="muted">
+                Remember this setting in this browser.
+              </small>
+              {commentsPreferenceFailed && (
+                <small role="alert">
+                  This browser could not save the setting. It will apply until
+                  you reload.
+                </small>
+              )}
+            </div>
+          )}
         </div>
         {error && (
           <div className="banner error" role="alert">
@@ -1184,6 +1257,24 @@ function App() {
             )}
           </div>
         )}
+        {!historical &&
+          !protectedMaster &&
+          branch !== "master" &&
+          !reviewDraft &&
+          currentBranch &&
+          !canWrite && (
+            <div className="banner">
+              <span>
+                Content changes belong to this branch's creator. You can add
+                comments and replies.
+              </span>
+              {canEdit && (
+                <button onClick={() => setModal("Create branch")}>
+                  Create your own branch
+                </button>
+              )}
+            </div>
+          )}
         {!paperId ? (
           <Empty title="Create your first paper">
             <button className="primary" onClick={() => setModal("New paper")}>
@@ -1230,6 +1321,9 @@ function App() {
                   {state.manuscript ? (
                     <Pdf
                       url={`/api/papers/${paperId}/artifacts/${state.manuscript.sha256}/`}
+                      darkMode={darkMode}
+                      originalColors={originalPaperColors}
+                      setOriginalColors={setOriginalPaperColors}
                     />
                   ) : (
                     <Empty title="A place for your manuscript">
@@ -1333,7 +1427,7 @@ function App() {
                         paperId={paperId}
                         experiment={ex}
                         tabs={sectionTabs}
-                        editable={canEdit && !readonly}
+                        editable={canWrite && !readonly}
                         edit={() => {
                           setExperimentId(ex.id);
                           setModal("Edit experiment");
@@ -1342,12 +1436,13 @@ function App() {
                           setTarget({ kind: "experiment", id: ex.id })
                         }
                         discussion={
-                          target.kind === "experiment" && target.id === ex.id
+                          alwaysShowComments ||
+                          (target.kind === "experiment" && target.id === ex.id)
                             ? discussion({ kind: "experiment", id: ex.id })
                             : null
                         }
                         remove={
-                          session.user?.root && !readonly
+                          session.user?.root && canWrite && !readonly
                             ? () => {
                                 const reason = window.prompt(
                                   "Reason for deleting this experiment (retained in history):",
@@ -1411,7 +1506,7 @@ function App() {
                         <select
                           aria-label={`Status: ${t.title}`}
                           value={t.status}
-                          disabled={readonly || !canEdit}
+                          disabled={readonly || !canWrite}
                           onChange={(e) =>
                             void save(
                               {
@@ -1524,7 +1619,14 @@ function App() {
           request={api}
           close={() => setEditing(false)}
           renderPdf={(url, navigation) => (
-            <Pdf url={url} navigation={navigation} preservePage />
+            <Pdf
+              url={url}
+              navigation={navigation}
+              preservePage
+              darkMode={darkMode}
+              originalColors={originalPaperColors}
+              setOriginalColors={setOriginalPaperColors}
+            />
           )}
           preview={async (body) => {
             const response = await fetch(
@@ -1568,10 +1670,19 @@ function App() {
           {modal === "Account & agents" ? (
             <Account
               paperId={paperId}
+              darkMode={darkMode}
+              setDarkMode={setDarkMode}
+              preferenceFailed={
+                themePreferenceFailed || paperColorsPreferenceFailed
+              }
               owner={role === "owner"}
               onError={setError}
               onLogout={async () => {
                 await api("logout/", "POST", {});
+                // Discard pending workspace loads and their busy state before
+                // showing the next login form.
+                generation.current++;
+                setBusy(false);
                 setPaperId("");
                 setBranch("master");
                 setSelected("");
@@ -1776,12 +1887,18 @@ function App() {
 
 function Account({
   paperId,
+  darkMode,
+  setDarkMode,
+  preferenceFailed,
   owner,
   onError,
   onLogout,
   onUpdated,
 }: {
   paperId: string;
+  darkMode: boolean;
+  setDarkMode: (value: boolean) => void;
+  preferenceFailed: boolean;
   owner: boolean;
   onError: (e: string) => void;
   onLogout: () => Promise<void>;
@@ -1807,6 +1924,37 @@ function Account({
   }
   return (
     <div className="account-settings">
+      <section
+        className="appearance-preferences"
+        aria-labelledby="preferences-heading"
+      >
+        <h3 id="preferences-heading">Preferences</h3>
+        <label>
+          Theme
+          <select
+            aria-label="Theme"
+            value={darkMode ? "dark" : "light"}
+            onChange={(e) => setDarkMode(e.target.value === "dark")}
+          >
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <p>
+          Saved for your username in this browser and restored the next time you
+          sign in.
+        </p>
+        <small>
+          Dark mode uses soft white text on gray paper. Select Original page
+          colors in the reader when you need to inspect a figure's colors.
+        </small>
+        {preferenceFailed && (
+          <p role="status">
+            Browser storage is unavailable. This choice will last for this
+            session only.
+          </p>
+        )}
+      </section>
       <h3>Your agents</h3>
       <p>
         Each agent acts as its owner within its assigned papers. Tokens expire

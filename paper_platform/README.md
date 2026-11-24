@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.8.0
+# Papertrail — local paper collaboration, 0.9.0
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -24,6 +24,8 @@ Repeated starts reuse the running `papertrail-preview` session. `-stop` stops
 that session on this host and preserves papers, accounts and credentials;
 repeated stops are safe. An occupied port without that session produces an error
 and leaves the other service alone. Startup does not install, build or seed data.
+Run this SQLite preview on one host at a time. If changing login hosts, stop the
+old host's preview before starting another against the shared runtime directory.
 
 For a fresh checkout, prepare the demo once before starting:
 
@@ -132,8 +134,9 @@ an embedded PDF scripting manager.
   retained snapshots. An agent owned by root cannot delete content.
 
 The interface polls activity every ten seconds and offers **Load latest** when
-new work arrives. A stale write returns HTTP 409 and preserves the comment draft.
-Review the new snapshot before retrying. History is read-only. A workspace title
+new work arrives. Comment additions and content saves preserve intervening
+discussion-only commits automatically. Concurrent content changes return HTTP 409
+and preserve the draft for review. History is read-only. A workspace title
 edit changes metadata; it does not rewrite the words printed inside a PDF.
 
 The experiments form accepts optional measurement JSON, with an example in the
@@ -260,7 +263,28 @@ The example is published once, retains prior experiments and edits, and leaves
 master unchanged. Save, diff, historical views, exports and merges retain the
 table, original CSV, figures and reproduction metadata in one workspace state.
 
+## Reading theme and preferences
+
+Open your account menu at the bottom of the sidebar, then choose **Preferences →
+Theme → Dark**. The workspace, comments, tables, editor and diffs use dark surfaces.
+The paper and temporary compile preview show soft white text on dark gray pages.
+Choose **Light** to return to the original appearance.
+
+Theme and **Original page colors** are saved for your username in this browser and
+restored after refresh or your next login. They are independent of paper commits
+and other users' preferences. In dark mode, **Original page colors** in the PDF
+toolbar restores the original page when inspecting embedded figures; manuscript
+reading colors otherwise also recolor their content. Experiment figure previews
+and downloaded PDFs always retain their original colors. Clearing browser storage
+or using another browser starts with the default Light setting.
+
 ## Discussions and revision selection
+
+Enable **Always show comments** below the branch/revision controls to open every
+experiment discussion automatically, including experiments in custom tabs. Paper
+comments are already visible beside the manuscript. Turning the option off returns
+experiments to the individual **Discuss** controls. The preference is remembered
+for your username in this browser and applies across papers and branches.
 
 Each custom tab and the built-in Experiments, Pending and History tabs has its own
 discussion. **Discuss** on an experiment or task opens that item's discussion;
@@ -320,6 +344,13 @@ increment; it is not part of this release.
 
 ## Edit, then commit
 
+The editor remembers **Continuous preview · after 3 seconds idle** for your
+username in this browser, including when you close/reopen it or refresh the page.
+Both preference switches default off until enabled. Preferences change only your
+view; they do not create workspace commits or alter historical content. Browser
+storage must be available to retain them across visits; other browsers have their
+own settings.
+
 Click **Edit paper** next to the manuscript. Choose **Edit branch** to load an
 existing branch. **Save changes to** lets you use that branch or create a new one.
 For non-root users, editing from master requires a working branch. Changing the
@@ -371,7 +402,8 @@ matching PDF, author and comment as one revision. A new branch is created in tha
 same operation, so cancelling or a failed save cannot leave an empty branch.
 Draft text lives in the open editor; navigating away warns about unsaved work.
 
-If the selected branch advanced, the draft remains available. Save to a new branch
+If only discussion changed, saving appends to the latest head with those comments
+intact. If content changed, the draft remains available. Save to a new branch
 from its original base, or **Compare latest revision** and explicitly review the
 newer paper before applying the draft over it. This does not automatically combine
 concurrent manuscript edits. Retrying an identical request does not duplicate a
@@ -446,10 +478,29 @@ and truncation indicators. Agents can use:
 python paper_platform/agent_client.py diff PAPER_UUID FROM_RECORD_ID TO_RECORD_ID
 ```
 
-## Protected master and root review
+## Branch creators, centralized saves and root review
+
+Every working branch belongs to the human or agent that created it. Only that
+identity may change its paper, experiments, charts, tables, tabs, tasks or metadata.
+The branch creator appears beside the revision selector. Other members can add
+comments and replies; editors can use **Create your own branch** to propose content
+changes. **Edit paper** on someone else's branch defaults to saving a new branch.
+Agents have separate identities: an owner's agent creates its own working branch.
+Root does not override another creator's content permissions on working branches.
+
+The application server publishes all Git commits locally under one lock per paper.
+Comments are ordinary attributed commits on the same branch, each with the entire
+workspace snapshot. They never transfer branch ownership. If Alice starts editing
+at commit A and Bob adds a comment at B, Alice's save becomes C with B as its parent
+and Bob's comment intact. Users do not rebase or rewrite history. If any intervening
+commit changes content, saving requires explicit conflict review, even if that
+content was later reverted. Resolution/deletion and merge/fork operations still
+require current heads. Existing branch ownership derives from its first retained
+record on that named branch; inherited commits do not determine its creator.
 
 Only the human application account **root** can append commits to `master` or
-complete a merge into any branch. This applies to comments, task/metadata changes,
+complete a merge; its destination must be master or a root-created working branch.
+Master protection applies to comments, task/metadata changes,
 manuscript uploads and editor saves. Paper owners and agents, including agents
 owned by root, have no bypass. They work on non-master branches and submit merge
 reviews. Existing histories are preserved, including commits created before this
@@ -519,7 +570,7 @@ python3 paper_platform/agent_client.py activity PAPER_UUID --after 0
 ```
 
 Replace `PAPER_UUID` with an accessible paper ID and `draft/analysis` with a working
-branch created through the website or the fork endpoint below. Copy its current `id` from the
+branch created by that same agent through the fork endpoint below. Copy its current `id` from the
 `get` response into a local `comment.json` envelope:
 
 ```json
@@ -702,6 +753,7 @@ bash paper_platform/dev.sh browser
 bash paper_platform/dev.sh browser-evidence  # focused chart workflow checks
 bash paper_platform/dev.sh browser-collapse # repeated expand/collapse size checks
 bash paper_platform/dev.sh browser-comments # recipients, shared visibility and history
+bash paper_platform/dev.sh browser-preferences # saved comment/compile options and account isolation
 bash paper_platform/dev.sh audit
 ```
 
@@ -717,7 +769,26 @@ branch creation, saved conflict decisions, stale review recomputation, reviewed
 completion, restoring an old snapshot, and a 390-pixel mobile viewport. Screenshots
 and a summary are in `test-results/`.
 Browser tests create and remove their own synthetic temporary runtime.
-Version 0.8.0 validation: **109 backend tests, 34 frontend unit tests, 49 full Chromium
+Saved-preference maintenance validation: **37 frontend unit tests, 49 full browser
+scenarios and 3 preference scenarios pass**. The focused checks verify reload,
+editor reopening, enabling/disabling continuous preview, real compilation after
+idle, separate users in the same browser, mobile layout and unchanged history.
+Report: `test-results/preferences-browser-summary.json`.
+Dark-mode maintenance validation: **39 frontend unit tests and 55 full Chromium
+scenarios pass**, including three theme scenarios. These check actual rendered PDF
+colors, unchanged experiment figures, refresh and next-login persistence, account
+isolation, logout during a pending load, compiled previews and mobile preferences.
+Run `bash paper_platform/dev.sh browser-theme` for the focused checks. Reports:
+`test-results/theme-browser-summary.json` and `dark-*.png`; live assets verified.
+
+Branch-ownership 0.9.0 validation: **118 backend tests, 37 frontend unit tests and 52 Chromium
+scenarios**, plus TypeScript/Vite build and live preview verification. Ownership
+checks cover all content routes and merge destinations; concurrency tests preserve
+comments, manuscript, charts and tables in the exact Git snapshot. Browser checks
+cover creator controls, personal forks and saves while comments arrive. Run the
+three focused ownership scenarios with `bash paper_platform/dev.sh browser-ownership`.
+
+Previous version 0.8.0 validation: **109 backend tests, 34 frontend unit tests, 49 full Chromium
 scenarios and 4 focused comment scenarios pass** (2026-11-23), including existing
 editor/branch/diff regressions. Comment checks cover username/agent attribution,
 recipient validation, shared visibility, stale and revoked recipients, mobile

@@ -193,8 +193,9 @@ def commit_experiment(archive, branch, expected, actor, note, request_id, experi
         if retried:
             return retried
         parent = archive.head(branch, records)
-        if parent['id'] != expected:
-            raise Conflict('The paper changed. Your experiment draft is retained; review the latest revision before retrying.')
+        from .branch_policy import require_working_creator, require_compatible_head
+        require_working_creator(records, branch, actor)
+        require_compatible_head(records, parent, expected)
         state = copy.deepcopy(parent['state'])
         for key, (_, metadata) in decoded.items():
             existing = state['artifacts'].get(key)

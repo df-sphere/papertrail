@@ -119,9 +119,13 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
         if new_branch is not None:
             if target in branch_heads(records):
                 raise Conflict('Branch name already exists; choose a new name')
-        elif head['id'] != expected:
-            raise Conflict('This branch changed while you were editing. Compare the latest revision or save your draft on a new branch.')
-        state = copy.deepcopy(base['state'])
+            parent = base
+        else:
+            from .branch_policy import require_working_creator, require_compatible_head
+            require_working_creator(records, branch, actor)
+            require_compatible_head(records, head, expected)
+            parent = head
+        state = copy.deepcopy(parent['state'])
         if (state.get('manuscript') or {}).get('source') == source and state['title'] == source['title'] and state['description'] == description:
             raise ArchiveError('There are no paper changes to commit')
         data = render_pdf(source, state['synthetic'])
@@ -134,4 +138,4 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
         state['title'], state['description'], state['manuscript'] = source['title'], description, artifact
         state['artifacts'][digest] = artifact
         metadata = {'fork': {'base_commit': base['id'], 'from_branch': branch, 'source_head': head['id']}} if new_branch is not None else {}
-        return archive.append(records, target, [base['id']], state, actor, note, request_id, command, **metadata)
+        return archive.append(records, target, [parent['id']], state, actor, note, request_id, command, **metadata)

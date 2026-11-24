@@ -96,7 +96,9 @@ class EditingTests(RuntimeMixin, TestCase):
 
     def test_stale_existing_branch_rejected_and_draft_can_fork_original_revision(self):
         first=self.edit().json();doc={**self.source,'body':'A second independent draft.'}
-        changed=self.agents[0].post(self.url+'changes/',{'branch':first['branch'],'expected_head':first['id'],'note':'New review comment','command':{'type':'comment','body':'New evidence'}},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4())).json()
+        changed_response=self.client.post(self.url+'changes/',{'branch':first['branch'],'expected_head':first['id'],'note':'New content','command':{'type':'metadata','title':first['state']['title'],'description':'New evidence'}},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(changed_response.status_code,200,changed_response.content)
+        changed=changed_response.json()
         stale=self.edit(branch=first['branch'],expected_head=first['id'],new_branch=None,document=doc)
         self.assertEqual(stale.status_code,409);self.assertEqual(self.archive.head(first['branch'])['id'],changed['id'])
         fork=self.edit(branch=first['branch'],expected_head=first['id'],new_branch='draft/saved-stale',document=doc)
@@ -196,8 +198,8 @@ class EditingTests(RuntimeMixin, TestCase):
         # Includes direct agent/API calls, root-owned agents and human root/master.
         for client, branch, head, new_branch in (
             (self.client, 'draft/alice', saved['id'], None),
-            (self.agents[0], 'draft/alice', saved['id'], None),
-            (self.agents[1], 'draft/alice', saved['id'], None),
+            (self.agents[0], 'draft/alice', saved['id'], 'draft/invalid-agent'),
+            (self.agents[1], 'draft/alice', saved['id'], 'draft/invalid-root-agent'),
             (self.root_client, 'master', self.initial['id'], None),
             (self.client, 'master', self.initial['id'], 'draft/invalid'),
         ):

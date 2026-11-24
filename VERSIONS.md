@@ -1,5 +1,34 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested 0.9.0 commit, titled
+Add branch ownership and saved dark reading preferences, records creator-owned
+branches, centralized saves, saved comment/compile choices and dark reading on
+top of 258d4a5. Includes the completed maintenance work and validation below.
+
+Maintenance — 2026-11-24, application remains 0.9.0: saved Light/Dark under
+Account & agents → Preferences, with gray manuscript/compile-preview pages and
+soft white text. Original page colors is also remembered; experiment figures and
+downloads retain their colors. Theme is restored on next login per username in
+the same browser. Fixed logout during a pending workspace load leaving Sign in
+disabled; account preferences remain accessible on mobile. All 39 frontend units,
+55 browser scenarios and build pass; visual/live checks preserve paper history.
+No backend changes, restart or source commit.
+
+- 0.9.0 — 2026-11-24: Working-branch content belongs to its original creator;
+  other members add attributed discussion commits. Centralized owner saves retain
+  intervening discussion-only changes without rebasing; real content conflicts
+  still require review. Full snapshots, stable ownership, separate agent identities
+  and root-only master preserved. UI displays creator and offers a personal fork.
+  118 backend tests, 37 units, 52 browser scenarios and production build pass.
+  Live preview verified on gnr-1:8766; duplicate gnr-2 preview stopped. No source
+  commit requested. Existing saved browser preferences included in working tree.
+
+Maintenance — 2026-11-23, application remains 0.8.0: Always show comments opens
+experiment discussions automatically. This option and three-second idle continuous
+compilation are saved per username in the browser, independently of workspace
+commits. All 37 unit tests, 49 full browser scenarios, 3 preference scenarios and
+build pass; mobile layout and live assets verified. No source commit yet.
+
 Source milestone — 2026-11-23: user-requested 0.8.0 commit, titled
 Add reproducible experiment evidence and addressed comments, records the completed
 0.6.0–0.8.0 work on top of 9f3a1bc. Validation is unchanged from the 0.8.0 entry.

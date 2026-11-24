@@ -12,6 +12,15 @@ export type Branch = {
   head: string;
   sequence: number;
   review: boolean;
+  creator?: {
+    id: string;
+    kind: string;
+    label: string;
+    username?: string;
+    name?: string;
+    owner_username?: string;
+  };
+  can_edit?: boolean;
 };
 export type Proposal = {
   id: string;
@@ -400,50 +409,64 @@ export function MergePanel({
               }}
             />
           ))}
-          {detail.status === "open" && owner && (
-            <form
-              className="merge-approval"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void mutate("complete").catch(() => {});
-              }}
-            >
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={busy}
-                  onChange={(e) => setConfirmed(e.target.checked)}
-                />
-                I reviewed the combined workspace, selected evidence, and
-                conflict decisions.
-              </label>
-              <label>
-                Merge note
-                <input
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  required
-                  maxLength={1000}
-                />
-              </label>
-              <button
-                className="primary"
-                disabled={busy || !confirmed || detail.unresolved > 0}
+          {detail.status === "open" &&
+            owner &&
+            branches.some(
+              (item) => item.name === detail.target_branch && item.can_edit,
+            ) && (
+              <form
+                className="merge-approval"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void mutate("complete").catch(() => {});
+                }}
               >
-                <GitMerge size={16} /> Merge into {detail.target_branch}
-              </button>
-              <small>
-                This records root's review. Experimental results remain
-                unverified.
-              </small>
-            </form>
-          )}
+                <label className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    disabled={busy}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                  />
+                  I reviewed the combined workspace, selected evidence, and
+                  conflict decisions.
+                </label>
+                <label>
+                  Merge note
+                  <input
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    required
+                    maxLength={1000}
+                  />
+                </label>
+                <button
+                  className="primary"
+                  disabled={busy || !confirmed || detail.unresolved > 0}
+                >
+                  <GitMerge size={16} /> Merge into {detail.target_branch}
+                </button>
+                <small>
+                  This records root's review. Experimental results remain
+                  unverified.
+                </small>
+              </form>
+            )}
           {detail.status === "open" && !owner && (
             <p className="muted">
               Only the human root account can complete this merge.
             </p>
           )}
+          {detail.status === "open" &&
+            owner &&
+            !branches.some(
+              (item) => item.name === detail.target_branch && item.can_edit,
+            ) && (
+              <p className="muted">
+                Only the creator can change this destination branch. Root can
+                merge proposals into master or a root-created branch.
+              </p>
+            )}
           <div className="merge-discussion">
             <h3>
               <MessageSquare size={15} /> Review discussion
