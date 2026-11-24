@@ -14,7 +14,31 @@ from django.utils import timezone
 
 from .archive import Archive, ArchiveError, Conflict, branch_heads, canonical, fingerprint, initial_state, uid
 from .models import Membership, PaperUpstream
-from .upstream import BACKUP_REF, PushError, configure, repository_command, validate_url
+from .upstream import BACKUP_REF, DISCUSSION_REF, PushError, configure, repository_command, validate_url
+
+
+def read_discussions(repo, records):
+    from .discussions import validate_export
+    files, total = {}, 0
+    for entry in repository_command(repo, 'ls-tree', '-r', '-l', '-z', DISCUSSION_REF).split(b'\0'):
+        if not entry: continue
+        metadata, path = entry.split(b'\t', 1)
+        mode, kind, digest, size = metadata.split()
+        path = path.decode('utf-8')
+        total += int(size)
+        if (mode != b'100644' or kind != b'blob' or path in files or int(size) > 12*1024*1024 or total > 512*1024*1024
+                or (path != 'discussion.json' and not re.fullmatch(r'events/\d{12}-[a-f0-9-]{36}\.json', path))):
+            raise ArchiveError('Invalid or oversized discussion backup.')
+        files[path] = json.loads(repository_command(repo, 'cat-file', 'blob', digest.decode()))
+    manifest = files.pop('discussion.json')
+    if manifest != {'schema':1, 'paper_id':records[0]['paper_id']}:
+        raise ArchiveError('Invalid discussion backup manifest.')
+    values = []
+    for path, value in sorted(files.items()):
+        if path != f'events/{len(values)+1:012d}-{value["id"]}.json':
+            raise ArchiveError('Invalid discussion event filename.')
+        values.append(value)
+    return validate_export({**manifest, 'events':values}, records)
 
 INVALID_FORMAT = 'This repository is not a valid Papertrail repository. Choose an empty repository or update it to the Papertrail format and try again.'
 
@@ -83,13 +107,15 @@ def read_repository(repo):
             raise ValueError('Archive artifacts differ from the retained records')
         heads = branch_heads(records)
         expected = {'refs/heads/' + name: record['git_commit'] for name, record in heads.items()}
-        actual = {name: sha for name, sha in refs.items() if name.startswith('refs/heads/') and name != BACKUP_REF}
+        actual = {name: sha for name, sha in refs.items() if name.startswith('refs/heads/') and name not in (BACKUP_REF, DISCUSSION_REF)}
         if actual != expected or any(name == 'papertrail' or name.startswith('papertrail/') for name in heads):
             raise ValueError('Branches differ from the retained archive')
         # Every original Git commit must be present, not just its recorded hash.
         for record in records:
             if git('cat-file', '-t', record['git_commit']).strip() != b'commit':
                 raise ValueError('Missing original commit')
+        if DISCUSSION_REF in refs:
+            bundle['discussions'] = read_discussions(repo, records)
         return bundle
     except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.SubprocessError, PushError, ArchiveError) as error:
         if isinstance(error, ArchiveError) and 'import limit' in str(error):
@@ -130,7 +156,14 @@ def add_paper(user, actor, data, request_key):
             if bundle:
                 # Exact reimports are safe; different retained local history is
                 # never replaced by an older or conflicting upstream snapshot.
-                record = Archive.restore_bundle(bundle)
+                from .discussions import restore
+                discussion_bundle = bundle.get('discussions')
+                content_bundle = {k:v for k,v in bundle.items() if k != 'discussions'}
+                if discussion_bundle and archive.path.exists():
+                    restore(archive, discussion_bundle, dry_run=True)
+                record = Archive.restore_bundle(content_bundle)
+                if discussion_bundle:
+                    restore(archive, discussion_bundle)
             else:
                 state = initial_state(data.get('title') or 'Untitled paper', str(data.get('description', '')))
                 record = archive.publish(None, key, actor, 'Created paper workspace', {'type': 'create', 'state': state}, initial=state)

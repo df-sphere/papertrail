@@ -11,6 +11,8 @@ FIELDS = {
     'autoCompile': ('auto_compile', False),
     'showPaperComments': ('show_paper_comments', True),
     'showExperimentComments': ('show_experiment_comments', False),
+    'showResolvedPaperComments': ('show_resolved_paper_comments', False),
+    'showResolvedExperimentComments': ('show_resolved_experiment_comments', False),
 }
 
 

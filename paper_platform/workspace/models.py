@@ -43,6 +43,8 @@ class UserPreferences(models.Model):
     auto_compile = models.BooleanField(null=True, default=None)
     show_paper_comments = models.BooleanField(null=True, default=None)
     show_experiment_comments = models.BooleanField(null=True, default=None)
+    show_resolved_paper_comments = models.BooleanField(null=True, default=None)
+    show_resolved_experiment_comments = models.BooleanField(null=True, default=None)
 
 
 class RepositorySSHKey(models.Model):
@@ -63,6 +65,8 @@ class PaperUpstream(models.Model):
     ssh_key = models.ForeignKey(RepositorySSHKey, null=True, default=None, on_delete=models.PROTECT)
     generation = models.PositiveIntegerField(default=0)
     requested_sequence = models.PositiveIntegerField(default=0)
+    requested_discussion_revision = models.PositiveIntegerField(default=0)
+    discussion_backup = models.JSONField(default=dict)
     next_attempt_at = models.DateTimeField(null=True, default=None, db_index=True)
     checked_at = models.DateTimeField(null=True, default=None)
     branches = models.JSONField(default=dict)
@@ -70,3 +74,25 @@ class PaperUpstream(models.Model):
     imported_branches = models.JSONField(default=list)
     registration_key = models.UUIDField(null=True, unique=True)
     registration_hash = models.CharField(max_length=64, blank=True, default='')
+
+
+class DiscussionLog(models.Model):
+    """Durable discussion history, independent of the content commit sequence."""
+    paper_id = models.UUIDField(primary_key=True)
+    revision = models.PositiveIntegerField(default=0)
+    imported_sequence = models.PositiveIntegerField(default=0)
+
+
+class DiscussionEvent(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper = models.ForeignKey(DiscussionLog, on_delete=models.PROTECT)
+    sequence = models.PositiveIntegerField()
+    request_id = models.UUIDField()
+    value = models.JSONField()
+
+    class Meta:
+        ordering = ['sequence']
+        constraints = [
+            models.UniqueConstraint(fields=['paper', 'sequence'], name='discussion_sequence_unique'),
+            models.UniqueConstraint(fields=['paper', 'request_id'], name='discussion_request_unique'),
+        ]

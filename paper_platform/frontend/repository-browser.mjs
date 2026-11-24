@@ -315,7 +315,7 @@ try {
     },
   );
   await check(
-    "failed comment push warns, retains the commit and retries successfully",
+    "failed comment backup warns, retains database comments and retries successfully",
     async () => {
       renameSync(remote, remote + ".offline");
       const head = await api(`papers/${pid}/`);
@@ -330,11 +330,11 @@ try {
       });
       await page
         .getByText(
-          "Changes are saved locally, but upstream synchronization failed.",
+          "Comments are saved in the database, but their Git backup failed.",
           { exact: true },
         )
         .waitFor();
-      assert.equal((await api(`papers/${pid}/`)).id, saved.id);
+      assert.equal((await api(`papers/${pid}/`)).id, head.id);
       await summary().click();
       await page.screenshot({
         path: resolve(output, "repository-sync-warning.png"),
@@ -344,7 +344,7 @@ try {
       await until(() =>
         summary().getByText("Synchronized", { exact: true }).count(),
       );
-      assert.equal(git("rev-parse", "master"), saved.git_commit);
+      assert.equal(git("rev-parse", "master"), head.git_commit);
       assert.equal(await page.locator(".sync-warning").count(), 0);
     },
   );
@@ -456,7 +456,7 @@ try {
         "A retained experiment",
       );
       assert.equal(
-        Object.values(state.threads)[0].comments[0].body,
+        Object.values((await api(`papers/${pid}/discussions/`)).threads)[0].comments[0].body,
         "Saved even when upstream is offline",
       );
     },

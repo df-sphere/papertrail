@@ -127,6 +127,7 @@ class Archive:
         self.root = Path(root if root is not None else settings.ARCHIVE_ROOT)
         self.path = self.root / 'papers' / self.paper_id
         self.private = Path(private if private is not None else settings.PRIVATE_ROOT)
+        self.database_discussions = False  # Enabled by the live service; legacy recovery stays byte-exact.
         for path in (self.root, self.root / 'papers', self.path, self.path / 'commits', self.path / 'artifacts'):
             if path.is_symlink():
                 raise ArchiveError('Symlinks are not permitted in the archive')
@@ -302,6 +303,12 @@ class Archive:
 
     def append(self, records, branch, parents, state, actor, note, request_id, command, **metadata):
         """Internal publication primitive; caller holds the paper lock."""
+        if self.database_discussions:
+            state = copy.deepcopy(state)
+            state['threads'] = {}
+            metadata['discussion_storage'] = 'database'
+            if metadata.get('proposal'):
+                metadata['proposal'] = {**metadata['proposal'], 'discussion': []}
         heads = branch_heads(records)
         if branch not in heads:
             if branch == 'review':

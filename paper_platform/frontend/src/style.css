@@ -2384,3 +2384,8 @@ a.reproduction-file {
     padding: 0.5rem;
   }
 }
+.page-comment-controls { display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; }
+.discussion-filter { margin: 0.4rem 0 1rem; }
+.comment-origin { font-size: 0.75rem; margin: 0.2rem 0 0.6rem; }
+.resolved-summary { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 0; }
+.comment-backup-status { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; font-size: 0.8rem; }

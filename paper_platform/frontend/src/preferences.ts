@@ -1,6 +1,8 @@
 export type PreferenceName =
   | "showPaperComments"
   | "showExperimentComments"
+  | "showResolvedPaperComments"
+  | "showResolvedExperimentComments"
   | "autoCompile"
   | "darkMode"
   | "originalPaperColors";
@@ -10,6 +12,8 @@ type Storage = Pick<globalThis.Storage, "getItem" | "removeItem">;
 export const defaultPreferences: Preferences = {
   showPaperComments: true,
   showExperimentComments: false,
+  showResolvedPaperComments: false,
+  showResolvedExperimentComments: false,
   autoCompile: false,
   darkMode: false,
   originalPaperColors: false,

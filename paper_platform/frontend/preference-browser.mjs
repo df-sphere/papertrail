@@ -21,6 +21,8 @@ export async function preferenceBrowserChecks({
     autoCompile: false,
     showPaperComments: true,
     showExperimentComments: false,
+    showResolvedPaperComments: false,
+    showResolvedExperimentComments: false,
   };
   const tab = (name) =>
     page
@@ -72,7 +74,7 @@ export async function preferenceBrowserChecks({
     );
   }
   const pageComments = () =>
-    page.locator("main .page-comment-preference input");
+    page.getByRole("checkbox", { name: /^Show (paper|experiment) comments$/ });
   async function changePageComments(value) {
     if ((await pageComments().isChecked()) === value) return;
     const response = page.waitForResponse(
@@ -82,8 +84,9 @@ export async function preferenceBrowserChecks({
     assert.equal((await response).status(), 200);
     await page.waitForFunction(
       () =>
-        !document.querySelector("main .page-comment-preference input")
-          ?.disabled,
+        !document.querySelector(
+          "main .page-comment-preference input[aria-label]",
+        )?.disabled,
     );
   }
   const discussions = () =>
@@ -184,6 +187,8 @@ export async function preferenceBrowserChecks({
       dialog = await menu();
       await change(dialog, "Show paper comments", false);
       await change(dialog, "Show experiment comments", true);
+      await change(dialog, "Show resolved paper comments", false);
+      await change(dialog, "Show resolved experiment comments", false);
       await close(dialog);
       assert.equal(await page.locator("aside.discussion").count(), 0);
       assert.ok(
@@ -318,7 +323,7 @@ export async function preferenceBrowserChecks({
   );
 
   await check(
-    "all five choices follow the account into a fresh browser and remain isolated from other users",
+    "saved choices follow the account into a fresh browser and remain isolated from other users",
     async () => {
       let dialog = await menu();
       await change(dialog, "Theme", "dark");
@@ -343,6 +348,8 @@ export async function preferenceBrowserChecks({
           autoCompile: true,
           showPaperComments: false,
           showExperimentComments: true,
+          showResolvedPaperComments: false,
+          showResolvedExperimentComments: false,
         });
         const otherMenu = await menu(other);
         assert.equal(

@@ -90,13 +90,16 @@ class TableCommitTests(RuntimeMixin, TestCase):
             'note':'Review evidence', 'command':{'type':'comment','body':'The chart and table support this paper'}},
             format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(response.status_code, 200, response.content)
-        record = response.json()
+        comment = response.json()
         upstream.run_due()
         self.assertEqual(upstream.branch_statuses(self.archive, self.archive.records())['draft/charts']['state'], 'synchronized')
         remote_state = json.loads(subprocess.check_output(['git','--git-dir',str(remote),'show','refs/heads/draft/charts:workspace.json']))
         self.assertEqual(remote_state, record['state'])
         self.assertEqual(len(remote_state['artifacts']), 3)
-        self.assertEqual(read_repository(remote), self.archive.export())
+        restored = read_repository(remote)
+        discussions = restored.pop('discussions')
+        self.assertEqual(restored, self.archive.export())
+        self.assertEqual(discussions['events'][-1]['thread'], comment['event']['thread'])
 
     def test_invalid_tables_and_missing_recipe_publish_nothing(self):
         table = self.add_table(True)

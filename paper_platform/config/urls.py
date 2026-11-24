@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/papers/', views.papers_view),
     path('api/papers/<uuid:paper_id>/', views.paper_view),
     path('api/papers/<uuid:paper_id>/changes/', views.change_view),
+    path('api/papers/<uuid:paper_id>/discussions/', views.discussions_view),
     path('api/papers/<uuid:paper_id>/history/', views.history_view),
     path('api/papers/<uuid:paper_id>/compare/', views.compare_view),
     path('api/papers/<uuid:paper_id>/branches/', views.branches_view),

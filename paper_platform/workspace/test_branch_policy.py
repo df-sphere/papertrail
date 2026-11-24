@@ -13,6 +13,7 @@ from .auth import issue_agent
 from .branch_policy import BranchPermissionDenied, branch_creator, require_compatible_head
 from .merging import MergeReview
 from .models import Membership
+from .discussions import read as read_discussions
 from .tests import RuntimeMixin
 
 
@@ -110,15 +111,16 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         base = self.archive.head('draft/charts')
         first = self.change({'type': 'comment', 'body': 'Human review'}, self.reviewer, expected=base['id']).json()
         second = self.change({'type': 'comment', 'body': 'Agent review'}, self.agent_client, expected=base['id']).json()
-        self.assertEqual(second['parent'], first['id'])
+        self.assertEqual(self.archive.head('draft/charts')['id'],base['id'])
         key = str(uuid4())
         response = self.edit(base['id'], key=key)
         self.assertEqual(response.status_code, 200, response.content)
         saved = response.json()
-        self.assertEqual(saved['parent'], second['id'])
-        for field in ('threads', 'experiments', 'tabs'):
-            self.assertEqual(saved['state'][field], second['state'][field])
-        self.assertEqual(len(saved['state']['threads']), 2)
+        self.assertEqual(saved['parent'], base['id'])
+        for field in ('experiments', 'tabs'):
+            self.assertEqual(saved['state'][field], base['state'][field])
+        self.assertEqual(saved['state']['threads'], {})
+        self.assertEqual(len(read_discussions(self.archive,'draft/charts')['threads']), 2)
         for digest, artifact in base['state']['artifacts'].items():
             self.assertEqual(saved['state']['artifacts'][digest], artifact)
         repo = self.archive.private / f'{self.pid}.git'
@@ -134,22 +136,23 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         comment = self.change({'type': 'comment', 'body': 'Review'}, self.reviewer).json()
         saved = self.publish(expected=base['id'])
         self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertEqual(saved.json()['parent'], comment['id'])
-        self.assertEqual(saved.json()['state']['threads'], comment['state']['threads'])
+        self.assertEqual(saved.json()['parent'], base['id'])
+        self.assertEqual(saved.json()['state']['threads'], {})
+        self.assertEqual(read_discussions(self.archive,'draft/charts')['threads'], comment['discussion']['threads'])
         base = saved.json()
         comment = self.change({'type': 'comment', 'body': 'Second review'}, self.agent_client).json()
         saved = self.change({'type': 'metadata', 'title': 'New title'}, expected=base['id'])
         self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertEqual(saved.json()['parent'], comment['id'])
-        self.assertEqual(saved.json()['state']['threads'], comment['state']['threads'])
+        self.assertEqual(saved.json()['parent'], base['id'])
+        self.assertEqual(saved.json()['state']['threads'], {})
+        self.assertEqual(read_discussions(self.archive,'draft/charts')['threads'], comment['discussion']['threads'])
 
     def test_content_change_then_revert_still_conflicts_and_preserves_draft_base(self):
         base = self.archive.head('draft/charts')
         self.assertEqual(self.change({'type': 'metadata', 'title': 'Changed'}).status_code, 200)
         self.assertEqual(self.change({'type': 'metadata', 'title': base['state']['title']}).status_code, 200)
         before = self.archive.export()
-        for response in (self.edit(base['id']), self.publish(expected=base['id']),
-                         self.change({'type': 'comment', 'body': 'Stale target'}, expected=base['id'])):
+        for response in (self.edit(base['id']), self.publish(expected=base['id'])):
             self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(self.archive.export(), before)
         recovered = self.edit(base['id'], new_branch='recovered')
@@ -161,21 +164,22 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         base = self.archive.head('draft/charts')
         comment = self.change({'type': 'comment', 'body': 'Review'}).json()
         with self.assertRaises(Conflict):
-            require_compatible_head(self.archive.records(), comment, other['id'])
+            require_compatible_head(self.archive.records(), self.archive.head('draft/charts'), other['id'])
         with self.assertRaises(Conflict):
             require_compatible_head(self.archive.records(), base, self.initial['id'])
 
-    def test_discussion_status_and_deletion_stay_available_but_require_current_head(self):
+    def test_discussion_status_requires_current_thread_version_not_content_head(self):
         comment = self.change({'type': 'comment', 'body': 'Review'}, self.reviewer).json()
-        thread = next(iter(comment['state']['threads']))
+        base=self.archive.head('draft/charts')
+        thread = next(iter(comment['discussion']['threads']))
         reply = self.change({'type': 'comment', 'thread_id': thread, 'body': 'Answer'}, self.agent_client).json()
         command = {'type': 'resolve', 'id': thread, 'resolved': True}
-        self.assertEqual(self.change(command, self.reviewer, expected=comment['id']).status_code, 409)
+        self.assertEqual(self.change({**command,'expected_version':comment['event']['id']}, self.reviewer).status_code, 409)
         resolved = self.change(command, self.reviewer)
         self.assertEqual(resolved.status_code, 200, resolved.content)
-        saved = self.edit(reply['id'])
+        saved = self.edit(base['id'])
         self.assertEqual(saved.status_code, 200, saved.content)
-        self.assertEqual(saved.json()['state']['threads'], resolved.json()['state']['threads'])
+        self.assertEqual(read_discussions(self.archive,'draft/charts')['threads'], resolved.json()['discussion']['threads'])
         deleted = self.change({'type': 'delete', 'kind': 'comment', 'id': thread, 'reason': 'Remove thread'}, self.root_client)
         self.assertEqual(deleted.status_code, 200, deleted.content)
         self.assertEqual(branch_creator(self.archive.records(), 'draft/charts')['id'], f'human:{self.alice.pk}')

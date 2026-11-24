@@ -10,7 +10,7 @@ export async function commentBrowserChecks({
   check,
 }) {
   const branch = "demo/charts";
-  const head = () => api(`papers/${pid}/?branch=demo%2Fcharts`);
+  const head = async () => ({...(await api(`papers/${pid}/?branch=demo%2Fcharts`)), discussion:await api(`papers/${pid}/discussions/?branch=demo%2Fcharts`)});
   const people = await api(`papers/${pid}/participants/`);
   const alice = people.find((p) => p.username === "alice"),
     root = people.find((p) => p.username === "root");
@@ -43,13 +43,13 @@ export async function commentBrowserChecks({
     return head();
   }
   const find = (record, body) =>
-    Object.values(record.state.threads)
+    Object.values(record.discussion.threads)
       .flatMap((t) => t.comments)
       .find((c) => c.body === body);
   let original, directed;
   await open();
   await check(
-    "General experiment comment creates one complete workspace commit with username",
+    "General experiment comment retains username without advancing the content commit",
     async () => {
       const before = await head();
       assert.equal(
@@ -57,8 +57,8 @@ export async function commentBrowserChecks({
         "general",
       );
       original = await post("General experiment review");
-      assert.equal(original.parent, before.id);
-      assert.equal(original.sequence, before.sequence + 1);
+      assert.equal(original.id, before.id);
+      assert.equal(original.sequence, before.sequence);
       for (const field of [
         "title",
         "manuscript",
@@ -106,7 +106,7 @@ export async function commentBrowserChecks({
         find(directed, "Agent please inspect the table").recipient.label,
         "Comment reviewer (alice)",
       );
-      const thread = Object.values(directed.state.threads).find((t) =>
+      const thread = Object.values(directed.discussion.threads).find((t) =>
         t.comments.some((c) => c.body === "Agent please inspect the table"),
       );
       const response = await page.request.post(
@@ -130,9 +130,9 @@ export async function commentBrowserChecks({
         },
       );
       assert.equal(response.status(), 200);
-      directed = await response.json();
-      const otherUser = await rootApi(`papers/${pid}/?branch=demo%2Fcharts`);
-      assert.deepEqual(otherUser.state.threads, directed.state.threads);
+      directed = await head();
+      const otherUser = await rootApi(`papers/${pid}/discussions/?branch=demo%2Fcharts`);
+      assert.deepEqual(otherUser.threads, directed.discussion.threads);
       await page.reload();
       await open();
       const reply = card()
@@ -152,7 +152,7 @@ export async function commentBrowserChecks({
     },
   );
   await check(
-    "earlier browser revision restores its table and comments together",
+    "earlier browser revision restores its table with live commit-linked discussion",
     async () => {
       const changed = structuredClone(
         directed.state.experiments[experiment.id],
@@ -182,14 +182,14 @@ export async function commentBrowserChecks({
         await card()
           .getByText("Agent review response", { exact: true })
           .count(),
-        0,
+        1,
       );
       assert.equal(await card().getByText("9.99", { exact: true }).count(), 0);
       assert.equal(
         await card()
           .getByRole("button", { name: "Post comment", exact: true })
           .count(),
-        0,
+        1,
       );
       await page.getByLabel("Workspace revision").selectOption("");
       await card()

@@ -187,13 +187,13 @@ try {
       .waitFor();
   }
   await check(
-    "master is read-only for Alice and working branches enable editing",
+    "master permits Alice comments while working branches enable content edits",
     async () => {
       assert.equal(
         await page
           .getByRole("button", { name: "Post comment", exact: true })
           .count(),
-        0,
+        1,
       );
       assert.equal(
         await page
@@ -228,7 +228,7 @@ try {
       .waitFor();
     const r = await api(`papers/${pid}/`);
     assert.ok(
-      Object.values(r.state.threads).some((t) =>
+      Object.values((await api(`papers/${pid}/discussions/?branch=${encodeURIComponent(apiBranch)}`)).threads).some((t) =>
         t.comments.some(
           (c) =>
             c.body === "Browser human note" && c.actor.username === "alice",
@@ -308,7 +308,7 @@ try {
         "done",
     );
   });
-  await check("historical snapshot is consistently read-only", async () => {
+  await check("historical content stays unchanged and accepts anchored comments", async () => {
     const first = (await api(`papers/${pid}/history/`)).items[0];
     await page
       .getByRole("combobox", { name: "Workspace revision" })
@@ -319,7 +319,7 @@ try {
       .waitFor();
     assert.equal(
       await page.getByRole("button", { name: "Post comment" }).count(),
-      0,
+      1,
     );
     await page
       .getByRole("button", { name: "Experiments", exact: true })
@@ -635,6 +635,10 @@ try {
           body: "Evidence added after merge preview",
         },
       });
+      await rootApi(`papers/${pid}/changes/`, "POST", {
+        expected_head: before.id, note: "Content changed after review",
+        command: {type:"metadata", title:before.state.title, description:"Updated evidence context"},
+      });
       await page.getByRole("button", { name: "Refresh workspace" }).click();
       await page.getByRole("button", { name: "Recompute review" }).waitFor();
       assert.equal(
@@ -695,7 +699,7 @@ try {
       assert.equal(head.parents.length, 3);
       assert.equal(head.actor.deletion_admin, true);
       assert.ok(
-        Object.values(head.state.threads).some((t) =>
+        Object.values((await api(`papers/${pid}/discussions/?branch=${encodeURIComponent(apiBranch)}`)).threads).some((t) =>
           t.comments.some(
             (c) => c.body === "Evidence added after merge preview",
           ),

@@ -186,7 +186,9 @@ class UpstreamTests(RuntimeMixin, TestCase):
                 'branch':'master','expected_head':self.first['id'],'note':'Comment',
                 'command':{'type':'comment','body':'Keep this save'}}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(PaperUpstream.objects.get(paper_id=self.archive.paper_id).requested_sequence, 2)
+        self.assertEqual(PaperUpstream.objects.get(paper_id=self.archive.paper_id).requested_sequence, 1)
+        self.assertEqual(PaperUpstream.objects.get(paper_id=self.archive.paper_id).requested_discussion_revision, 1)
+        self.assertEqual(upstream.discussion_status(self.archive.paper_id)['state'], 'pending')
         self.assertEqual(self.statuses()['master']['state'], 'pending')
 
     @override_settings(ALLOW_LOCAL_GIT_REMOTES=False)

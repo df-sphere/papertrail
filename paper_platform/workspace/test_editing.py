@@ -49,7 +49,7 @@ class EditingTests(RuntimeMixin, TestCase):
     def test_only_human_root_can_write_master_through_every_public_route(self):
         count=len(self.archive.records())
         for client in (self.client,*self.agents):
-            for command in ({'type':'metadata','title':'Blocked'},{'type':'comment','body':'Blocked'},{'type':'resolve','id':str(uuid4()),'resolved':True}):
+            for command in ({'type':'metadata','title':'Blocked'},):
                 r=client.post(self.url+'changes/',{'expected_head':self.initial['id'],'note':'Forbidden master change','command':command},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
                 self.assertEqual(r.status_code,403,r.content)
             self.assertEqual(self.edit(client,new_branch=None).status_code,403)

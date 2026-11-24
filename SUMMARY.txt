@@ -1,3 +1,98 @@
+2026-11-24 — Requested database-discussion source milestone — application 0.13.0
+User requested a commit of the completed database discussions and resolved-comment
+controls. Reread repository instructions, references and canonical history; review
+working-tree scope and recorded validation. Recording Store commit-linked comments
+in database and add resolved discussion controls on top of6a80f9a. Includes database
+migrations, master/all-branch discussion permissions, separate Git backup/restore,
+resolved-thread UI/preferences, regression coverage and documentation. Prior full
+173 backend tests,39 frontend units,62 full/11 repository/10 discussion/4 comment
+browser scenarios and build/schema/migration/live checks remain applicable.
+Commit-only task: no functional edits or test rerun; whitespace/staged-scope checks.
+Exclude user-owned AGENTS.md/pending_paper.txt; runtime databases, backups and keys
+remain ignored. No source remote push requested. Next: user-directed work; preview
+and retained paper content/history remain unchanged.
+
+2026-11-24 — Database discussions and resolved-comment controls complete — 0.13.0
+Implemented approved commit-linked database discussion events for comments,
+replies, resolutions/reopening and root-only deletion, including merge reviews.
+All authorized humans/agents/reviewers can comment on every branch, including
+master and historical revisions, without advancing content heads. Content stays
+creator-controlled/root-only on master. Open threads carry through descendants;
+original-commit links and an exact-commit filter retain context. Separate refresh
+preserves drafts. Resolved discussions are hidden by default; when enabled they
+start collapsed with author/recipient/summary and individual expand/collapse.
+Independent Paper/Experiments page switches share DB Preferences across logins.
+Legacy import preserves IDs, authors, recipients, replies and status history.
+Git backup on papertrail/discussions is independent of content refs; durable
+queue, warnings/retries and validated Git/JSON restore preserve comments. Content
+and comment snapshot boundaries prevent exporting references to missing commits.
+Late legacy replies are retained when commenting from older views; merge-comment
+retries remain idempotent and resolution changes detect intervening replies.
+Validation: full173 backend tests,39 frontend units,62 full browser scenarios,
+11 repository,10 dedicated discussion and4 focused comment scenarios pass.
+Typecheck/production build, schema export, migration consistency and whitespace
+checks pass; existing frontend bundle-size warning remains. Reviewed mobile/dark
+resolved-summary screenshot. Earlier sandbox subprocess restrictions and shared
+compiler overlap were handled by host tests and sequential compilation suites;
+updated legacy test expectations and preference setup match the new policy.
+Preview upgraded on gnr-1:8766 after private database backup
+.runtime/preview/accounts-pre-0.13-20261124T211402Z.sqlite3. Applied0006/0007 and
+repeatable migrate_discussions: all36 retained files,24 content records,10 branch
+heads and four existing comments across three papers preserved, with five imported
+discussion events. Existing account/preferences/grants/key metadata unchanged.
+Read-only live browser verified new endpoints/page/menu settings/master composer;
+no live test comments or preference changes. Reports: test-results/
+live-discussion-migration.json, live-discussions-browser.json,
+discussions-browser-summary.json and browser-summary.json. README/schema/plan/
+requirements updated. No source commit requested; baseline6a80f9a. Preserve
+user-owned AGENTS.md/pending_paper.txt. Next: user-directed work; inbox still deferred.
+
+2026-11-24 — Database discussions implementation started — planned 0.13.0
+User approved both recommended policies, then requested collapsed resolved
+comments and independent page/Preferences show-resolved switches for Paper and
+Experiments. Reread instructions/history. Implementing independent DB event log,
+commit/branch anchors, all-participant master comments, legacy import, Git backup
+on papertrail/discussions, restore validation and UI controls. First seven new
+tests pass including concurrent comment/content writers, unchanged master head,
+Git backup restore and failure recovery. First full regression identified old
+comment-commit/master-denial expectations; updating them. Frontend39 units/build
+pass; focused browser validation underway. No live migration or source commit;
+application preview backend remains0.12.0 pending validated upgrade. Preserve
+user-owned AGENTS.md/pending_paper.txt and take a fresh live backup before migration.
+
+2026-11-24 — Worked examples for discussion policy choices — proposed 0.13.0
+User supports the direction and requests elaboration/esw for the two open choices.
+Reread instructions/history/plan. Explain illustrative C10-to-C11 edit with two
+database comments (one open, one resolved): comments never advance the content
+head; unresolved carry-forward displays one earlier issue at C11, exact-commit
+filter displays none, both retain both records and original commit anchors.
+Explain DB-only recovery versus separately serialized Git discussion backups,
+using independent D1/D2 backup revisions; only a successful push is remotely
+recoverable, failure retains the DB save and warns/retries. Recommend unresolved
+carry-forward with original-commit labels and a dedicated discussion backup;
+recommendations remain pending user choices, not approved implementation details.
+Documented explanation only; no functional code, data migration, tests, upstream
+operations or source commit. Application remains0.12.0; next obtain the choices.
+
+2026-11-24 — Database discussion migration design — proposed 0.13.0
+User requests comments in the database linked to their commits, allowing every
+paper participant to comment on any branch including master without interfering
+with agent content edits. Read guidance/history/reference requirements and inspect
+archive publication, branch guards, discussion UI, merges, upstream and restore.
+Confirmed current API/UI still deny non-root master comments and discussion writes
+advance content heads. Plan separates discussion persistence/permissions from
+content commits and retains author, recipient, target, branch and commit context.
+Asked two behavior questions: carry unresolved earlier comments into newer views
+versus exact-commit-only views; separate Git discussion backup versus database-only
+storage. Both affect history/import behavior; no choice inferred yet. Read-only
+live inventory found 24 retained records across three paper directories and four
+unique comments in three threads, including status history; live data has advanced
+since the prior milestone, so take a fresh backup before any eventual migration.
+Updated PLAN/requirements/continuation notes. No functional changes, tests, live
+data writes, upstream contact or source commit. Application remains0.12.0 at6a80f9a;
+next settle the two behaviors and implement/validate migration without rewriting
+old commits. Preserve user AGENTS.md/pending_paper.txt.
+
 2026-11-24 — Requested repository synchronization source milestone — application 0.12.0
 User requested a commit after confirming automatic pushes and failure warnings.
 Reread repository guidance/history and reviewed the completed 0.11/0.12 changes.

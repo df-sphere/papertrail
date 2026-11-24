@@ -1,5 +1,56 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested for0.13: Store commit-linked comments in
+  database and add resolved discussion controls; parent6a80f9a. Includes completed
+  implementation/tests/docs; prior validation retained, no functional edit or
+  retest for commit-only task. Exclude user AGENTS.md/pending_paper.txt and private
+  runtime data. No source push requested. Earlier no-commit statements describe
+  the state before this milestone; live preview remains0.13.0 on gnr-1:8766.
+
+- 2026-11-24 COMPLETE0.13 database discussions plus minimized resolved threads.
+  User approved unresolved carry-forward and separate Git discussion backup;
+  earlier pending-policy notes below are historical. All-member/agent master and
+  other-branch commenting no longer advances content heads. DB DiscussionLog/
+  DiscussionEvent retain original anchors, attribution and status audit. New
+  /discussions endpoint; legacy /changes comments return event+discussion instead
+  of Commit. Merge-review comments also use DB. Independent Git backup ref
+  papertrail/discussions; restore validates prefix/history; database backup needed
+  for unsynchronized comments. Immutable old snapshots/Git IDs preserved.
+  Two new DB prefs showResolvedPaperComments/showResolvedExperimentComments default
+  false, shared between page/menu. Shown resolved threads start collapsed; author/
+  recipient retained in summary. New comments/resolutions stay live in old views.
+  Full173 backend+39units+62full/11repo/10discussion/4comment browser checks pass;
+  schema/build/migration/whitespace clean, pre-existing bundle warning. LaTeX uses
+  a global compiler lock: do not overlap full backend/full browser compilation.
+  Live gnr-1:8766 upgraded0006/0007; backup accounts-pre-0.13-20261124T211402Z.sqlite3.
+  Three papers/24records/36retainedfiles/10heads unchanged; fourcomments imported
+  into5events; repeat migration and existing DB value checks passed. Live UI/API
+  verified without content/settings changes; reports in ignored test-results.
+  No source commit requested. Source baseline6a80f9a; do not include user's
+  AGENTS.md/pending_paper.txt. Inbox remains deferred. Read SUMMARY for history.
+
+- 2026-11-24 User likes DB discussion direction; asked esw elaboration rather than
+  choosing the two policies. Explained unresolved carry-forward vs exactcommit
+  display and DB-only vs separate Git backup with independent example revisions.
+  Both choices still pending. No new functional changes or live migration.
+
+- 2026-11-24 PLANNING proposed0.13 database discussions. User requests comments
+  anchored to commits in DB, any authorized human/agent may comment on any branch
+  including master; comments must not advance content heads or stale agent drafts.
+  Inspected API protect_branch (master unconditionally require_root), frontend
+  readonly=historical||busy||protectedMaster, archive state.threads publication,
+  merge comment union/status conflicts and Git backup/import paths. No code changed.
+  Async questions pending: unresolved ancestor carry-forward vs exactcommit-only;
+  separate Git discussion backup vs DB-only. Preserve existing immutable records,
+  IDs, authors/recipients and resolution history. Main Discussion and merge-proposal
+  discussion both currently create archive commits; include both in implementation
+  inventory. Tests currently assert comments advance heads/master denial and must
+  be revised to the new policy, with actual concurrency and API/browser coverage.
+  Live read-only inventory now24 records/three paper directories, four comments in
+  three threads (one has status history); do not assume old32-file fingerprint or
+  two-paper live probes still apply. Fresh backup/inventory before migration.
+  Working code baseline6a80f9a, running0.12.0 unchanged. User AGENTS/pending untouched.
+
 - 2026-11-24 SOURCE MILESTONE requested after confirmation of save-triggered pushes:
   Add paper repository sync and managed SSH keys; parent67c6b85. Includes completed
   0.11/0.12 implementation/tests/docs. Prior validation retained; no code changes

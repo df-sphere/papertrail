@@ -1,5 +1,22 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested 0.13.0 commit, titled
+Store commit-linked comments in database and add resolved discussion controls,
+records the completed implementation, tests and documentation on top of6a80f9a.
+No source remote push requested.
+
+- 0.13.0 — 2026-11-24: commit-linked database discussions for every authorized
+  participant on every branch, including master. Comments never advance content
+  heads; open threads carry forward with original-commit links. Resolved threads
+  are collapsed when shown, with independent Paper/Experiments page and account
+  settings. Separate Git discussion backup, failure warnings/retries, validated
+  repository/export restore and preserved author/recipient/status history.
+  Migrations0006/0007 applied to the backed-up preview; all36 retained files,
+  24 records,10 branch heads and four comments across three papers preserved.
+  Full173 backend tests,39 units,62 full/11 repository/10 discussion/4 comment
+  browser scenarios pass. Build/schema/migration/live checks pass; existing large
+  bundle warning remains. No source commit requested; baseline6a80f9a.
+
 Source milestone — 2026-11-24: user-requested 0.12.0 commit, titled
 Add paper repository sync and managed SSH keys, records the completed 0.11/0.12
 implementation, tests and documentation on top of 67c6b85. No source remote push.

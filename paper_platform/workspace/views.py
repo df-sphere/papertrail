@@ -72,7 +72,9 @@ def access(request, paper_id, edit=False, owner=False):
         raise PermissionDenied('Editing requires an editor or owner role')
     if owner and (membership.role != 'owner' or isinstance(request.auth, Agent)):
         raise PermissionDenied('Only a human paper owner can manage membership')
-    return Archive(paper_id)
+    archive = Archive(paper_id)
+    archive.database_discussions = True
+    return archive
 
 
 def index_record(record):
@@ -353,6 +355,18 @@ def merge_view(request, paper_id, proposal_id):
     if request.method == 'GET':
         return Response(reviews.detail(proposal_id))
     actor, note, key = attribution(request), text_value(request.data.get('note'), 1000), request.headers.get('Idempotency-Key', '')
+    if action == 'comment':
+        from .discussions import write, read
+        review_branch = 'review/' + str(proposal_id)
+        payload = request.data.get('payload', {})
+        if not isinstance(payload, dict):
+            raise ArchiveError('Expected a structured review payload')
+        if not request.data.get('expected_review'):
+            raise ArchiveError('Provide the review commit being discussed.')
+        body = payload.get('body')
+        event = write(archive, review_branch, request.data.get('expected_review'),
+                      {'type':'comment', 'body':body, 'target':{'kind':'review','id':str(proposal_id)}}, actor, key)
+        return Response({'event': event, 'discussion': read(archive, review_branch)})
     if action == 'complete':
         result = reviews.complete(proposal_id, request.data.get('expected_review'), request.data.get('expected_source'), request.data.get('expected_target'), request.data.get('confirm_review'), actor, note, key)
     else:
@@ -371,14 +385,35 @@ def change_view(request, paper_id):
     # Binary publication can only enter through the validated upload endpoint.
     if command.get('type') in ('manuscript', 'create'):
         raise ArchiveError('Use the manuscript upload or paper creation endpoint')
-    archive = access(request, paper_id, edit=command.get('type') not in ('comment', 'resolve'))
     from .branch_policy import is_discussion_change
+    if is_discussion_change(command):
+        return discussion_write_response(request, paper_id, command, request.data.get('expected_head'))
+    archive = access(request, paper_id, edit=True)
     branch = protect_branch(request, request.data.get('branch', 'master'), archive, content=not is_discussion_change(command))
     expected, request_id, note = envelope(request)
     from .comments import resolve_recipient
     record = archive.publish(expected, request_id, attribution(request), note, command, branch=branch,
                              resolve_comment_recipient=lambda value: resolve_recipient(paper_id, value))
     return Response(accept_record(record))
+
+
+def discussion_write_response(request, paper_id, command, commit):
+    from .discussions import read, write
+    archive = access(request, paper_id)
+    branch = request.data.get('branch', 'master')
+    if not commit:
+        raise ArchiveError('Provide the commit being reviewed.')
+    event = write(archive, branch, commit, command, attribution(request), request.headers.get('Idempotency-Key', ''))
+    return Response({'event': event, 'discussion': read(archive, branch, commit)})
+
+
+@api_view(['GET', 'POST'])
+def discussions_view(request, paper_id):
+    if request.method == 'POST':
+        return discussion_write_response(request, paper_id, request.data.get('command'), request.data.get('commit_id'))
+    from .discussions import read
+    result = read(access(request, paper_id), request.query_params.get('branch', 'master'), request.query_params.get('commit'))
+    return Response(result, headers={'Cache-Control': 'private, no-store'})
 
 
 @api_view(['POST'])
@@ -487,7 +522,10 @@ def participants_view(request, paper_id):
 
 @api_view(['GET'])
 def export_view(request, paper_id):
-    bundle = access(request, paper_id).export()
+    from .discussions import export
+    archive = access(request, paper_id)
+    bundle = archive.export()
+    bundle['discussions'] = export(archive, bundle['records'])
     response = Response(bundle)
     response['Content-Disposition'] = f'attachment; filename="paper-{paper_id}.json"'
     return response

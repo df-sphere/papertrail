@@ -152,15 +152,33 @@ export function BranchSync({
   branches,
   branch,
   unavailable,
+  discussion,
 }: {
   branches: Branch[];
   branch: string;
   unavailable: boolean;
+  discussion?: { state: string; message: string; checked_at: string | null };
 }) {
   const current = branches.find((item) => item.name === branch)?.sync;
   const failed = branches.filter((item) => item.sync?.state === "failed");
   return (
     <div className="branch-sync">
+      {discussion?.state === "failed" && (
+        <div className="sync-warning" role="alert">
+          <strong>
+            Comments are saved in the database, but their Git backup failed.
+          </strong>
+          <p>{discussion.message} The service retries automatically.</p>
+        </div>
+      )}
+      {discussion && (
+        <div className="comment-backup-status">
+          Comment backup{" "}
+          <span className={`sync-badge ${discussion.state}`}>
+            {syncLabels[discussion.state] || discussion.state}
+          </span>
+        </div>
+      )}
       {!!failed.length && (
         <div className="sync-warning" role="alert">
           <strong>

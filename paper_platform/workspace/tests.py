@@ -161,12 +161,12 @@ class APITests(RuntimeMixin, TestCase):
 
     def test_human_agent_reply_preserves_intervening_comments(self):
         human=self.post({'type':'comment','body':'Human question'})
-        thread=next(iter(human.json()['state']['threads']))
+        thread=next(iter(human.json()['discussion']['threads']))
         reply=self.post({'type':'comment','thread_id':thread,'body':'Agent answer','actor':{'label':'root'}},self.agent_client,head=self.initial['id'])
         self.assertEqual(reply.status_code,200,reply.content)
-        comments=self.client.get(f'/api/papers/{self.pid}/?branch=draft').json()['state']['threads'][thread]['comments']
+        comments=self.client.get(f'/api/papers/{self.pid}/discussions/?branch=draft').json()['threads'][thread]['comments']
         self.assertEqual([x['actor']['label'] for x in comments],['Alice','ResearchAgent (Alice)'])
-        self.assertEqual(len(Archive(self.pid).records()),4)
+        self.assertEqual(len(Archive(self.pid).records()),2)
 
     def test_token_scope_revocation_expiry_and_owner_disabled(self):
         other=str(uuid4());Membership.objects.create(paper_id=other,user=self.alice,role='owner')
@@ -197,17 +197,19 @@ class APITests(RuntimeMixin, TestCase):
 
     def test_only_human_root_tombstones(self):
         response=self.post({'type':'comment','body':'Retained evidence'})
-        thread=next(iter(response.json()['state']['threads']))
+        thread=next(iter(response.json()['discussion']['threads']))
         command={'type':'delete','kind':'comment','id':thread,'reason':'Duplicate'}
-        self.assertEqual(self.post(command).status_code,400)
+        self.assertEqual(self.post(command).status_code,403)
         Membership.objects.create(paper_id=self.pid,user=self.root,role='owner')
         _,token=issue_agent(self.root,'RootAgent',[self.pid]);root_agent=APIClient();root_agent.credentials(HTTP_AUTHORIZATION='Bearer '+token)
-        self.assertEqual(self.post(command,root_agent).status_code,400)
+        self.assertEqual(self.post(command,root_agent).status_code,403)
         root_client=APIClient();root_client.force_login(self.root)
         deleted=self.post(command,root_client)
         self.assertEqual(deleted.status_code,200)
-        old=self.client.get(f'/api/papers/{self.pid}/?branch=draft&commit={response.json()["id"]}').json()
-        self.assertNotIn('deleted',old['state']['threads'][thread])
+        from .discussions import export
+        values=export(Archive(self.pid))['events']
+        self.assertNotIn('deleted',values[0]['thread'])
+        self.assertTrue(values[-1]['thread']['deleted'])
 
     def test_historical_snapshot_consistent(self):
         self.post({'type':'task','title':'New task'})
@@ -225,7 +227,7 @@ class APITests(RuntimeMixin, TestCase):
         digest=first.json()['state']['manuscript']['sha256']
         comment=self.post({'type':'comment','body':'Comment on first PDF'})
         self.assertEqual(upload(b'%PDF-1.4\nexample-two\n%%EOF').status_code,200)
-        thread=next(iter(Archive(self.pid).head('draft')['state']['threads'].values()))
+        thread=next(iter(self.client.get(f'/api/papers/{self.pid}/discussions/?branch=draft').json()['threads'].values()))
         self.assertEqual(thread['target']['paper_version'],digest)
         self.assertEqual(self.client.get(f'/api/papers/{self.pid}/artifacts/{digest}/').status_code,200)
         self.assertEqual(APIClient().get(f'/api/papers/{self.pid}/artifacts/{digest}/').status_code,401)
@@ -236,7 +238,7 @@ class APITests(RuntimeMixin, TestCase):
         root_client=APIClient();root_client.force_login(self.root)
         with patch('workspace.views.index_record',side_effect=RuntimeError('injected index failure')):
             with self.assertLogs('workspace.views',level='ERROR'):
-                response=self.post({'type':'comment','body':'Still visible'},root_client,branch='master')
+                response=self.post({'type':'metadata','title':'Still visible'},root_client,branch='master')
         self.assertEqual(response.status_code,200)
         Paper.objects.all().delete()
         self.assertEqual(self.client.get('/api/papers/').json()[0]['head'],response.json()['id'])
@@ -258,8 +260,9 @@ class APITests(RuntimeMixin, TestCase):
         self.assertEqual(response.status_code,200,response.content)
         self.assertFalse(Agent.objects.get(pk=self.agent.id).active)
         self.assertEqual(self.agent_client.get('/api/papers/').status_code,401)
-        self.assertEqual(Archive(self.pid).records()[-1]['actor']['label'],'ResearchAgent (Alice)')
-        self.assertEqual(first['actor']['label'],'ResearchAgent (Alice)')
+        from .discussions import export
+        self.assertEqual(export(Archive(self.pid))['events'][-1]['thread']['comments'][0]['actor']['label'],'ResearchAgent (Alice)')
+        self.assertEqual(first['event']['thread']['comments'][0]['actor']['label'],'ResearchAgent (Alice)')
 
     def test_cursor_and_idempotent_api_retry(self):
         key=str(uuid4());command={'type':'task','title':'One task'}

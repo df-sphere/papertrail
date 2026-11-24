@@ -21,6 +21,7 @@ export async function sectionBrowserChecks({
   async function head(name = branch) {
     return api(`papers/${pid}/?branch=${encodeURIComponent(name)}`);
   }
+  const comments = (name = branch) => api(`papers/${pid}/discussions/?branch=${encodeURIComponent(name)}`);
   async function publish(command, name = branch) {
     const base = await head(name);
     return api(
@@ -198,16 +199,16 @@ export async function sectionBrowserChecks({
   );
 
   await check(
-    "comments on custom and built-in tabs create attributed commits",
+    "comments on custom and built-in tabs retain attribution without content commits",
     async () => {
       let before = await head();
       await post("Please address the methods assumptions");
       let after = await head();
-      assert.equal(after.parent, before.id);
-      tabThread = Object.values(after.state.threads).find(
+      assert.equal(after.id, before.id);
+      tabThread = Object.values((await comments()).threads).find(
         (t) => t.comments[0].body === "Please address the methods assumptions",
       ).id;
-      assert.deepEqual(after.state.threads[tabThread].target, {
+      assert.deepEqual((await comments()).threads[tabThread].target, {
         kind: "tab",
         id: methods,
       });
@@ -226,8 +227,8 @@ export async function sectionBrowserChecks({
         before = await head();
         await post(`A request in ${name}`);
         after = await head();
-        assert.equal(after.parent, before.id);
-        const thread = Object.values(after.state.threads).find(
+        assert.equal(after.id, before.id);
+        const thread = Object.values((await comments()).threads).find(
           (t) => t.comments[0].body === `A request in ${name}`,
         );
         assert.deepEqual(thread.target, {
@@ -284,11 +285,13 @@ export async function sectionBrowserChecks({
         .click();
       await dialog.waitFor({ state: "detached" });
       await page.getByRole("button", { name: "Resolve", exact: true }).click();
+      await page.getByLabel("Show resolved comments", {exact:true}).check();
+      await page.getByRole("button", {name:"Expand resolved discussion",exact:true}).click();
       await page.getByRole("button", { name: "Reopen", exact: true }).waitFor();
       await publish({
         type: "comment",
         thread_id: tabThread,
-        body: "Later reply that old commits must not show",
+        body: "Later reply about the original commit",
       });
       const before = await head();
       await api(
@@ -327,20 +330,9 @@ export async function sectionBrowserChecks({
       await page
         .getByText("Original limited conclusion", { exact: true })
         .waitFor();
-      assert.equal(
-        await page
-          .getByText("Later reply that old commits must not show", {
-            exact: true,
-          })
-          .count(),
-        0,
-      );
-      assert.equal(
-        await page
-          .getByRole("button", { name: "Post comment", exact: true })
-          .count(),
-        0,
-      );
+      await page.getByRole("button", {name:"Expand resolved discussion",exact:true}).click();
+      await page.getByText("Later reply about the original commit",{exact:true}).waitFor();
+      assert.equal(await page.getByRole("button",{name:"Post comment",exact:true}).count(),1);
       assert.equal(
         await page
           .getByRole("button", { name: "Edit experiment", exact: true })
@@ -349,7 +341,7 @@ export async function sectionBrowserChecks({
       );
       await page
         .locator(".thread-status")
-        .getByText("Open discussion", { exact: true })
+        .getByText("Resolved", { exact: true })
         .waitFor();
       await page
         .locator("summary")
@@ -377,7 +369,7 @@ export async function sectionBrowserChecks({
           await page
             .getByRole("button", { name: "Post comment", exact: true })
             .count(),
-          0,
+          1,
         );
       }
     },
@@ -409,7 +401,7 @@ export async function sectionBrowserChecks({
       await chooseTab("Methods section");
       await post("Only the restored branch receives this comment");
       assert.equal(
-        Object.values((await head()).state.threads).some((t) =>
+        Object.values((await comments()).threads).some((t) =>
           t.comments.some(
             (c) => c.body === "Only the restored branch receives this comment",
           ),
@@ -439,7 +431,7 @@ export async function sectionBrowserChecks({
   );
 
   await check(
-    "stale section comments retain their draft and retry as one commit",
+    "comments on an older section revision save once despite concurrent content edits",
     async () => {
       await page.getByLabel("Workspace branch").selectOption(branch);
       await page
@@ -463,31 +455,10 @@ export async function sectionBrowserChecks({
       await page
         .getByRole("button", { name: "Post comment", exact: true })
         .click();
-      await page
-        .getByRole("alert")
-        .filter({ hasText: "The paper changed" })
-        .waitFor();
-      assert.equal(
-        await page
-          .getByLabel("Add a review note", { exact: true })
-          .inputValue(),
-        "A retained section draft",
-      );
-      await page
-        .getByRole("button", { name: "Refresh snapshot", exact: true })
-        .click();
-      await page
-        .locator(".comment")
-        .getByText("Concurrent agent section comment", { exact: true })
-        .waitFor();
-      await page
-        .getByRole("button", { name: "Post comment", exact: true })
-        .click();
-      await page
-        .locator(".comment")
-        .getByText("A retained section draft", { exact: true })
-        .waitFor();
-      const threads = Object.values((await head()).state.threads);
+      await page.locator(".comment").getByText("A retained section draft", {exact:true}).waitFor();
+      await refresh();
+      await page.locator(".comment").getByText("Concurrent agent section comment",{exact:true}).waitFor();
+      const threads = Object.values((await comments()).threads);
       assert.equal(
         threads
           .flatMap((t) => t.comments)
@@ -506,7 +477,7 @@ export async function sectionBrowserChecks({
         .click();
       await post("A discussion on the experiment itself");
       const current = await head();
-      const thread = Object.values(current.state.threads).find(
+      const thread = Object.values((await comments()).threads).find(
         (t) => t.comments[0].body === "A discussion on the experiment itself",
       );
       assert.deepEqual(thread.target, { kind: "experiment", id: experimentId });

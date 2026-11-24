@@ -211,23 +211,21 @@ class SectionAPITests(RuntimeMixin, TestCase):
     def post(self, command, client=None, branch='draft'):
         return (client or self.client).post(f'/api/papers/{self.pid}/changes/', {'branch': branch, 'expected_head': Archive(self.pid).head(branch)['id'], 'note': 'Review section', 'command': command}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
 
-    def test_agent_and_human_comments_are_commits_in_the_same_snapshot(self):
-        r = self.post({'type': 'tab', 'title': 'Methods'})
-        self.assertEqual(r.status_code, 200, r.content)
-        tab_id = next(iter(r.json()['state']['tabs']))
-        first = self.post({'type': 'comment', 'target': {'kind': 'tab', 'id': tab_id}, 'body': 'Human request'}).json()
-        thread = next(iter(first['state']['threads']))
-        reply = self.post({'type': 'comment', 'thread_id': thread, 'body': 'Agent response'}, self.agent)
-        self.assertEqual(reply.status_code, 200)
-        current = reply.json()
-        self.assertEqual(current['parent'], first['id'])
-        self.assertEqual(current['state']['threads'][thread]['comments'][-1]['actor']['kind'], 'agent')
-        old = self.client.get(f'/api/papers/{self.pid}/?branch=draft&commit={first["id"]}').json()
-        self.assertEqual(old['state'], first['state'])
-        self.assertEqual(len(old['state']['threads'][thread]['comments']), 1)
-        compared = self.client.get(f'/api/papers/{self.pid}/compare/?from={first["id"]}&to={current["id"]}')
-        self.assertEqual(compared.status_code, 200)
-        self.assertIn('Agent response', compared.content.decode())
+    def test_agent_and_human_tab_comments_share_database_without_advancing_content(self):
+        r = self.post({'type':'tab','title':'Methods'})
+        self.assertEqual(r.status_code,200,r.content)
+        head=r.json();tab_id=next(iter(head['state']['tabs']))
+        first=self.post({'type':'comment','target':{'kind':'tab','id':tab_id},'body':'Human request'}).json()
+        thread=first['event']['thread']['id']
+        reply=self.post({'type':'comment','thread_id':thread,'body':'Agent response'},self.agent)
+        self.assertEqual(reply.status_code,200,reply.content)
+        self.assertEqual(reply.json()['event']['thread']['comments'][-1]['actor']['kind'],'agent')
+        self.assertEqual(Archive(self.pid).head('draft')['id'],head['id'])
+        current=self.client.get(f'/api/papers/{self.pid}/discussions/?branch=draft').json()
+        self.assertEqual(len(current['threads'][thread]['comments']),2)
+        compared=self.client.get(f'/api/papers/{self.pid}/compare/?from={head["id"]}&to={head["id"]}')
+        self.assertEqual(compared.status_code,200)
+        self.assertNotIn('Agent response',compared.content.decode())
 
     def test_reviewers_can_discuss_but_cannot_change_tabs_or_experiments(self):
         tab_id = next(iter(self.post({'type': 'tab', 'title': 'Methods'}).json()['state']['tabs']))
@@ -236,13 +234,14 @@ class SectionAPITests(RuntimeMixin, TestCase):
             self.assertEqual(self.post(command, client).status_code, 403)
         comment = self.post({'type': 'comment', 'target': {'kind': 'tab', 'id': tab_id}, 'body': 'Review this'}, client)
         self.assertEqual(comment.status_code, 200)
-        thread_id = next(iter(comment.json()['state']['threads']))
+        thread_id = next(iter(comment.json()['discussion']['threads']))
         self.assertEqual(self.post({'type': 'resolve', 'id': thread_id, 'resolved': True}, client).status_code, 200)
 
     def test_master_and_cross_paper_protection_covers_new_commands(self):
         for client in [self.client, self.agent]:
-            for command in [{'type': 'tab', 'title': 'No'}, {'type': 'tab_order', 'ids': []}, {'type': 'comment', 'target': {'kind': 'tab', 'id': 'history'}, 'body': 'No'}]:
+            for command in [{'type': 'tab', 'title': 'No'}, {'type': 'tab_order', 'ids': []}]:
                 self.assertEqual(self.post(command, client, branch='master').status_code, 403)
+            self.assertEqual(self.post({'type':'comment','target':{'kind':'tab','id':'history'},'body':'Master review'},client,branch='master').status_code,200)
         foreign = str(uuid4())
         denied = self.agent.post(f'/api/papers/{foreign}/changes/', {'command': {'type': 'tab', 'title': 'No'}, 'note': 'No', 'branch': 'draft'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(denied.status_code, 404)

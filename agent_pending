@@ -2,10 +2,31 @@ PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
 Date: 2026-11-24
 Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
-Implementation baseline: application 0.12.0 (managed repository SSH keys).
-Source milestone: 0.12.0, Add paper repository sync and managed SSH keys,
-recorded at the user's request on top of 67c6b85 (0.10.0).
+Implementation baseline: application 0.13.0 (commit-linked database discussions).
+Source milestone: 0.13.0, Store commit-linked comments in database and add resolved
+discussion controls, recorded at the user's request on top of6a80f9a (0.12.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
+
+Latest user decision, 2026-11-24 — database discussions (0.13.0):
+- Move comments to the database, retaining the commit they belong to and their
+  paper/branch/target, author, recipient, replies and status history.
+- Every authorized paper user/agent can comment on every branch, including master.
+- Comments must not advance content branch heads or interrupt concurrent edits.
+  Content editing remains branch-creator controlled and master content root-only.
+- This supersedes earlier requirements that every comment create a paper commit;
+  preserve existing retained Git history during migration.
+- Approved: open comments carry forward through descendants until resolved,
+  retaining their original commit link; optional exact-commit filter.
+- Approved: database authority plus separate papertrail/discussions Git backup,
+  automatic pushes/retries and failure warnings; restore validates both histories.
+- Resolved comments start minimized when shown, with individual Expand/Collapse.
+  Independent Paper/Experiments show-resolved settings appear on pages and in
+  account Preferences, saved in the database across logins. Both default off.
+Status: implemented/validated and preview upgraded to0.13.0. Full173 backend,
+39units,62full/11repository/10discussion/4comment browser scenarios pass;
+all retained paper files/heads and existing discussion history preserved.
+Earlier dated comment-in-content-commit requirements below are superseded by this
+approved policy. Retained historical records stay byte-for-byte unchanged.
 
 How to read this document
 -------------------------
@@ -214,6 +235,11 @@ Remaining integration decisions, not a missing editor:
 - Initial empty repositories and old PDF-only imports need an explicit rule (D08).
 
 R07. Branch-specific tabs, experiments and discussions
+Current policy, 0.13.0: tabs, experiments, charts, tables and paper remain in content
+commits. Comments/replies/status history are separate database events anchored to
+the reviewed commit, allowed on every branch including master. Open discussions
+carry forward; historical content has live discussion updates. Legacy retained
+snapshot history is preserved, with author/recipient attribution imported.
 Status, 2026-11-20: IMPLEMENTED in application 0.5.0. Custom tab creation/edit/order,
 editable numbered experiments with multi-tab links and retained scripts, and
 discussions on every visible content tab use complete workspace commits. Existing
@@ -404,12 +430,12 @@ this personal inbox remains a later increment.
 - Show comments from other users asking the signed-in user to address something.
 - Each item links to its original discussion and identifies the author, paper,
   branch, tab/experiment and originating commit so the request has clear context.
-- Keep the actual comments and their discussion state in workspace commits, as
-  required by R07. The inbox is a view of those requests, not a second comment store.
+- Use the commit-linked discussion database introduced in 0.13.0. The inbox is a
+  view of those requests, not a second comment store.
 - Details to agree: explicit assignee selection versus mentions, agent recipients,
   which branches appear, and how addressed requests leave the active inbox.
 - Suggested detail, not yet agreed: read/unread is a private per-user preference;
-  replies and shared resolution/assignment changes create workspace commits.
+  replies and shared resolution/assignment changes use discussion events.
 
 2. WHAT EXISTS, AND WHAT CHANGES
 ==============================

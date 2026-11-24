@@ -1,4 +1,32 @@
-# Papertrail — local paper collaboration, 0.12.0
+# Papertrail — local paper collaboration, 0.13.0
+
+Version 0.13 moves discussions to the account database, anchored to the content
+commit being reviewed. Any paper participant can comment on any branch, including
+master, without advancing its content head. Open discussions carry forward to
+descendant revisions until resolved. Resolved discussions are hidden by default;
+enable **Show resolved comments** on Paper or Experiments to see compact cards,
+then expand individual discussions. Both settings are also in Preferences and
+follow the account across logins.
+
+Upgrade an existing installation with the service stopped and its database backed
+up, then run these commands before restarting:
+
+```bash
+paper_platform/.venv/bin/python paper_platform/manage.py migrate
+paper_platform/.venv/bin/python paper_platform/manage.py migrate_discussions
+```
+
+The second command is safe to repeat. It imports existing comment/reply/status
+history without rewriting retained paper records or Git IDs. Comments use a
+separate `papertrail/discussions` Git backup branch when an upstream is configured;
+paper/experiment branches retain their content history. A failed backup leaves
+the database save intact, displays a warning and is retried by the service. Keep
+database backups: comments since the last successful Git backup exist only locally.
+
+Validation: 173 backend tests, 39 frontend units, 62 full browser scenarios,
+11 repository scenarios, 10 discussion scenarios and 4 focused comment scenarios
+pass. Migration preserves retained records/Git IDs and existing account settings.
+The production build passes with the existing frontend bundle-size warning.
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,
@@ -145,12 +173,13 @@ stops its synchronization. Confirmation explains that the upstream repository
 and retained local history remain intact. No remote branch or repository is deleted.
 The existing demonstration papers remain local because no upstream was supplied.
 
-Every accepted save queues a push without making a successful local commit depend
+Every accepted content or discussion save queues a push without making its local save depend
 on network availability. The worker checks the queue every second and checks all
 configured paper branches every **60 seconds**, including when no browser is open.
 The page refreshes **Branch synchronization** every three seconds. Expand it to see
 every branch's status and last check. Failed pushes show a warning, retain local
-commits and retry automatically. A fresh remote verification is required to report
+commits and database comments and retry automatically. **Comment backup** reports
+the separate discussion backup status. A fresh remote verification is required to report
 Synchronized. Conflicting remote history is reported, never force-pushed or rebased.
 Inbound remote editing/merging is not implemented; use one active service per paper.
 
@@ -179,6 +208,7 @@ and restart (from the application repository root):
 ```bash
 ./run.sh -stop
 paper_platform/.venv/bin/python paper_platform/manage.py migrate --noinput
+paper_platform/.venv/bin/python paper_platform/manage.py migrate_discussions
 bash paper_platform/dev.sh build
 ./run.sh -start
 ```
@@ -238,7 +268,8 @@ an embedded PDF scripting manager.
 - Experiment subsections with ordered uploaded charts, explanations, shared
   reproduction scripts/inputs and immutable downloads; one commit per save.
 - Discussions on every content tab, including custom sections, Experiments,
-  Pending and History. Every comment, reply and resolution is a workspace commit.
+  Pending and History. Comments, replies and status changes are database events
+  linked to the reviewed commit, independent of content commits.
 - Narrative experiments and structured measurements with units, reference,
   group, aggregation and run identifier; missing values stay missing.
   Tables and magnitude bars use stored data. Results are labeled unverified.
@@ -251,17 +282,18 @@ an embedded PDF scripting manager.
 - Root-only discussion/experiment tombstones; original content remains in
   retained snapshots. An agent owned by root cannot delete content.
 
-The interface polls activity every ten seconds and offers **Load latest** when
-new work arrives. Comment additions and content saves preserve intervening
-discussion-only commits automatically. Concurrent content changes return HTTP 409
-and preserve the draft for review. History is read-only. A workspace title
+The interface polls content activity every ten seconds and offers **Load latest**
+when new work arrives. Discussions refresh independently every three seconds;
+new comments do not invalidate an open content draft. Concurrent content changes
+return HTTP 409 and preserve the draft for review. Historical content is read-only,
+while its discussions remain available for new comments. A workspace title
 edit changes metadata; it does not rewrite the words printed inside a PDF.
 
 The experiments form accepts optional measurement JSON, with an example in the
 form. JSON means structured text describing metric values, units, references and
 runs; those values supply both the chart and table.
 
-## Section tabs and committed discussions
+## Section tabs and commit-linked discussions
 
 Choose a working branch and click **Add tab** in the sidebar. Set a title,
 description and commit comment. **Edit tab** changes the section's text; the up/down
@@ -328,7 +360,7 @@ This regenerates `loss.pdf` and `accuracy.pdf`. The source examples also live un
 `examples/charts/`. Setup publishes the example once on a working branch and
 preserves later edits and master. Its generated figures remain in the runtime.
 Chart-specific discussions and execution through agents are future work; existing
-experiment discussions remain available and committed.
+experiment discussions remain available in the database, linked to their commits.
 
 ## Editable tables and compact previews
 
@@ -388,9 +420,10 @@ Theme → Dark**. The workspace, comments, tables, editor and diffs use dark sur
 The paper and temporary compile preview show soft white text on dark gray pages.
 Choose **Light** to return to the original appearance.
 
-All five preferences are saved in your account's database profile: theme,
+All seven preferences are saved in your account's database profile: theme,
 original paper colors, continuous LaTeX preview, paper comments and experiment
-comments. They follow the account across browsers and devices, apply across papers
+comments, plus independent resolved-comment visibility on Paper and Experiments.
+They follow the account across browsers and devices, apply across papers
 and branches, and refresh when the browser window regains focus. They are independent
 of paper commits and other users' preferences. In dark mode, **Original page colors** in the PDF
 toolbar restores the original page when inspecting embedded figures; manuscript
@@ -412,31 +445,38 @@ migration before starting the app: `paper_platform/.venv/bin/python paper_platfo
 
 ## Discussions and revision selection
 
-Open **Account & agents → Preferences** for two independent options:
+Open **Account & agents → Preferences** for independent comment options:
 
 - **Show paper comments** controls the discussion beside the manuscript. Turning
   it off hides that panel and gives the paper the full content width. Default: on.
 - **Show experiment comments** opens every experiment discussion automatically,
   including experiments in custom tabs. Turning it off returns experiments to
   their individual **Discuss** controls. Default: off.
+- **Show resolved paper comments** and **Show resolved experiment comments** include
+  resolved discussions on their respective pages. Both default to off. When shown,
+  resolved discussions start collapsed; **Expand** reveals their replies and
+  **Collapse** returns to the compact summary.
 
 Each page also has a **Show comments** checkbox below its heading. Paper controls
 paper comments; Experiments and custom experiment sections control experiment
-comments. These shortcuts and the Preferences menu use the same account settings,
+comments. Each also has **Show resolved comments** for its corresponding setting.
+These shortcuts and the Preferences menu use the same account settings,
 so changing either location updates the other. The editor's **Continuous preview**
 checkbox likewise shares its database value with **Continuous LaTeX preview** in
 Preferences, including after reopening the editor or signing in again.
 
 These settings are saved to the account database. Hiding comments changes only
-your view; comments and their history stay in their original workspace commits.
+your view; comments and their status history remain in the database.
 
 Each custom tab and the built-in Experiments, Pending and History tabs has its own
 discussion. **Discuss** on an experiment or task opens that item's discussion;
 **Discuss this tab** returns to the tab discussion. Paper comments remain attached
-to the manuscript revision. **Post comment**, **Reply**, **Resolve** and **Reopen**
-all create attributed commits. Pending collects unresolved threads and links back
-to their original tab or item. A commit comment describes the change; it is
-separate from the discussion message saved inside the snapshot.
+to the reviewed commit. **Post comment**, **Reply**, **Resolve** and **Reopen**
+append attributed database events without changing a content branch. Pending
+collects unresolved threads and links back to their original tab or item.
+A commit comment describes a paper/experiment content change; discussion messages
+are saved separately. **Originally posted on commit …** opens the original content,
+and **This commit only** filters out threads opened on earlier commits.
 
 Choose **To** when posting a comment or reply: **General** (the default), a paper
 user, or a registered agent with current access to the paper. Comments show
@@ -445,19 +485,22 @@ comments remain visible to everyone with paper access. Addressing an agent does
 not automatically run it or send an external notification. The same controls are
 available in experiment, paper, task and tab discussions.
 
-Author and recipient metadata are saved inside the comment's workspace commit.
+Author, recipient and reviewed-commit metadata are saved in each discussion event.
 Later account renames or agent revocation do not change previous attribution.
 Older comments retain their recorded author labels and display **General**;
 unknown historical usernames are not guessed. Unavailable recipients are rejected
-without a commit, and the draft is kept so another recipient can be selected.
+without a database event, and the draft is kept so another recipient can be selected.
 
 Selecting **Workspace revision** loads the paper, section definitions/order,
-experiments, charts, tables, scripts, tasks, comments and recipients from that exact snapshot. Historical views
-are read-only; later replies and resolutions do not appear in them. A tab absent
+experiments, charts, tables, scripts and tasks from that exact content snapshot.
+Discussions are loaded separately for that commit and its ancestors. Open threads
+carry forward, while new replies and resolution changes remain live, even when
+viewing the original commit. Earlier legacy snapshots retain their imported
+discussion history until a new database event updates the thread. A tab absent
 from the chosen snapshot falls back to Paper. **Branch from this revision** restores
 that entire state into a new branch, preserving later work on the original branch.
-Normal branch protection applies: human root publishes to master; others use
-working branches. Reviewers can discuss on working branches but cannot edit tabs
+Normal content branch protection applies: human root publishes to master; others
+use working branches. Reviewers can discuss on every branch but cannot edit tabs
 or experiments. Stale saves are rejected and open forms keep their text.
 
 Tabs are optional in older snapshots. Reading/exporting/rebuilding them does not
@@ -480,8 +523,10 @@ API commands through `POST /api/papers/PAPER_UUID/changes/`:
   every paper member and authorized agent. Display names are derived by the server;
   caller-supplied author/recipient names cannot impersonate another account.
 
-These commands require the usual branch, expected head, commit note and request
-identifier. Tab limit: 40 per paper; title: 80 characters; description/summary/
+Content commands require the usual branch, expected head, commit note and request
+identifier. Discussion commands use the reviewed commit and request identifier;
+the dedicated `/discussions/` endpoint is documented below. Tab limit: 40 per paper;
+title: 80 characters; description/summary/
 conclusions: 10,000 characters each. Agent calls enforce the same permissions.
 The requested personal inbox is recorded as R14 in `../agent_pending` for a later
 increment; it is not part of this release.
@@ -546,8 +591,8 @@ matching PDF, author and comment as one revision. A new branch is created in tha
 same operation, so cancelling or a failed save cannot leave an empty branch.
 Draft text lives in the open editor; navigating away warns about unsaved work.
 
-If only discussion changed, saving appends to the latest head with those comments
-intact. If content changed, the draft remains available. Save to a new branch
+Comments do not advance the content head, so they cannot make a content draft stale.
+If content changed, the draft remains available. Save to a new branch
 from its original base, or **Compare latest revision** and explicitly review the
 newer paper before applying the draft over it. This does not automatically combine
 concurrent manuscript edits. Retrying an identical request does not duplicate a
@@ -600,7 +645,8 @@ does not change the comparison. **Swap revisions** reverses additions/removals.
 
 Changed-file buttons show manuscript source and workspace data. Source hunks come
 from actual Git commits; `workspace.json` uses stable indentation for readable
-metadata, discussion and experiment changes. **Raw Git patch** shows the exact
+metadata and experiment changes (and legacy committed discussions). New database
+comments are independent of content diffs. **Raw Git patch** shows the exact
 stored-file diff, and **Download Git patch** saves it as a `.diff` file. PDF changes
 are detected by content hash with links to both published versions; binary PDFs
 are not treated as text. Identical snapshots show an explicit no-differences state.
@@ -632,22 +678,22 @@ changes. **Edit paper** on someone else's branch defaults to saving a new branch
 Agents have separate identities: an owner's agent creates its own working branch.
 Root does not override another creator's content permissions on working branches.
 
-The application server publishes all Git commits locally under one lock per paper.
-Comments are ordinary attributed commits on the same branch, each with the entire
-workspace snapshot. They never transfer branch ownership. If Alice starts editing
-at commit A and Bob adds a comment at B, Alice's save becomes C with B as its parent
-and Bob's comment intact. Users do not rebase or rewrite history. If any intervening
-commit changes content, saving requires explicit conflict review, even if that
-content was later reverted. Resolution/deletion and merge/fork operations still
-require current heads. Existing branch ownership derives from its first retained
-record on that named branch; inherited commits do not determine its creator.
+The application server publishes content commits locally under one lock per paper.
+Discussions use a separate database transaction and lock. If Alice starts editing
+at commit A and Bob adds a comment about A, Alice's content save becomes B with A
+as its parent; Bob's comment remains visible at B. No rebase is needed. Concurrent
+content changes still require explicit conflict review, even if later reverted.
+Resolve/delete requests can include the thread's `expected_version` to detect
+intervening replies; merge/fork operations still validate content heads. Branch
+ownership derives from its first retained record on that named branch.
 
 Only the human application account **root** can append commits to `master` or
 complete a merge; its destination must be master or a root-created working branch.
-Master protection applies to comments, task/metadata changes,
+Master content protection applies to task/metadata changes,
 manuscript uploads and editor saves. Paper owners and agents, including agents
 owned by root, have no bypass. They work on non-master branches and submit merge
-reviews. Existing histories are preserved, including commits created before this
+reviews. Every authorized participant may comment on master. Existing histories
+are preserved, including commits created before this
 rule was introduced.
 
 Only root can add a paper. Creating one from an empty repository establishes its
@@ -658,9 +704,10 @@ grants root access to both demonstration papers.
 ## Branches and reviewed merges
 
 Use **Branch from this revision** to copy the selected snapshot into a new named
-branch. This includes the manuscript, experiments, tasks and discussions. Later
+branch. This includes the manuscript, experiments and tasks; discussions anchored
+to its ancestry remain available through the database. Later
 work on the source branch remains available. The **Workspace branch** and revision
-selectors apply to every tab; historical snapshots are read-only.
+selectors apply to every tab; historical content is read-only, with live discussions.
 
 1. Make changes on a working branch, then open **History → Review a merge**.
    Choose the source and target branches and explain the purpose.
@@ -673,13 +720,12 @@ selectors apply to every tab; historical snapshots are read-only.
    branch changed, **Recompute review** clears old choices and compares the new
    heads. Review those changes before completing it. Cancelling keeps the audit.
 
-Independent edits to different fields combine automatically. Replies are joined
-by their stable IDs, preserving both authors. Concurrent PDF changes and changes
+Independent edits to different fields combine automatically. Database discussions
+are excluded from content merging. Concurrent PDF changes and changes
 to measurement arrays require selecting one complete version; the merge does not
-synthesize PDF bytes or numerical results. Resolution versus a concurrent reply
-requires a discussion-status decision. Deletion or resurrection differences
-require a human root decision, including one-sided deletion. Choosing to hide a
-thread retains independently added replies in its archived content.
+synthesize PDF bytes or numerical results. Content deletion or resurrection
+differences require a human root decision, including one-sided deletion. Discussion
+replies and status changes retain their independent database history.
 
 Merge proposals live on managed `review/` branches. They are provisional and can
 only be updated through review actions. Editors and agents can prepare reviews;
@@ -714,7 +760,8 @@ python3 paper_platform/agent_client.py activity PAPER_UUID --after 0
 ```
 
 Replace `PAPER_UUID` with an accessible paper ID and `draft/analysis` with a working
-branch created by that same agent through the fork endpoint below. Copy its current `id` from the
+branch to review; comments also work on master or another participant's branch.
+Content edits require an agent-owned branch. Copy its current `id` from the
 `get` response into a local `comment.json` envelope:
 
 ```json
@@ -737,10 +784,18 @@ python3 paper_platform/agent_client.py change PAPER_UUID comment.json \
 
 The example request ID is illustrative. Generate a fresh UUID for each distinct
 operation and **retain it for retries of that operation**. An identical retry
-returns the accepted commit; reusing the ID with changed content is rejected.
-After a stale-head error, read and review the new head before retrying. Never
+returns the accepted result; reusing the ID with changed content is rejected.
+For content changes, after a stale-head error read and review the new head before retrying. Never
 blindly overwrite another participant's change. To reply to a thread, supply
-`thread_id` instead of `target`. Read the returned snapshot to obtain stable IDs.
+`thread_id` instead of `target`. Comment responses contain `event` and `discussion`;
+read `discussion.threads` for stable thread IDs. The compatibility `/changes/`
+route treats `expected_head` as the reviewed commit for discussion commands.
+
+New integrations should use `GET /api/papers/PAPER_UUID/discussions/?branch=master&commit=RECORD_ID`
+and `POST /api/papers/PAPER_UUID/discussions/`. The POST body contains `branch`,
+`commit_id`, and `command`, with the same `Idempotency-Key` header as content writes.
+No commit note is required for discussion writes. `resolve` and root-only `delete`
+may supply `expected_version` from the thread to reject stale status changes.
 
 Include `"branch": "draft/analysis"` in a change envelope to publish there; omit
 it to select `master`, where all agent writes are rejected. Use the working
@@ -813,7 +868,7 @@ Default runtime layout:
 
 ```text
 .runtime/preview/
-  accounts.sqlite3                 private accounts, grants, token hashes, indexes
+  accounts.sqlite3                 accounts, preferences, discussions, grants, indexes
   demo-access.json                 local fixture credentials only
   common/papers/<paper UUID>/
     artifacts/<SHA-256>            immutable manuscript, figure, script/input bytes
@@ -824,8 +879,9 @@ Default runtime layout:
 ```
 
 SHA-256 is a content fingerprint used to detect changed bytes. Each accepted
-record contains the full state and its parents, so a database failure
-cannot split a comment from its history entry. Publication writes and syncs a
+content record contains the full paper/experiment state and its parents.
+Discussion events and their backup queue are saved in one database transaction.
+Content publication writes and syncs a
 complete temporary file, atomically links it under a new immutable name, and
 syncs the directory before acknowledging it. A per-paper filesystem lock
 serializes writers; expected-head comparison prevents lost changes. Git commits
@@ -848,7 +904,8 @@ Legacy schema-1 master records remain byte-for-byte intact. New schema-2 records
 add branch creation/advance events and a `parents` array, while retaining `parent`
 as the first parent for compatibility. Branch heads are reconstructed from ordered
 immutable events; no shared mutable Git references are required. Managed review
-records retain proposal inputs, discussion and decisions alongside draft state.
+records retain proposal inputs and decisions alongside draft state; their
+discussion is stored independently in the database.
 The database's paper-list metadata follows `master`.
 
 Only the service should have write access to this runtime. Agent API credentials
@@ -858,13 +915,19 @@ and not writable after publication. This is application-enforced append-only
 storage, not protection against a privileged OS administrator. Hashes detect
 corruption; they are not author signatures. Backups remain necessary.
 
-The `Paper` database table and private Git objects are disposable indexes. Paper
+The `Paper` database table and content Git objects are disposable indexes. Paper
 memberships are deliberately separate security state and survive index rebuilds.
 PaperUpstream is durable private database state: repository registration, removal,
 imported-branch ownership boundaries, SSH key association, pending pushes and last synchronization results.
 It must be backed up with the account database; it is not a disposable index.
 RepositorySSHKey stores public key metadata and connection-test results. Its private
 files under `private/ssh_keys/` are also durable and cannot be rebuilt from a paper.
+DiscussionLog and DiscussionEvent are durable database state. They retain authors,
+recipients, exact commit anchors and reply/resolution/deletion history. Exports
+include a separate `discussions` object, and configured upstreams receive the
+validated `papertrail/discussions` backup. Restore refuses conflicting histories;
+an older backup cannot silently replace newer local comments. Back up the database
+alongside the common archive and private SSH keys.
 If an index is lost, with the server stopped:
 
 ```bash
@@ -904,6 +967,7 @@ bash paper_platform/dev.sh browser
 bash paper_platform/dev.sh browser-evidence  # focused chart workflow checks
 bash paper_platform/dev.sh browser-collapse # repeated expand/collapse size checks
 bash paper_platform/dev.sh browser-comments # recipients, shared visibility and history
+bash paper_platform/dev.sh browser-discussions # database comments, master access, resolved controls
 bash paper_platform/dev.sh browser-preferences # saved comment/compile options and account isolation
 bash paper_platform/dev.sh audit
 ```

@@ -66,6 +66,9 @@ type Actor = CommentActor;
 type Task = { id: string; title: string; owner: string; status: string };
 type Thread = {
   id: string;
+  commit_id: string;
+  branch: string;
+  version: string;
   target: { kind: string; id: string; paper_version?: string | null };
   resolved: boolean;
   deleted?: unknown;
@@ -75,7 +78,16 @@ type Thread = {
     actor: Actor;
     recipient?: Recipient;
     created_at: string;
+    commit_id?: string;
   }[];
+};
+type DiscussionData = {
+  paper_id: string;
+  branch: string;
+  commit_id: string;
+  revision: number;
+  threads: Record<string, Thread>;
+  backup: { state: string; message: string; checked_at: string | null };
 };
 type Snapshot = {
   title: string;
@@ -432,6 +444,9 @@ function Discussion({
   version,
   target,
   participants,
+  commitId,
+  showResolved,
+  inspectCommit,
 }: {
   threads: Thread[];
   readonly: boolean;
@@ -440,100 +455,186 @@ function Discussion({
   version: string | null;
   target: Target;
   participants: Recipient[];
+  commitId: string;
+  showResolved: boolean;
+  inspectCommit: (id: string) => void;
 }) {
   const draftId = useId();
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState(""),
     [recipient, setRecipient] = useState("general");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [thisCommitOnly, setThisCommitOnly] = useState(false);
+  useEffect(() => {
+    setExpanded((current) =>
+      Object.fromEntries(
+        Object.entries(current).filter(
+          ([id]) => threads.find((t) => t.id === id)?.resolved,
+        ),
+      ),
+    );
+  }, [
+    threads
+      .filter((t) => t.resolved)
+      .map((t) => t.id)
+      .join("|"),
+  ]);
+  const visibleThreads = threads.filter(
+    (t) =>
+      (showResolved || !t.resolved) &&
+      (!thisCommitOnly || t.commit_id === commitId),
+  );
   return (
     <>
       <div className="discussion-heading">
         <h3>
-          Discussion <span className="count">{threads.length}</span>
+          Discussion <span className="count">{visibleThreads.length}</span>
         </h3>
         <span className="live-dot">Visible to all paper participants</span>
       </div>
+      <label className="checkbox-label discussion-filter">
+        <input
+          type="checkbox"
+          checked={thisCommitOnly}
+          onChange={(e) => setThisCommitOnly(e.target.checked)}
+        />
+        This commit only
+      </label>
       <div className="threads">
-        {!threads.length && (
+        {!visibleThreads.length && (
           <p className="muted">
             Start the conversation. Humans and agents see the same thread.
           </p>
         )}
-        {threads.map((t) => (
+        {visibleThreads.map((t) => (
           <article
             className={"thread " + (t.resolved ? "resolved" : "")}
             key={t.id}
+            data-thread-id={t.id}
           >
             <div className="thread-status">
               <span>{t.resolved ? "Resolved" : "Open discussion"}</span>
+              {t.resolved && (
+                <button
+                  className="subtle"
+                  aria-expanded={!!expanded[t.id]}
+                  onClick={() =>
+                    setExpanded((current) => ({
+                      ...current,
+                      [t.id]: !current[t.id],
+                    }))
+                  }
+                >
+                  {expanded[t.id]
+                    ? "Collapse resolved discussion"
+                    : "Expand resolved discussion"}
+                </button>
+              )}
               {t.target.kind === "paper" &&
                 t.target.paper_version !== version && (
                   <span>Earlier manuscript</span>
                 )}
             </div>
-            {t.comments.map((c) => (
-              <div className="comment" key={c.id}>
-                <div className="author">
-                  <span
-                    className={
-                      "avatar " + (c.actor.kind === "agent" ? "agent" : "")
-                    }
-                  >
-                    {c.actor.kind === "agent" ? (
-                      <Bot size={14} />
-                    ) : (
-                      commentAuthor(c.actor)[0]
-                    )}
-                  </span>
-                  <strong>{commentAuthor(c.actor)}</strong>
-                  <span className="comment-recipient">
-                    → {recipientLabel(c.recipient)}
-                  </span>
-                  <time>{when(c.created_at)}</time>
-                </div>
-                <p>{c.body}</p>
-              </div>
-            ))}
-            {!readonly && (
-              <div className="thread-actions">
-                <button
-                  onClick={() => {
-                    setReply(t.id);
-                    setDraft("");
-                    setRecipient("general");
-                  }}
-                >
-                  Reply
-                </button>
-                <button
-                  onClick={() =>
-                    void save(
-                      { type: "resolve", id: t.id, resolved: !t.resolved },
-                      t.resolved
-                        ? "Reopened discussion"
-                        : "Resolved discussion",
-                    ).catch(() => {})
-                  }
-                >
-                  {t.resolved ? "Reopen" : "Resolve"}
-                </button>
-                {root && (
-                  <button
-                    onClick={() => {
-                      const reason = window.prompt(
-                        "Reason for deleting this discussion (retained in history):",
-                      );
-                      if (reason)
-                        void save(
-                          { type: "delete", kind: "comment", id: t.id, reason },
-                          reason,
-                        ).catch(() => {});
-                    }}
-                  >
-                    Delete
-                  </button>
+            <button
+              className="comment-origin subtle"
+              onClick={() => inspectCommit(t.commit_id)}
+            >
+              Originally posted on commit {t.commit_id.slice(0, 8)}
+            </button>
+            {t.resolved && !expanded[t.id] ? (
+              <>
+                {t.comments[0] && (
+                  <div className="author">
+                    <strong>{commentAuthor(t.comments[0].actor)}</strong>
+                    <span className="comment-recipient">
+                      → {recipientLabel(t.comments[0].recipient)}
+                    </span>
+                    <span>
+                      {t.comments.length}{" "}
+                      {t.comments.length === 1 ? "comment" : "comments"}
+                    </span>
+                  </div>
                 )}
-              </div>
+                <p className="resolved-summary">{t.comments[0]?.body}</p>
+              </>
+            ) : (
+              <>
+                {t.comments.map((c) => (
+                  <div className="comment" key={c.id}>
+                    <div className="author">
+                      <span
+                        className={
+                          "avatar " + (c.actor.kind === "agent" ? "agent" : "")
+                        }
+                      >
+                        {c.actor.kind === "agent" ? (
+                          <Bot size={14} />
+                        ) : (
+                          commentAuthor(c.actor)[0]
+                        )}
+                      </span>
+                      <strong>{commentAuthor(c.actor)}</strong>
+                      <span className="comment-recipient">
+                        → {recipientLabel(c.recipient)}
+                      </span>
+                      <time>{when(c.created_at)}</time>
+                    </div>
+                    <p>{c.body}</p>
+                  </div>
+                ))}
+                {!readonly && (
+                  <div className="thread-actions">
+                    <button
+                      onClick={() => {
+                        setReply(t.id);
+                        setDraft("");
+                        setRecipient("general");
+                      }}
+                    >
+                      Reply
+                    </button>
+                    <button
+                      onClick={() =>
+                        void save(
+                          {
+                            type: "resolve",
+                            id: t.id,
+                            resolved: !t.resolved,
+                            expected_version: t.version,
+                          },
+                          t.resolved
+                            ? "Reopened discussion"
+                            : "Resolved discussion",
+                        ).catch(() => {})
+                      }
+                    >
+                      {t.resolved ? "Reopen" : "Resolve"}
+                    </button>
+                    {root && (
+                      <button
+                        onClick={() => {
+                          const reason = window.prompt(
+                            "Reason for deleting this discussion (retained in history):",
+                          );
+                          if (reason)
+                            void save(
+                              {
+                                type: "delete",
+                                kind: "comment",
+                                id: t.id,
+                                reason,
+                                expected_version: t.version,
+                              },
+                              reason,
+                            ).catch(() => {});
+                        }}
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </article>
         ))}
@@ -615,8 +716,8 @@ function Discussion({
             Post comment <ArrowUpRight size={15} />
           </button>
           <small>
-            Saved as a new workspace commit with the current paper, experiments,
-            charts and tables.
+            Saved to the database against commit {commitId.slice(0, 8)}.
+            Comments stay open across later revisions until resolved.
           </small>
         </form>
       )}
@@ -634,6 +735,9 @@ function App() {
     [branch, setBranch] = useState("master"),
     [branches, setBranches] = useState<Branch[]>([]),
     [syncUnavailable, setSyncUnavailable] = useState(false),
+    [discussionData, setDiscussionData] = useState<DiscussionData | null>(null),
+    [discussionError, setDiscussionError] = useState(""),
+    [discussionBusy, setDiscussionBusy] = useState(false),
     [proposals, setProposals] = useState<Proposal[]>([]),
     [participants, setParticipants] = useState<Recipient[]>([]),
     [tab, setTab] = useState("Paper"),
@@ -677,6 +781,10 @@ function App() {
     saving = useRef(false),
     retry = useRef<{ signature: string; key: string } | null>(null),
     paperRef = useRef(paperId + "|" + branch + "|" + selected);
+  const commenting = useRef(false),
+    commentRetry = useRef<{ signature: string; key: string } | null>(null);
+  const accountRef = useRef(session?.user?.username);
+  accountRef.current = session?.user?.username;
   paperRef.current = paperId + "|" + branch + "|" + selected;
   async function sessionLoad() {
     const s = await api<Session>("session/");
@@ -709,10 +817,13 @@ function App() {
       const r = await api<Commit>(
         `papers/${id}/?branch=${encodeURIComponent(selectedBranch)}${commit ? "&commit=" + commit : ""}`,
       );
-      const [bs, ps, people] = await Promise.all([
+      const [bs, ps, people, comments] = await Promise.all([
         api<Branch[]>(`papers/${id}/branches/`),
         api<Proposal[]>(`papers/${id}/merges/`),
         api<Recipient[]>(`papers/${id}/participants/`),
+        api<DiscussionData>(
+          `papers/${id}/discussions/?branch=${encodeURIComponent(selectedBranch)}&commit=${r.id}`,
+        ),
       ]);
       const hs: Commit[] = [];
       let cursor: number | null = 0;
@@ -729,6 +840,8 @@ function App() {
         setBranches(bs);
         setProposals(ps);
         setParticipants(people);
+        setDiscussionData(comments);
+        setDiscussionError("");
         setNewer(false);
       }
     } catch (e) {
@@ -739,6 +852,7 @@ function App() {
   }
   useEffect(() => {
     setRecord(null);
+    setDiscussionData(null);
     setHistory([]);
     setTarget(tabTarget(tab));
     setError("");
@@ -789,6 +903,69 @@ function App() {
       clearInterval(timer);
     };
   }, [paperId, session?.user?.username, record?.id]);
+  useEffect(() => {
+    if (!paperId || !record || !session?.user) return;
+    let live = true,
+      pending = false;
+    const timer = setInterval(async () => {
+      if (pending || commenting.current) return;
+      pending = true;
+      try {
+        const result = await api<DiscussionData>(
+          `papers/${paperId}/discussions/?branch=${encodeURIComponent(branch)}&commit=${record.id}`,
+        );
+        if (live) {
+          setDiscussionData((current) =>
+            !current || result.revision >= current.revision ? result : current,
+          );
+          setDiscussionError("");
+        }
+      } catch (problem) {
+        if (live)
+          setDiscussionError(
+            "Comments could not be refreshed. " + (problem as Error).message,
+          );
+      } finally {
+        pending = false;
+      }
+    }, 3000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [paperId, branch, record?.id, session?.user?.username]);
+  async function saveDiscussion(command: Command) {
+    if (!record || commenting.current)
+      throw new Error("A comment save is already in progress");
+    commenting.current = true;
+    setDiscussionBusy(true);
+    setDiscussionError("");
+    const view = paperRef.current,
+      account = accountRef.current;
+    const body = { branch, commit_id: record.id, command };
+    const signature = JSON.stringify({ paperId, account, ...body });
+    if (commentRetry.current?.signature !== signature)
+      commentRetry.current = { signature, key: crypto.randomUUID() };
+    try {
+      const result = await api<{ discussion: DiscussionData }>(
+        `papers/${paperId}/discussions/`,
+        "POST",
+        body,
+        commentRetry.current.key,
+      );
+      if (view === paperRef.current && account === accountRef.current) {
+        setDiscussionData(result.discussion);
+      }
+      commentRetry.current = null;
+    } catch (problem) {
+      if (view === paperRef.current && account === accountRef.current)
+        setDiscussionError((problem as Error).message);
+      throw problem;
+    } finally {
+      commenting.current = false;
+      setDiscussionBusy(false);
+    }
+  }
   async function save(
     command: Command,
     note: string,
@@ -855,7 +1032,13 @@ function App() {
       ? state?.tabs?.[currentTab.slice(8)]
       : undefined,
     tabLabel = section?.title || currentTab,
-    threads = Object.values(state?.threads || {})
+    threads = Object.values(
+      discussionData?.paper_id === paperId &&
+        discussionData.branch === branch &&
+        discussionData.commit_id === record?.id
+        ? discussionData.threads
+        : {},
+    )
       .filter((t) => !t.deleted)
       .sort((a, b) =>
         (a.comments[0]?.created_at || "").localeCompare(
@@ -924,33 +1107,57 @@ function App() {
           (thread) =>
             thread.target.kind === at.kind && thread.target.id === at.id,
         )}
-        readonly={readonly}
+        readonly={busy || discussionBusy}
         root={!!session?.user?.root}
-        save={save}
+        save={saveDiscussion}
         target={at}
         participants={participants}
         version={state?.manuscript?.sha256 || null}
+        commitId={record!.id}
+        showResolved={
+          currentTab === "Paper"
+            ? preferences.values.showResolvedPaperComments
+            : preferences.values.showResolvedExperimentComments
+        }
+        inspectCommit={(id) => inspect(branch, id)}
       />
     );
   }
   function commentVisibilityControl(
     name: "showPaperComments" | "showExperimentComments",
   ) {
+    const resolvedName =
+      name === "showPaperComments"
+        ? "showResolvedPaperComments"
+        : "showResolvedExperimentComments";
     return (
-      <label className="checkbox-label page-comment-preference">
-        <input
-          type="checkbox"
-          aria-label={
-            name === "showPaperComments"
-              ? "Show paper comments"
-              : "Show experiment comments"
-          }
-          checked={preferences.values[name]}
-          disabled={preferences.saving}
-          onChange={(e) => void preferences.update(name, e.target.checked)}
-        />
-        Show comments
-      </label>
+      <div className="page-comment-controls">
+        <label className="checkbox-label page-comment-preference">
+          <input
+            type="checkbox"
+            aria-label={
+              name === "showPaperComments"
+                ? "Show paper comments"
+                : "Show experiment comments"
+            }
+            checked={preferences.values[name]}
+            disabled={preferences.saving}
+            onChange={(e) => void preferences.update(name, e.target.checked)}
+          />
+          Show comments
+        </label>
+        <label className="checkbox-label page-comment-preference">
+          <input
+            type="checkbox"
+            checked={preferences.values[resolvedName]}
+            disabled={preferences.saving}
+            onChange={(e) =>
+              void preferences.update(resolvedName, e.target.checked)
+            }
+          />
+          Show resolved comments
+        </label>
+      </div>
     );
   }
   function pageDiscussion() {
@@ -1260,7 +1467,13 @@ function App() {
             branches={branches}
             branch={branch}
             unavailable={syncUnavailable}
+            discussion={discussionData?.backup}
           />
+        )}
+        {discussionError && (
+          <div className="banner error" role="alert">
+            {discussionError}
+          </div>
         )}
         {error && (
           <div className="banner error" role="alert">
@@ -1272,7 +1485,7 @@ function App() {
           <div className="banner">
             {reviewDraft
               ? "Merge draft preview. Unresolved choices are provisional; this is not a completed merge."
-              : "Viewing a complete historical snapshot. All tabs are read-only."}
+              : "Viewing historical paper content. You can comment on this revision."}
             <button
               onClick={() => {
                 setSelected("");
@@ -1300,8 +1513,8 @@ function App() {
           <div className="banner protected-master">
             <GitBranch size={17} />
             <span>
-              Master is protected. Root publishes here; use a working branch for
-              edits and discussion.
+              Root publishes content on master. Every paper participant can
+              comment here; use a working branch for your content edits.
             </span>
             {canEdit && (
               <button onClick={() => setEditing(true)}>
@@ -2031,6 +2244,11 @@ function Account({
           [
             ["showPaperComments", "Show paper comments"],
             ["showExperimentComments", "Show experiment comments"],
+            ["showResolvedPaperComments", "Show resolved paper comments"],
+            [
+              "showResolvedExperimentComments",
+              "Show resolved experiment comments",
+            ],
             ["autoCompile", "Continuous LaTeX preview"],
             ["originalPaperColors", "Original paper colors"],
           ] as const

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.12.0",
-    "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints. Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
+    "version": "0.13.0",
+    "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Content edits require the branch creator, and master content requires human root. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
     {
@@ -140,7 +140,7 @@
                 "required": [
                   "kind"
                 ],
-                "description": "Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and saved in the commit."
+                "description": "Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and retained in the comment database."
               }
             },
             "required": [
@@ -697,7 +697,7 @@
           },
           "expected_head": {
             "type": "string",
-            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
+            "description": "Pinned content base. Actual content advances require conflict review. Legacy discussion-only advances are accepted. For legacy comment commands this is the exact reviewed commit, which may be historical; no content head is advanced."
           },
           "note": {
             "type": "string"
@@ -744,7 +744,7 @@
           },
           "expected_head": {
             "type": "string",
-            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
+            "description": "Pinned content base. Actual content advances require conflict review. Legacy discussion-only advances are accepted. For legacy comment commands this is the exact reviewed commit, which may be historical; no content head is advanced."
           },
           "note": {
             "type": "string"
@@ -794,7 +794,7 @@
           },
           "expected_head": {
             "type": "string",
-            "description": "Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head."
+            "description": "Pinned content base. Actual content advances require conflict review. Legacy discussion-only advances are accepted. For legacy comment commands this is the exact reviewed commit, which may be historical; no content head is advanced."
           },
           "new_branch": {
             "type": [
@@ -1109,6 +1109,29 @@
               "type": "string",
               "contentEncoding": "base64"
             }
+          },
+          "discussions": {
+            "type": "object",
+            "properties": {
+              "schema": {
+                "const": 1
+              },
+              "paper_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "events": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "schema",
+              "paper_id",
+              "events"
+            ]
           }
         },
         "required": [
@@ -1210,6 +1233,14 @@
           "showExperimentComments": {
             "type": "boolean",
             "default": false
+          },
+          "showResolvedPaperComments": {
+            "type": "boolean",
+            "default": false
+          },
+          "showResolvedExperimentComments": {
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [
@@ -1217,7 +1248,9 @@
           "originalPaperColors",
           "autoCompile",
           "showPaperComments",
-          "showExperimentComments"
+          "showExperimentComments",
+          "showResolvedPaperComments",
+          "showResolvedExperimentComments"
         ],
         "additionalProperties": false
       },
@@ -1267,6 +1300,56 @@
           "last_test_at",
           "last_test_ok",
           "last_test_message"
+        ]
+      },
+      "DiscussionState": {
+        "type": "object",
+        "properties": {
+          "paper_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit_id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "threads": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object"
+            }
+          },
+          "backup": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "paper_id",
+          "branch",
+          "commit_id",
+          "revision",
+          "threads",
+          "backup"
+        ]
+      },
+      "DiscussionWrite": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "object"
+          },
+          "discussion": {
+            "$ref": "#/components/schemas/DiscussionState"
+          }
+        },
+        "required": [
+          "event",
+          "discussion"
         ]
       }
     }
@@ -1546,6 +1629,12 @@
                   },
                   "showExperimentComments": {
                     "type": "boolean"
+                  },
+                  "showResolvedPaperComments": {
+                    "type": "boolean"
+                  },
+                  "showResolvedExperimentComments": {
+                    "type": "boolean"
                   }
                 },
                 "required": [],
@@ -1610,6 +1699,12 @@
                     "type": "boolean"
                   },
                   "showExperimentComments": {
+                    "type": "boolean"
+                  },
+                  "showResolvedPaperComments": {
+                    "type": "boolean"
+                  },
+                  "showResolvedExperimentComments": {
                     "type": "boolean"
                   }
                 },
@@ -2168,14 +2263,21 @@
     },
     "/papers/{paper_id}/changes/": {
       "post": {
-        "summary": "Publish one validated change against an expected head",
+        "summary": "Publish one validated change against an expected head Legacy comment/resolve/delete-comment commands write to the discussion database and return DiscussionWrite; expected_head identifies the reviewed commit.",
         "responses": {
           "200": {
             "description": "Accepted result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Commit"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Commit"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiscussionWrite"
+                    }
+                  ]
                 }
               }
             }
@@ -2695,14 +2797,21 @@
         }
       },
       "post": {
-        "summary": "Save a review action; complete requires human root and current pinned heads",
+        "summary": "Save a review action; complete requires human root and current pinned heads Comment actions use the discussion database and leave review/content heads unchanged.",
         "responses": {
           "200": {
             "description": "Accepted result",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Commit"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Commit"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DiscussionWrite"
+                    }
+                  ]
                 }
               }
             }
@@ -3384,6 +3493,134 @@
             "description": "Stale head or conflicting idempotency key"
           }
         }
+      }
+    },
+    "/papers/{paper_id}/discussions/": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "summary": "Read live database discussions attached to the selected commit or its ancestors. Query branch and optional commit. Resolved/deleted entries remain available for filtering and audit.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string",
+              "default": "master"
+            }
+          },
+          {
+            "in": "query",
+            "name": "commit",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Any paper participant may comment/reply/resolve on any branch including master; only human root deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionWrite"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "commit_id": {
+                    "type": "string"
+                  },
+                  "command": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "branch",
+                  "commit_id",
+                  "command"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
       }
     }
   }

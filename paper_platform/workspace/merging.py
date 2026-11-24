@@ -162,11 +162,22 @@ class MergeReview:
             merged = completed.get(p['id'])
             stale = heads[p['source_branch']]['id'] != p['source_head'] or heads[p['target_branch']]['id'] != p['target_head']
             proposals.append({**p, 'review_head': head['id'], 'review_branch': head['branch'], 'status': 'merged' if merged else ('cancelled' if p.get('cancelled') else ('stale' if stale else 'open')), 'merged_commit': merged['id'] if merged else None, 'actor': head['actor'], 'updated_at': head['created_at']})
+        if self.archive.database_discussions and proposals:
+            from .discussions import ensure_migrated, materialize
+            values = ensure_migrated(self.archive, records)
+            for proposal in proposals:
+                threads = materialize(values, ancestors(records, proposal['review_head']))
+                proposal['discussion'] = [comment for thread in threads.values()
+                    if thread['target'] == {'kind':'review', 'id':proposal['id']} and not thread.get('deleted')
+                    for comment in thread['comments']]
         return proposals
 
     def plan(self, records, proposal, resolutions=None):
         by_id = {r['id']: r for r in records}
-        return merge_states(by_id[proposal['base']]['state'], by_id[proposal['target_head']]['state'], by_id[proposal['source_head']]['state'], proposal['resolutions'] if resolutions is None else resolutions)
+        states = [by_id[proposal[name]]['state'] for name in ('base', 'target_head', 'source_head')]
+        if self.archive.database_discussions:
+            states = [{**state, 'threads': {}} for state in states]
+        return merge_states(*states, proposal['resolutions'] if resolutions is None else resolutions)
 
     def detail(self, proposal_id):
         records = self.archive.records()

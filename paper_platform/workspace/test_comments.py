@@ -14,6 +14,7 @@ from .archive import Archive, ArchiveError
 from .auth import issue_agent
 from .merging import merge_states, validate_state
 from .models import Membership
+from .discussions import read as read_discussions, export as export_discussions, restore as restore_discussions
 from . import test_evidence as evidence_tests, test_tables as table_tests
 from .tests import RuntimeMixin
 
@@ -49,7 +50,7 @@ class CommentTests(RuntimeMixin, TestCase):
         return {'type': 'comment', 'target': {'kind': 'experiment', 'id': self.ex['id']}, 'body': 'Please review the results', **fields}
 
     def only_comment(self, record):
-        return next(iter(record['state']['threads'].values()))['comments'][-1]
+        return next(iter(record['discussion']['threads'].values()))['comments'][-1]
 
     def upload_paper(self, text):
         data = b'%PDF-1.4\n' + text.encode() + b'\n%%EOF'
@@ -85,7 +86,7 @@ class CommentTests(RuntimeMixin, TestCase):
         record = response.json(); comment = self.only_comment(record)
         self.assertEqual(comment['actor']['username'], 'alice')
         self.assertEqual(comment['recipient']['label'], 'Reviewer (bob)')
-        thread = next(iter(record['state']['threads']))
+        thread = next(iter(record['discussion']['threads']))
         reply = self.change({'type': 'comment', 'thread_id': thread, 'body': 'Reviewed', 'recipient': {'kind': 'user', 'id': f'human:{self.alice.pk}'}}, client=self.agent_client)
         self.assertEqual(reply.status_code, 200, reply.content)
         answer = self.only_comment(reply.json())
@@ -96,7 +97,7 @@ class CommentTests(RuntimeMixin, TestCase):
         self.assertEqual(general.status_code, 200, general.content)
         self.assertEqual(self.only_comment(general.json())['recipient'], {'kind': 'general', 'label': 'General'})
         for client in (self.client, self.reviewer, self.root_client, self.agent_client):
-            self.assertEqual(client.get(self.url+'?branch=draft/charts').json()['state']['threads'], general.json()['state']['threads'])
+            self.assertEqual(client.get(self.url+'discussions/?branch=draft/charts').json()['threads'], general.json()['discussion']['threads'])
 
     def test_invalid_or_inaccessible_recipients_publish_nothing(self):
         outsider = get_user_model().objects.create_user('outsider')
@@ -128,58 +129,50 @@ class CommentTests(RuntimeMixin, TestCase):
         self.assertEqual(retry.json(), first)
         self.assertEqual(self.only_comment(first)['recipient']['label'], 'Reviewer (bob)')
         self.assertEqual(self.change(command).status_code, 400)
-        self.assertEqual(self.archive.head('draft/charts')['id'], first['id'])
-        validate_state(first['state'])  # Retained history does not depend on current access.
+        self.assertEqual(self.archive.head('draft/charts')['id'], expected)
+        validate_state({**self.archive.head('draft/charts')['state'], 'threads': first['discussion']['threads']})  # Retained history does not depend on current access.
 
-    def test_one_git_snapshot_restores_paper_charts_tables_comments_and_recipients(self):
+    def test_content_snapshot_and_database_discussions_restore_independently(self):
         self.upload_paper('First manuscript')
-        before = self.archive.head('draft/charts'); count = len(self.archive.records())
+        original = self.archive.head('draft/charts'); count = len(self.archive.records())
         response = self.change(self.comment(recipient=self.user_recipient))
         self.assertEqual(response.status_code, 200, response.content)
-        original = response.json()
-        self.assertEqual(len(self.archive.records()), count+1)
-        self.assertEqual(original['parent'], before['id'])
-        for field in ('title', 'manuscript', 'artifacts', 'experiments', 'tabs'):
-            self.assertEqual(original['state'][field], before['state'][field])
-        self.assertNotEqual(original['git_commit'], before['git_commit'])
-        thread = next(iter(original['state']['threads']))
-        self.assertEqual(self.change({'type': 'comment', 'thread_id': thread, 'body': 'Later reply', 'recipient': self.agent_recipient}).status_code, 200)
+        self.assertEqual(len(self.archive.records()), count)
+        self.assertEqual(self.archive.head('draft/charts'), original)
+        thread = next(iter(response.json()['discussion']['threads']))
+        self.assertEqual(self.change({'type':'comment','thread_id':thread,'body':'Later reply','recipient':self.agent_recipient}).status_code,200)
         changed = copy.deepcopy(self.ex)
-        section = changed['evidence']['subsections'][0]
-        section['tables'][0]['rows'][0][1] = '0.9'
-        section['charts'][0]['figure'] = self.file('new.png', self.png('red'))
-        changed['summary'] = 'Later experiment'
-        replacement = self.publish(changed, uploads=self.uploads[-1:])
-        self.assertEqual(replacement.status_code, 200, replacement.content)
+        changed['evidence']['subsections'][0]['tables'][0]['rows'][0][1] = '0.9'
+        changed['evidence']['subsections'][0]['charts'][0]['figure'] = self.file('new.png', self.png('red'))
+        self.assertEqual(self.publish(changed, uploads=self.uploads[-1:]).status_code,200)
         self.upload_paper('Later manuscript')
-        self.assertEqual(self.change({'type': 'metadata', 'title': 'Later title'}).status_code, 200)
-        head = self.archive.head('draft/charts')
         historical = self.client.get(self.url+f'?branch=draft/charts&commit={original["id"]}').json()
-        self.assertEqual(historical['state'], original['state'])
-        self.assertNotEqual(head['state']['manuscript'], historical['state']['manuscript'])
-        self.assertNotEqual(head['state']['experiments'], historical['state']['experiments'])
-        self.assertEqual(len(historical['state']['threads'][thread]['comments']), 1)
-        self.assertEqual(self.only_comment(historical)['recipient']['username'], 'bob')
-        repo = self.archive.private / f'{self.pid}.git'
-        git_state = json.loads(subprocess.check_output(['git', '--git-dir', str(repo), 'show', original['git_commit']+':workspace.json']))
-        self.assertEqual(git_state, original['state'])
-        restored = self.archive.fork('restore/review', original['id'], 'draft/charts', head['id'], original['actor'], 'Restore whole snapshot', str(uuid4()))
-        self.assertEqual(restored['state'], original['state'])
-        bundle = self.archive.export()
-        shutil.rmtree(repo); self.archive.rebuild_git()
-        self.assertEqual(self.archive.export(), bundle)
-        with override_settings(ARCHIVE_ROOT=Path(self.temp.name)/'restored', PRIVATE_ROOT=Path(self.temp.name)/'restored-private'):
-            Archive.restore_bundle(bundle)
-            self.assertEqual(Archive(self.pid).export(), bundle)
+        self.assertEqual(historical['state'],original['state'])
+        discussion=read_discussions(self.archive,'draft/charts',original['id'])
+        self.assertEqual(len(discussion['threads'][thread]['comments']),2)
+        self.assertEqual(discussion['threads'][thread]['commit_id'],original['id'])
+        repo=self.archive.private/f'{self.pid}.git'
+        git_state=json.loads(subprocess.check_output(['git','--git-dir',str(repo),'show',original['git_commit']+':workspace.json']))
+        self.assertEqual(git_state,original['state'])
+        bundle=self.archive.export(); comments=export_discussions(self.archive)
+        with override_settings(ARCHIVE_ROOT=Path(self.temp.name)/'restored',PRIVATE_ROOT=Path(self.temp.name)/'restored-private'):
+            Archive.restore_bundle(bundle); restored=Archive(self.pid)
+            restore_discussions(restored,comments)
+            self.assertEqual(restored.export(),bundle)
+            self.assertEqual(export_discussions(restored),comments)
 
     def test_merge_and_legacy_comments_preserve_recipients(self):
-        first = self.change(self.comment()).json(); base = first['state']
+        first = self.change(self.comment()).json(); head = self.archive.head('draft/charts'); base = {**head['state'], 'threads': first['discussion']['threads']}
         thread = next(iter(base['threads']))
         legacy = copy.deepcopy(base); del legacy['threads'][thread]['comments'][0]['recipient']
         validate_state(legacy)
-        left = self.change({'type': 'comment', 'thread_id': thread, 'body': 'To user', 'recipient': self.user_recipient}).json()['state']
-        self.archive.fork('other', first['id'], 'draft/charts', self.archive.head('draft/charts')['id'], first['actor'], 'Fork', str(uuid4()))
-        right = self.change({'type': 'comment', 'thread_id': thread, 'body': 'To agent', 'recipient': self.agent_recipient}, branch='other').json()['state']
+        left = self.change({'type': 'comment', 'thread_id': thread, 'body': 'To user', 'recipient': self.user_recipient}).json()['discussion']
+        left = {**head['state'], 'threads':left['threads']}
+        self.archive.fork('other', head['id'], 'draft/charts', head['id'], head['actor'], 'Fork', str(uuid4()))
+        right = self.change({'type': 'comment', 'thread_id': thread, 'body': 'To agent', 'recipient': self.agent_recipient}, branch='other').json()['discussion']
+        right = {**head['state'], 'threads':right['threads']}
+        for state in (base, left, right):
+            for item in state['threads'].values(): item.pop('version', None)
         merged, conflicts = merge_states(base, left, right)
         self.assertEqual(conflicts, [])
         self.assertCountEqual([c['recipient']['kind'] for c in merged['threads'][thread]['comments']], ['general', 'user', 'agent'])
@@ -188,10 +181,10 @@ class CommentTests(RuntimeMixin, TestCase):
         with self.assertRaises(ArchiveError): validate_state(bad)
         self.assertNotIn('recipient', legacy['threads'][thread]['comments'][0])
 
-    def test_stale_comments_and_master_permissions_do_not_write(self):
+    def test_old_commit_comments_and_master_comments_do_not_advance_heads(self):
         before = self.archive.head('draft/charts')
         first = self.change({'type': 'metadata', 'title': 'Updated content'}).json()
-        self.assertEqual(self.change(self.comment(body='Stale'), expected=before['id']).status_code, 409)
+        self.assertEqual(self.change(self.comment(body='Old revision review'), expected=before['id']).status_code, 200)
         self.assertEqual(self.archive.head('draft/charts')['id'], first['id'])
-        self.assertEqual(self.change(self.comment(), branch='master').status_code, 403)
+        self.assertEqual(self.change({'type':'comment','body':'Master review'}, branch='master').status_code, 200)
         self.assertEqual(self.archive.head()['id'], self.initial['id'])

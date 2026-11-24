@@ -133,8 +133,8 @@ export async function ownershipBrowserChecks({
         .click();
       await editor.waitFor({ state: "detached" });
       const saved = await head();
-      assert.equal(saved.parent, comment.id);
-      assert.deepEqual(saved.state.threads, comment.state.threads);
+      assert.equal(saved.parent, before.id);
+      assert.deepEqual((await api(`papers/${pid}/discussions/?branch=${encodeURIComponent(mine)}`)).threads, comment.discussion.threads);
       assert.deepEqual(saved.state.experiments, before.state.experiments);
       assert.equal(saved.state.title, "Owner's revised manuscript");
       await page
@@ -175,8 +175,8 @@ export async function ownershipBrowserChecks({
         .click();
       await dialog.waitFor({ state: "detached" });
       const saved = await head();
-      assert.equal(saved.parent, comment.id);
-      assert.deepEqual(saved.state.threads, comment.state.threads);
+      assert.equal(saved.parent, before.id);
+      assert.deepEqual((await api(`papers/${pid}/discussions/?branch=${encodeURIComponent(mine)}`)).threads, comment.discussion.threads);
       assert.deepEqual(saved.state.manuscript, before.state.manuscript);
       assert.deepEqual(saved.state.experiments[ex.id].evidence, ex.evidence);
       assert.equal(

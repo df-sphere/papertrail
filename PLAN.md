@@ -1,5 +1,46 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested discussion source milestone — 0.13.0
+
+Purpose: record the completed database discussion and resolved-comment features.
+
+- [x] Review changes and the recorded backend/frontend/browser/live validation.
+- [x] Update work history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime files.
+
+Title: Store commit-linked comments in database and add resolved discussion controls.
+Parent: 6a80f9a. No source remote push requested; preview remains unchanged.
+
+## 2026-11-24 — Commit-linked database discussions — 0.13.0
+
+Purpose: comments must not advance content branches or interrupt concurrent agent
+edits. Every authorized paper participant may comment on every branch, including
+master; content ownership and root-only master content edits remain separate.
+
+- [x] Inspect current comment storage, branch guards, merges, UI and restore paths.
+- [x] Identify existing discussion records for a preservation migration.
+- [x] Confirm visibility after a new content commit and discussion backup policy.
+- [x] Store discussions/attribution/recipients and commit anchors in the database.
+- [x] Separate comment endpoints, permissions and refresh from content publication.
+- [x] Migrate existing discussions without rewriting retained commits or hashes.
+- [x] Update merge/history/import/export behavior according to the chosen policy.
+- [x] Test all participant roles on master/other branches, concurrent edits/comments,
+      retries, historical references, migration, author/recipient preservation and UI.
+- [x] Back up and upgrade the preview; verify retained content/history and document.
+
+User approved unresolved-comment carry-forward with original commit labels and a
+separate Git discussion backup. Also requested collapsed resolved discussions and
+independent Paper/Experiments show-resolved controls in pages and DB Preferences.
+Implemented, including independent Git backup and safe export/restore. Thirteen
+new DB/concurrency/migration/backup tests pass. Legacy regression expectations now
+follow the approved policy. Migrations0006/0007 applied to the live preview after
+a fresh private backup; all36 retained files,24 content records,10 branch heads
+and four existing comments across three papers preserved. Live page/menu checks
+pass without changing settings/content. Final173 backend,39 units,62 full browser,
+11 repository,10 discussion and4 focused comment scenarios pass; build/schema/
+migration/whitespace checks pass. Resolved-summary mobile/dark layout reviewed.
+Source baseline6a80f9a; no source commit requested.
+
 ## 2026-11-24 — Requested synchronization source milestone — 0.12.0
 
 Purpose: record the accepted repository management, synchronization and SSH work.

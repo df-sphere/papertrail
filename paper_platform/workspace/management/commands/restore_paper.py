@@ -25,7 +25,16 @@ class Command(BaseCommand):
             if not owner:
                 raise CommandError('Supply --owner with an existing active human account')
         try:
-            record = Archive.restore_bundle(json.loads(path.read_bytes()),dry_run=options['dry_run'])
+            from workspace.discussions import validate_export, restore
+            bundle = json.loads(path.read_bytes())
+            discussion = bundle.pop('discussions', None)
+            if discussion is not None:
+                validate_export(discussion, bundle['records'])
+                if Archive(bundle['paper_id']).path.exists():
+                    restore(Archive(bundle['paper_id']), discussion, dry_run=True)
+            record = Archive.restore_bundle(bundle,dry_run=options['dry_run'])
+            if discussion is not None and not options['dry_run']:
+                restore(Archive(record['paper_id']), discussion)
         except (ArchiveError, ValueError) as error:
             raise CommandError(str(error))
         if options['dry_run']:

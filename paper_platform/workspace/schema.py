@@ -17,7 +17,7 @@ def command(kind,properties,required=()):return obj({'type':{'const':kind},**pro
 commands=[command('metadata',{'title':S,'description':S},['title']),command('comment',{'body':S,'thread_id':UUID,'target':obj({'kind':{'enum':['paper','experiment','task','tab']},'id':S},['kind','id'])},['body']),command('resolve',{'id':UUID,'resolved':{'type':'boolean'}},['id','resolved']),command('task',{'id':UUID,'title':S,'owner':S,'status':{'enum':['open','in_progress','done']}},['title']),command('experiment',{'id':UUID,'title':S,'question':S,'summary':{'type':'string','maxLength':10000},'conclusions':{'type':'string','maxLength':10000},'tab_ids':{'type':'array','maxItems':40,'uniqueItems':True,'items':UUID},'scripts':{'type':'array','maxItems':10,'description':'Retained text; never executed. Combined UTF-8 content limit 200 KB.','items':obj({'name':{'type':'string','pattern':'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$'},'content':{'type':'string','minLength':1,'maxLength':100000}},['name','content'])},'metrics':{'type':'array','maxItems':100,'items':ref('Metric')}}),command('delete',{'kind':{'enum':['comment','experiment']},'id':UUID,'reason':S},['kind','id','reason'])]
 commands.extend([command('tab',{'id':UUID,'title':{'type':'string','maxLength':80},'description':{'type':'string','maxLength':10000}},['title']),command('tab_order',{'ids':{'type':'array','maxItems':40,'uniqueItems':True,'items':UUID}},['ids'])])
 recipient_choice=obj({'kind':{'enum':['general','user','agent']},'id':{'type':'string','description':'For users/agents, copy the stable ID from participants. Omit for General.'}},['kind'])
-commands[1]['properties']['recipient']={**recipient_choice,'description':'Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and saved in the commit.'}
+commands[1]['properties']['recipient']={**recipient_choice,'description':'Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and retained in the comment database.'}
 recipient_snapshot=obj({'kind':{'enum':['general','user','agent']},'id':S,'label':S,'username':S,'name':S,'owner_username':S},['kind','label'])
 file_reference=obj({'sha256':{'type':'string','pattern':'^[a-f0-9]{64}$'},'name':{'type':'string','pattern':'^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$'},'media_type':S,'size':{'type':'integer','minimum':1}},['sha256','name'])
 reproduction_file=obj({**file_reference['properties'],'role':{'enum':['script','input']}},['sha256','name','role'])
@@ -47,19 +47,19 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.12.0'
-SCHEMA['info']['description'] += ' Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission.'
+SCHEMA['info']['version'] = '0.13.0'
+SCHEMA['info']['description'] = 'Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Content edits require the branch creator, and master content requires human root. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges.'
 SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and creator/root restrictions.'}},['name','head','sequence','review','creator','can_edit'])
 SCHEMA['components']['schemas']['Branch']['properties']['sync'] = obj({'state':{'enum':['local_only','pending','syncing','synchronized','failed']},'message':S,'checked_at':{'type':['string','null'],'format':'date-time'},'local_commit':S,'remote_commit':{'type':['string','null']}},['state','message','checked_at'])
 SCHEMA['info']['description'] += ' Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit.'
 for name in ('Change', 'PaperEdit', 'ExperimentEdit'):
-    SCHEMA['components']['schemas'][name]['properties']['expected_head'] = {'type':'string','description':'Pinned draft base. Content saves and comment additions may advance over discussion-only commits, retaining their latest state. Content changes require conflict review; resolve/delete always require the current head.'}
+    SCHEMA['components']['schemas'][name]['properties']['expected_head'] = {'type':'string','description':'Pinned content base. Actual content advances require conflict review. Legacy discussion-only advances are accepted. For legacy comment commands this is the exact reviewed commit, which may be historical; no content head is advanced.'}
 paths=SCHEMA['paths']
 paths['/session/']={'get':{**operation('Get current identity and CSRF token; explicitly enabled local demo may prefill only Alice credentials'),'security':[]}}
 paths['/login/']={'post':{**operation('Human login; obtain CSRF token from session first',obj({'username':S,'password':S},['username','password'])),'security':[]}}
 paths['/logout/']={'post':operation('Sign out of the current human session',obj({}))}
 paths['/account/']={'patch':operation('Update human profile or password; password change revokes owned agent tokens',obj({'current_password':S,'password':S,'name':S},['current_password']))}
-preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False}
+preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False, 'showResolvedPaperComments': False, 'showResolvedExperimentComments': False}
 preference_properties = {name: {'type': 'boolean', 'default': default} for name, default in preference_defaults.items()}
 SCHEMA['components']['schemas']['Preferences'] = {**obj(preference_properties, preference_defaults), 'additionalProperties': False}
 preference_patch = {**obj({name: {'type': 'boolean'} for name in preference_defaults}), 'additionalProperties': False, 'minProperties': 1}
@@ -121,3 +121,21 @@ paths['/schema/']={'get':operation('This OpenAPI specification')}
 for path,methods in paths.items():
     if '{paper_id}' in path:methods['parameters']=[{'in':'path','name':'paper_id','required':True,'schema':UUID}]
     if '{proposal_id}' in path:methods['parameters'].append({'in':'path','name':'proposal_id','required':True,'schema':UUID})
+
+# Database discussions supersede discussion-in-content snapshots from earlier versions.
+SCHEMA['components']['schemas']['DiscussionState'] = obj({'paper_id':UUID,'branch':S,'commit_id':S,'revision':{'type':'integer'},'threads':{'type':'object','additionalProperties':{'type':'object'}},'backup':{'type':'object'}},['paper_id','branch','commit_id','revision','threads','backup'])
+SCHEMA['components']['schemas']['DiscussionWrite'] = obj({'event':{'type':'object'},'discussion':ref('DiscussionState')},['event','discussion'])
+SCHEMA['components']['schemas']['Export']['properties']['discussions'] = obj({'schema':{'const':1},'paper_id':UUID,'events':{'type':'array','items':{'type':'object'}}},['schema','paper_id','events'])
+paths['/papers/{paper_id}/discussions/'] = {
+ 'parameters':[{'in':'path','name':'paper_id','required':True,'schema':UUID}],
+ 'get':operation('Read live database discussions attached to the selected commit or its ancestors. Query branch and optional commit. Resolved/deleted entries remain available for filtering and audit.',result=ref('DiscussionState')),
+ 'post':operation('Any paper participant may comment/reply/resolve on any branch including master; only human root deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.',obj({'branch':S,'commit_id':S,'command':{'type':'object'}},['branch','commit_id','command']),ref('DiscussionWrite'),True),
+}
+paths['/papers/{paper_id}/discussions/']['get']['parameters'] = [
+ {'in':'query','name':'branch','schema':{'type':'string','default':'master'}},
+ {'in':'query','name':'commit','schema':S},
+]
+paths['/papers/{paper_id}/changes/']['post']['summary'] += ' Legacy comment/resolve/delete-comment commands write to the discussion database and return DiscussionWrite; expected_head identifies the reviewed commit.'
+paths['/papers/{paper_id}/changes/']['post']['responses']['200'] = response({'oneOf':[ref('Commit'),ref('DiscussionWrite')]})
+paths['/papers/{paper_id}/merges/{proposal_id}/']['post']['summary'] += ' Comment actions use the discussion database and leave review/content heads unchanged.'
+paths['/papers/{paper_id}/merges/{proposal_id}/']['post']['responses']['200'] = response({'oneOf':[ref('Commit'),ref('DiscussionWrite')]})
