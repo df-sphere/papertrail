@@ -1,139 +1,100 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readPreferences, writePreference } from "./src/preferences.ts";
+import {
+  clearLegacyPreferences,
+  defaultPreferences,
+  readLegacyPreferences,
+} from "./src/preferences.ts";
 
-function storage() {
-  const values = new Map();
+function storage(value) {
+  const values = new Map(Object.entries(value));
   return {
     getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
     values,
   };
 }
+const aliceKey = "papertrail:preferences:v1:alice";
 
-test("comments and continuous compilation persist independently and can both be disabled", () => {
-  const local = storage();
-  assert.deepEqual(readPreferences("alice", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
-    autoCompile: false,
+test("legacy comments migrate to experiment visibility and leave paper visibility independent", () => {
+  const local = storage({
+    [aliceKey]: JSON.stringify({ alwaysShowComments: true, autoCompile: true }),
   });
-  assert.ok(writePreference("alice", "alwaysShowComments", true, local));
-  assert.ok(writePreference("alice", "autoCompile", true, local));
-  assert.deepEqual(readPreferences("alice", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: true,
+  assert.deepEqual(readLegacyPreferences("alice", local), {
+    showExperimentComments: true,
     autoCompile: true,
   });
-  assert.ok(writePreference("alice", "alwaysShowComments", false, local));
-  assert.deepEqual(readPreferences("alice", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
-    autoCompile: true,
+  assert.equal(defaultPreferences.showPaperComments, true);
+  assert.equal(defaultPreferences.showExperimentComments, false);
+  assert.ok(
+    local.values.has(aliceKey),
+    "Reading must retain the source until import succeeds",
+  );
+});
+
+test("migration preserves explicit false and imports only recognized boolean choices", () => {
+  const local = storage({
+    [aliceKey]: JSON.stringify({
+      alwaysShowComments: false,
+      autoCompile: false,
+      darkMode: true,
+      originalPaperColors: true,
+      user: "bob",
+      password: "unrelated",
+    }),
   });
-  assert.ok(writePreference("alice", "autoCompile", false, local));
-  assert.deepEqual(readPreferences("alice", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
+  assert.deepEqual(readLegacyPreferences("alice", local), {
+    showExperimentComments: false,
     autoCompile: false,
+    darkMode: true,
+    originalPaperColors: true,
   });
 });
 
-test("preferences belong to a username and anonymous loading cannot overwrite them", () => {
-  const local = storage();
-  writePreference("alice", "alwaysShowComments", true, local);
-  writePreference("bob", "autoCompile", true, local);
-  assert.deepEqual(readPreferences("alice", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: true,
-    autoCompile: false,
+test("legacy import belongs to the signed-in username and cleanup leaves other accounts intact", () => {
+  const bobKey = "papertrail:preferences:v1:bob";
+  const local = storage({
+    [aliceKey]: '{"darkMode":true}',
+    [bobKey]: '{"autoCompile":true}',
   });
-  assert.deepEqual(readPreferences("bob", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
-    autoCompile: true,
-  });
-  assert.equal(writePreference("", "autoCompile", true, local), false);
-  assert.deepEqual(readPreferences("", local), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
-    autoCompile: false,
-  });
-  assert.equal(local.values.size, 2);
+  assert.deepEqual(readLegacyPreferences("", local), {});
+  assert.deepEqual(readLegacyPreferences("alice", local), { darkMode: true });
+  assert.deepEqual(readLegacyPreferences("bob", local), { autoCompile: true });
+  clearLegacyPreferences("alice", local);
+  assert.equal(local.values.has(aliceKey), false);
+  assert.equal(local.values.has(bobKey), true);
 });
 
-test("malformed or unavailable browser storage never enables preferences or crashes", () => {
+test("malformed or blocked browser storage has no preferences to import", () => {
   for (const text of [
     "broken",
     "null",
     "[]",
-    '{"autoCompile":"true","alwaysShowComments":1}',
-    '{"darkMode":"true","originalPaperColors":1}',
+    '{"darkMode":"true","autoCompile":1}',
   ]) {
-    assert.deepEqual(readPreferences("alice", { getItem: () => text }), {
-      darkMode: false,
-      originalPaperColors: false,
-      alwaysShowComments: false,
-      autoCompile: false,
-    });
+    assert.deepEqual(
+      readLegacyPreferences("alice", { getItem: () => text }),
+      {},
+    );
   }
   const blocked = {
     getItem() {
       throw Error("blocked");
     },
-    setItem() {
+    removeItem() {
       throw Error("blocked");
     },
   };
-  assert.deepEqual(readPreferences("alice", blocked), {
-    darkMode: false,
-    originalPaperColors: false,
-    alwaysShowComments: false,
-    autoCompile: false,
-  });
-  assert.equal(writePreference("alice", "autoCompile", true, blocked), false);
-  assert.equal(writePreference("alice", "autoCompile", true, null), false);
+  assert.deepEqual(readLegacyPreferences("alice", blocked), {});
+  assert.deepEqual(readLegacyPreferences("alice", null), {});
+  assert.doesNotThrow(() => clearLegacyPreferences("alice", blocked));
 });
 
-test("theme and paper colors survive later logins and remain independent for each user", () => {
-  const local = storage();
-  writePreference("alice", "autoCompile", true, local);
-  writePreference("alice", "darkMode", true, local);
-  writePreference("alice", "originalPaperColors", true, local);
-  assert.equal(readPreferences("", local).darkMode, false);
-  assert.equal(readPreferences("bob", local).darkMode, false);
-  assert.deepEqual(readPreferences("alice", local), {
-    alwaysShowComments: false,
-    autoCompile: true,
-    darkMode: true,
-    originalPaperColors: true,
+test("legacy usernames use the existing encoded key and missing fields stay unset", () => {
+  const local = storage({
+    "papertrail:preferences:v1:a%2Bb": '{"darkMode":false}',
   });
-  writePreference("alice", "darkMode", false, local);
-  assert.equal(readPreferences("alice", local).darkMode, false);
-  assert.equal(readPreferences("alice", local).originalPaperColors, true);
-  assert.equal(readPreferences("alice", local).autoCompile, true);
-  assert.equal(writePreference("alice", "darkMode", true, null), false);
-});
-
-test("existing saved preferences migrate without losing comment and compilation choices", () => {
-  const local = storage();
-  local.setItem(
-    "papertrail:preferences:v1:alice",
-    JSON.stringify({ alwaysShowComments: true, autoCompile: true }),
-  );
-  assert.equal(readPreferences("alice", local).darkMode, false);
-  writePreference("alice", "darkMode", true, local);
-  assert.deepEqual(readPreferences("alice", local), {
-    alwaysShowComments: true,
-    autoCompile: true,
-    darkMode: true,
-    originalPaperColors: false,
-  });
+  assert.deepEqual(readLegacyPreferences("a+b", local), { darkMode: false });
+  clearLegacyPreferences("a+b", local);
+  assert.equal(local.values.size, 0);
 });

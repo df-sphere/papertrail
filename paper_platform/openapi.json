@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Private single-host preview. Sessions require CSRF headers on writes. Agents use paper-scoped Bearer tokens. Only human root may append to master, complete a merge, delete records or resolve deletion/resurrection conflicts. Agents and editors work on branches and prepare merge reviews. Empty-paper creation establishes the initial master snapshot. Paper, tabs, experiments, charts, tables, files, comments and recipient identities share each committed snapshot. General and directed comments are visible to all paper participants. Offline isolated LaTeX previews supported; uploaded scripts are never executed. No general execution or chatbot endpoints. Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission."
   },
   "servers": [
@@ -1149,6 +1149,39 @@
           "creator",
           "can_edit"
         ]
+      },
+      "Preferences": {
+        "type": "object",
+        "properties": {
+          "darkMode": {
+            "type": "boolean",
+            "default": false
+          },
+          "originalPaperColors": {
+            "type": "boolean",
+            "default": false
+          },
+          "autoCompile": {
+            "type": "boolean",
+            "default": false
+          },
+          "showPaperComments": {
+            "type": "boolean",
+            "default": true
+          },
+          "showExperimentComments": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "darkMode",
+          "originalPaperColors",
+          "autoCompile",
+          "showPaperComments",
+          "showExperimentComments"
+        ],
+        "additionalProperties": false
       }
     }
   },
@@ -1339,6 +1372,173 @@
             }
           }
         }
+      }
+    },
+    "/account/preferences/": {
+      "get": {
+        "summary": "Read the signed-in human account preferences; defaults do not create stored values",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Save only supplied preferences for the signed-in human. Independent of paper commits; no password required.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "darkMode": {
+                    "type": "boolean"
+                  },
+                  "originalPaperColors": {
+                    "type": "boolean"
+                  },
+                  "autoCompile": {
+                    "type": "boolean"
+                  },
+                  "showPaperComments": {
+                    "type": "boolean"
+                  },
+                  "showExperimentComments": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Import legacy browser preferences into unset fields only; repeat-safe and never overwrites saved choices",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "darkMode": {
+                    "type": "boolean"
+                  },
+                  "originalPaperColors": {
+                    "type": "boolean"
+                  },
+                  "autoCompile": {
+                    "type": "boolean"
+                  },
+                  "showPaperComments": {
+                    "type": "boolean"
+                  },
+                  "showExperimentComments": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false,
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     },
     "/agents/": {

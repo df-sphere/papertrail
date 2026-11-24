@@ -1,5 +1,61 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested preference source milestone — 0.10.0
+
+Purpose: record the user-approved database preferences and synchronized controls.
+
+- [x] Review completed implementation, tests and validation records.
+- [x] Record source milestone and prepare the explicitly requested commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and ignored runtime data.
+
+Title: Store account preferences in database and sync page controls; parent dac0910.
+No remote push requested. Existing validation and application behavior unchanged.
+
+## 2026-11-24 — Page controls synchronized with Preferences — maintenance 0.10.0
+
+Purpose: provide comment switches directly on the relevant pages while keeping
+Preferences complete, and verify continuous preview shares its saved setting.
+
+- [x] Read guidance and reuse the shared account preference state/update path.
+- [x] Add Paper and Experiments/custom-section comment visibility controls.
+- [x] Verify page/menu synchronization, editor/menu compilation, reload and mobile.
+- [x] Build and verify the served assets; update documentation and history.
+
+User explicitly authorized the addition and continuous-preview consistency check.
+No new database settings, workspace commits or source commit requested.
+Complete: production build and seven focused browser scenarios pass. Live page,
+menu and editor controls match database values; history and settings unchanged.
+
+## 2026-11-24 — Obsolete preference interface report — maintenance 0.10.0
+
+Purpose: verify the reported paper-comment behavior and obsolete storage wording.
+
+- [x] Compare current source and actual served bundle; old wording absent.
+- [x] Prevent cached HTML entry points; ten focused backend checks pass.
+- [x] Restart preview and verify fresh browser controls, database values and history.
+- [x] Provide a fresh preview URL; request user's URL/tunnel if old controls persist.
+
+Current interface works in the live browser probe. User's browser destination is
+not yet confirmed; see SUMMARY.txt. No source commit requested.
+
+## 2026-11-24 — Account preferences in the database — 0.10.0
+
+Purpose: retain viewing choices across browsers/devices and independently control
+paper and experiment comments from Account & agents → Preferences.
+
+- [x] Add private user preference storage, validated endpoints and migration.
+- [x] Import legacy browser choices without replacing existing database choices.
+- [x] Connect theme, paper colors, continuous preview and separate comment options.
+- [x] Verify account isolation, persistence, failures and unchanged paper history.
+- [x] Apply migration to preview, refresh app and update history/documentation.
+
+User authorized implementation; no source commit requested. Accounts, password
+hashes, memberships and agents already reside in the database. Demo credential
+fixtures remain local testing infrastructure, separate from user settings.
+Complete: 126 backend tests, 39 frontend units, 61 full browser scenarios (including
+six preference scenarios), production build and migration checks pass. Live gnr-1
+API/assets/compilation verified; 21 workspace records and seven heads retained.
+
 ## 2026-11-24 — Requested source milestone — 0.9.0
 
 Purpose: record the user-approved application work in the source repository.

@@ -1,5 +1,52 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested after acceptance of page controls:
+  Store account preferences in database and sync page controls, parent dac0910.
+  Includes database preferences, migration, synchronized controls, no-store HTML,
+  tests and docs. Validation retained as recorded below; no retest needed.
+  Exclude user AGENTS.md/pending_paper.txt and ignored runtime. No push requested.
+  Earlier no-commit statements describe the state before this milestone.
+
+- 2026-11-24 COMPLETE page controls, maintenance 0.10.0: user clarified they want
+  switches on each page AND Preferences; also consistent continuous compilation.
+  commentVisibilityControl renders below Paper/Experiments/section headings using
+  the same useAccountPreferences values/update path; no additional state or fields.
+  Editor already uses the shared autoCompile value. Browser checks strengthened
+  for bidirectional page/menu and editor/menu changes, persistence and failures.
+  Seven focused preference scenarios and build pass; inspected paper mobile view.
+  Live gnr-1 assets index-DgAR8N_R.js/index-BMa6C9ho.css; page/menu/editor values
+  match DB in read-only probe, saved profile/heads retained. API/Git/compile check
+  also passes, demo/charts c9d2ee4b8f9f unchanged. No restart/backend change needed.
+  Docs complete; no source commit requested. Keep user AGENTS.md/pending_paper.txt.
+
+- 2026-11-24 maintenance 0.10.0: user sees old Always show comments/browser-storage
+  wording. Current served index-Dj_i3ojC.js has neither old wording nor old control.
+  Live gnr-1:8766 API/schema0.10.0 correct; gnr-1:8765 closed. Exact user local URL/
+  SSH command requested, pending. Added HTML no-store and 2 SimpleTestCase tests;
+  frontend-serving + preferences =10 pass. Restarted real managed preview and
+  fresh Chromium probe verifies new menu and paper visibility vs DB without writes.
+  .runtime/live_preferences_browser.mjs; reports live-preferences-browser.json,
+  live-preferences-menu.png. Live branch/Git/compile checks still pass. Provided
+  http://127.0.0.1:8766/?refresh=preferences-db. If old UI persists, inspect user's
+  actual tunnel/address before changing current preference logic. No new commit.
+
+- 2026-11-24 COMPLETE 0.10.0: user approved database
+  preferences, menu comment controls and separate paper/experiment switches.
+  UserPreferences + migration 0002; /account/preferences/ GET/PATCH/POST (import
+  only unset fields), human-only and account-derived. Nullable fields distinguish
+  unset from explicitly false. Partial atomic SQL updates retain other settings.
+  useAccountPreferences shares values with Editor; imports/removes legacy storage,
+  reloads on focus and guards responses after account changes. No new local writes.
+  Paper panel conditionally renders; experiment individual Discuss remains.
+  Backend126/unit39/full-browser61/focused-preferences6/build pass; full browser
+  sandbox terminated after23 passes, host rerun completed all61. No console errors.
+  Live gnr-1 migrated/restarted; assets index-Dj_i3ojC.js/index-kVab-x9s.css verified,
+  21 records/seven heads unchanged, demo/charts c9d2ee4b8f9f; compile preview passes.
+  Source baseline dac0910; no commit requested. Preserve user AGENTS.md/pending_paper.txt.
+  Migration consistency/schema/whitespace checks pass. Reports browser-summary,
+  preferences-browser-summary and live-ownership-login-ice-gnr-1 under test-results.
+  Docs complete; next user can refresh and use Account & agents → Preferences.
+
 - 2026-11-24 SOURCE MILESTONE requested after user accepted dark mode:
   Add branch ownership and saved dark reading preferences, parent 258d4a5.
   Includes completed 0.9.0 and preceding saved preferences, tests and docs.

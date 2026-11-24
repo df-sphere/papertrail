@@ -16,6 +16,7 @@ import { sectionBrowserChecks } from "./section-browser.mjs";
 import { evidenceBrowserChecks } from "./evidence-browser.mjs";
 import { ownershipBrowserChecks } from "./ownership-browser.mjs";
 import { themeBrowserChecks } from "./theme-browser.mjs";
+import { preferenceBrowserChecks } from "./preference-browser.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-browser-"));
@@ -1804,6 +1805,16 @@ Keep original evidence and record the review decision.
     sourceBranch: "draft/chart-evidence",
   });
   assert.deepEqual(errors, [], "Browser console errors");
+  await preferenceBrowserChecks({
+    page,
+    api: humanApi,
+    pid,
+    fixture: credentials,
+    output,
+    check,
+    sourceBranch: "draft/chart-evidence",
+  });
+  assert.deepEqual(errors, [], "Browser console errors after preferences");
   writeFileSync(
     resolve(output, "browser-summary.json"),
     JSON.stringify(

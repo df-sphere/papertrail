@@ -1,3 +1,103 @@
+2026-11-24 — Requested preference source milestone — application 0.10.0
+User accepted the page controls and requested a commit. Reviewed repository
+guidance, pending scope and recorded validation. Recording database account
+preferences, safe browser migration, independent comment switches, synchronized
+page/menu/editor controls, HTML cache prevention, tests and documentation as
+Store account preferences in database and sync page controls, on top of dac0910.
+Existing validation retained: initial 126 backend/39 unit/61 full browser passes;
+later ten focused backend checks for cache handling and seven focused preference
+browser scenarios, final build and live checks pass. No functional edits or test
+rerun for this commit-only task. User-owned AGENTS.md and pending_paper.txt excluded;
+runtime/credentials remain ignored. No remote push requested. Next: user-directed
+application work; current gnr-1 preview and paper history retained.
+
+2026-11-24 — Page comment switches and consistent continuous preview — maintenance 0.10.0
+User requested comment visibility on each page as well as in Preferences, then
+explicitly requested consistency for the editor's continuous LaTeX preview option.
+Read repository instructions/history. Added Show comments below the Paper and
+Experiments/custom-section headings, sharing the existing database preference
+state and update function. Page switches remain available on protected/historical
+views; pending saves disable them and failed saves restore the confirmed choice.
+Preferences retains both independent settings. The editor already shared the
+autoCompile database field; strengthened bidirectional menu/editor regression
+coverage, including real idle compilation, reopening and reload.
+Production build and all seven focused Chromium preference scenarios pass.
+Checks include page/menu synchronization, independent visibility, mobile layout,
+failure recovery, account isolation and unchanged branch heads. Inspected mobile
+paper screenshot. No backend changes or new preference fields; full suite was not
+rerun for this UI addition. Existing bundle-size warning remains.
+Live gnr-1:8766 serves index-DgAR8N_R.js/index-BMa6C9ho.css. Read-only browser
+probe verifies both page switches, menu state and editor compilation option match
+database values without changing saved preferences. API/Git/history/temporary
+compilation checks pass; seven heads and demo/charts c9d2ee4b8f9f retained. No restart
+needed. Reports preferences-browser-summary.json (7), page-comments-*-mobile.png,
+live-preferences-browser.json and live-ownership-login-ice-gnr-1.pace.gatech.edu.json.
+README, PLAN, VERSIONS, agent_pending and continuation notes updated. No source
+commit requested; baseline dac0910. User-owned AGENTS.md/pending_paper.txt preserved.
+Complete; next refresh to see the page controls. All choices remain account-wide.
+
+2026-11-24 — Diagnose obsolete preference controls and prevent cached app HTML — maintenance 0.10.0
+User reported paper comments remaining visible and the obsolete Always show
+comments / browser-storage wording. Reread repository guidance. Source and live
+gnr-1:8766 bundle contain the separate database-backed controls and no obsolete
+wording; port 8765 on this host is not listening. The user's report identifies an
+older loaded interface, but their exact browser URL/SSH destination is unconfirmed.
+Found HTML entry responses lacked cache directives. Added no-store to app HTML and
+unbuilt-app responses; two regressions cover root/deep routes and updates. All ten
+focused frontend-serving/preference backend tests pass; whitespace check passes.
+Restarted the managed gnr-1 preview. Live authenticated checks confirm 0.10.0,
+no-store HTML, matching assets, preferences API, compilation and unchanged history.
+Fresh Chromium verifies both menu checkboxes, database wording, no obsolete label
+and paper-panel visibility matching the database. Probe did not change saved
+preferences or branch heads. Assets remain index-Dj_i3ojC.js/index-kVab-x9s.css;
+demo/charts remains c9d2ee4b8f9f. Reports live-preferences-browser.json,
+live-preferences-menu.png and live-ownership-login-ice-gnr-1.pace.gatech.edu.json.
+Asked for the user's browser URL/tunnel and provided a fresh query-string link to
+reload the verified preview. Next: if their browser still shows old controls,
+compare that URL/tunnel with gnr-1:8766; current-interface defect not reproduced.
+No source commit requested. Existing application and user-owned changes preserved.
+
+2026-11-24 — Database preferences and separate comment views — application 0.10.0
+User authorized moving preferences to the database and separately controlling
+paper/experiment comments. Read repository guidance and acknowledged it; preserve
+user edits in AGENTS.md and pending_paper.txt. Added UserPreferences with nullable
+per-field values for safe import, human-only GET/PATCH/import endpoints, strict
+boolean validation and partial SQL updates. Existing identities, password hashes,
+memberships, sessions and agent registrations already use the database.
+The shared frontend loads account choices and refreshes on window focus; it imports
+legacy browser choices into unset fields only and removes the old local entry after
+success. New choices never write browser storage. Failed saves revert the displayed
+choice and report an error; stale responses cannot cross account/session changes.
+Moved comment controls to Account & agents → Preferences with independent paper
+(default on) and experiment (default off) settings. Hidden paper discussion frees
+the manuscript width. Theme, original colors and continuous preview share the same
+profile; editor and preferences menu stay synchronized. Comments remain committed
+workspace content. Synthetic demo credentials remain testing infrastructure.
+126 backend tests, 39 frontend units, six focused preference scenarios and all
+61 full Chromium scenarios pass. TypeScript/Vite build, migration consistency and
+whitespace checks pass. Inspected mobile preferences. Full browser sandbox run
+terminated after 23 passes without an assertion result; host-permission rerun
+completed all 61 with no browser console errors. Existing bundle warning remains.
+Applied migration 0002 and restarted the existing gnr-1:8766 preview. Live API,
+assets, historical/Git snapshot equality and temporary LaTeX compilation verified.
+All 21 immutable records and seven branch heads unchanged; demo/charts c9d2ee4b8f9f.
+Assets index-Dj_i3ojC.js/index-kVab-x9s.css. Updated README, PLAN, VERSIONS,
+agent_pending and continuation notes. Reports: test-results/browser-summary.json,
+preferences-browser-summary.json, preferences-*.png and live-ownership-login-ice-
+gnr-1.pace.gatech.edu.json. No source commit requested; baseline dac0910.
+Complete. Next: refresh the app and use Account & agents → Preferences.
+
+2026-11-24 — Explain user-settings storage — application 0.9.0
+User asked where preferences, credentials and agents are saved. Inspected browser
+preferences, settings, account/session routes, agent models/auth and demo seeding.
+Confirmed four username-scoped browser preferences; server database holds user
+profiles, salted password hashes, memberships, sessions and scoped agent records
+with token hashes. Local demo-access.json separately retains synthetic credentials
+for testing/prefill. Explained same-origin/browser limitations and the separation
+from versioned paper state. No secrets read, application changes or tests needed;
+only this mandatory history entry changed. Source milestone dac0910 retained.
+Server-side preference synchronization remains unimplemented; no change requested.
+
 2026-11-24 — Requested source milestone — application 0.9.0
 User approved the result and requested a source commit. Reviewed repository
 instructions, pending scope and existing validation reports. Recording completed

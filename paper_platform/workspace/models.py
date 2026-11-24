@@ -33,3 +33,13 @@ class LoginAttempt(models.Model):
     key = models.CharField(max_length=64, primary_key=True)
     failures = models.PositiveIntegerField(default=0)
     started_at = models.DateTimeField()
+
+
+class UserPreferences(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    # NULL means unset, allowing one-time import without replacing a saved choice.
+    dark_mode = models.BooleanField(null=True, default=None)
+    original_paper_colors = models.BooleanField(null=True, default=None)
+    auto_compile = models.BooleanField(null=True, default=None)
+    show_paper_comments = models.BooleanField(null=True, default=None)
+    show_experiment_comments = models.BooleanField(null=True, default=None)

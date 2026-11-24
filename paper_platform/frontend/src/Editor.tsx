@@ -15,7 +15,6 @@ import { getDocument } from "pdfjs-dist";
 import type { Branch } from "./Review";
 import { editablePdfText, pageText } from "./manuscriptText";
 import { toLatex, sourceDiff, type Source } from "./latexSource";
-import { useSavedPreference } from "./useSavedPreference";
 import {
   hasManuscriptChanges,
   manuscriptProblem,
@@ -53,6 +52,10 @@ type Props = {
   branches: Branch[];
   root: boolean;
   username: string;
+  autoCompile: boolean;
+  setAutoCompile: (value: boolean) => void;
+  preferenceSaving: boolean;
+  preferenceError: string;
   request: Request;
   preview: (body: unknown) => Promise<DraftPreview>;
   renderPdf: (url: string, navigation?: PdfNavigation) => ReactNode;
@@ -66,6 +69,10 @@ export function PaperEditor({
   branches,
   root,
   username,
+  autoCompile,
+  setAutoCompile,
+  preferenceSaving,
+  preferenceError,
   request,
   preview,
   renderPdf,
@@ -104,8 +111,6 @@ export function PaperEditor({
     [showPreview, setShowPreview] = useState(false),
     [showDiff, setShowDiff] = useState(false),
     [compiling, setCompiling] = useState(false);
-  const [autoCompile, setAutoCompile, compilePreferenceFailed] =
-    useSavedPreference(username, "autoCompile");
   const [mapping, setMapping] = useState<SourcePage[]>([]),
     [activeLine, setActiveLine] = useState(1),
     [followEdits, setFollowEdits] = useState(true),
@@ -466,6 +471,7 @@ export function PaperEditor({
                 <input
                   type="checkbox"
                   checked={autoCompile}
+                  disabled={preferenceSaving}
                   aria-label="Continuous preview (after 3 seconds idle)"
                   onChange={(e) => {
                     setAutoCompile(e.target.checked);
@@ -474,12 +480,7 @@ export function PaperEditor({
                 />
                 Continuous preview · after 3 seconds idle
               </label>
-              {compilePreferenceFailed && (
-                <small role="alert">
-                  This browser could not save continuous preview. It will apply
-                  until you close the editor.
-                </small>
-              )}
+              {preferenceError && <small role="alert">{preferenceError}</small>}
               <button
                 disabled={
                   busy ||

@@ -47,7 +47,7 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.9.0'
+SCHEMA['info']['version'] = '0.10.0'
 SCHEMA['info']['description'] += ' Working-branch content is restricted to its original creator identity; agent identities are separate. Other paper members may add discussion commits. Root-only master writes remain unchanged. The server serializes all commits and preserves intervening discussion-only changes when saving content or adding comments; actual content advances return 409. Resolve/delete and merge/fork requests require current heads. Merge completion also requires destination content permission.'
 SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and creator/root restrictions.'}},['name','head','sequence','review','creator','can_edit'])
 for name in ('Change', 'PaperEdit', 'ExperimentEdit'):
@@ -57,6 +57,17 @@ paths['/session/']={'get':{**operation('Get current identity and CSRF token; exp
 paths['/login/']={'post':{**operation('Human login; obtain CSRF token from session first',obj({'username':S,'password':S},['username','password'])),'security':[]}}
 paths['/logout/']={'post':operation('Sign out of the current human session',obj({}))}
 paths['/account/']={'patch':operation('Update human profile or password; password change revokes owned agent tokens',obj({'current_password':S,'password':S,'name':S},['current_password']))}
+preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False}
+preference_properties = {name: {'type': 'boolean', 'default': default} for name, default in preference_defaults.items()}
+SCHEMA['components']['schemas']['Preferences'] = {**obj(preference_properties, preference_defaults), 'additionalProperties': False}
+preference_patch = {**obj({name: {'type': 'boolean'} for name in preference_defaults}), 'additionalProperties': False, 'minProperties': 1}
+paths['/account/preferences/'] = {
+    'get': operation('Read the signed-in human account preferences; defaults do not create stored values', result=ref('Preferences')),
+    'patch': operation('Save only supplied preferences for the signed-in human. Independent of paper commits; no password required.', preference_patch, ref('Preferences')),
+    'post': operation('Import legacy browser preferences into unset fields only; repeat-safe and never overwrites saved choices', preference_patch, ref('Preferences')),
+}
+for preference_operation in paths['/account/preferences/'].values():
+    preference_operation['security'] = [{'sessionCookie': []}]
 paths['/agents/']={'get':operation('List owned agents'),'post':operation('Create agent scoped to selected papers; token returned once',obj({'name':S,'paper_ids':{'type':'array','items':UUID}},['name','paper_ids']))}
 paths['/agents/{agent_id}/revoke/']={'parameters':[{'in':'path','name':'agent_id','required':True,'schema':UUID}],'post':operation('Revoke an owned agent',obj({}))}
 paths['/papers/']={'get':operation('List accessible papers'),'post':operation('Human creates an empty generic paper',obj({'id':UUID,'title':S,'description':S,'synthetic':{'type':'boolean'}},['id','title']),ref('Commit'),True)}

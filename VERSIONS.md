@@ -1,5 +1,30 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested 0.10.0 commit, titled
+Store account preferences in database and sync page controls, records database
+preferences and completed maintenance work below on top of dac0910.
+
+Maintenance — 2026-11-24, application remains 0.10.0: Show comments switches on
+Paper and Experiments/custom-section pages share the corresponding database
+settings with Preferences. Verified editor/menu continuous-preview synchronization,
+reload, mobile, failures and unchanged history. Seven focused browser scenarios,
+production build and read-only live checks pass. No new settings or backend change.
+
+Maintenance — 2026-11-24, application remains 0.10.0: HTML entry/error responses
+now use no-store so reloads discover current frontend bundles. Added two serving
+regressions; ten focused backend checks pass. Live fresh-browser verification
+confirms separate paper/experiment controls, database wording and matching paper
+visibility. Old controls reported by the user are absent from the current bundle.
+
+- 0.10.0 — 2026-11-24: Personal viewing choices move from browser storage to
+  account database profiles, including theme, paper colors, continuous preview
+  and independent paper/experiment comment visibility. Comment controls move to
+  Preferences; hiding paper comments expands the manuscript area. Legacy import
+  only fills unset fields; database values win and failed saves report errors.
+  126 backend tests, 39 units, 61 full browser scenarios (including six preference
+  scenarios) and build pass. Migration applied to the gnr-1 preview,
+  live assets/API/compilation verified and workspace history preserved.
+
 Source milestone — 2026-11-24: user-requested 0.9.0 commit, titled
 Add branch ownership and saved dark reading preferences, records creator-owned
 branches, centralized saves, saved comment/compile choices and dark reading on

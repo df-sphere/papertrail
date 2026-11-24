@@ -2,9 +2,9 @@ PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
 Date: 2026-11-24
 Source: ./pending, with context from ./PAPER_TASKS.txt and the current application.
-Implementation baseline: application 0.9.0 (R07, shared comments, branch ownership).
-Source milestone: 0.9.0, Add branch ownership and saved dark reading preferences,
-recorded at the user's request on top of 258d4a5 (0.8.0).
+Implementation baseline: application 0.10.0 (account preferences and separate comment visibility).
+Source milestone: 0.10.0, Store account preferences in database and sync page controls,
+recorded at the user's request on top of dac0910 (0.9.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
 
 How to read this document
@@ -293,16 +293,26 @@ Status, 2026-11-23: IMPLEMENTED in 0.8.0 after approval and full validation.
   General without rewriting archives. Inbox and agent execution remain deferred.
 
 R07 maintenance — saved comment visibility and compilation preferences
-Requested 2026-11-23; IMPLEMENTED as 0.8.0 maintenance. 37 units, 49 full browser
-scenarios and 3 preference scenarios pass; build and live assets verified.
-- Always show comments in the main-page controls opens experiment discussions
-  automatically; paper comments already render beside the manuscript.
-- Remember this option and the editor's three-second idle continuous compilation
-  checkbox for each username in the current browser. Initial defaults remain off.
-- Preferences apply across papers/branches and survive reload/editor reopening.
-  They are personal view settings, separate from committed paper/comment content.
-- Keep individual Discuss controls when automatic display is off, handle blocked
-  browser storage without crashing, and test account isolation and unchanged heads.
+Updated 2026-11-24; user requested database persistence and independent paper and
+experiment comment settings. Supersedes the 0.8.0 browser-only preference behavior.
+- Account & agents → Preferences contains Show paper comments (default on) and
+  Show experiment comments (default off). Each page also has its own Show comments
+  switch using the same database value; custom sections share the experiment
+  setting. The old single browser-only checkbox is replaced by these controls.
+- Hiding paper comments removes the panel and expands manuscript space. Individual
+  experiment Discuss controls remain available when automatic display is off.
+- Continuous preview, theme, paper colors and both comment settings belong to the
+  authenticated account in the database, independent of committed paper content.
+- The editor's continuous-preview option and Preferences are synchronized in both
+  directions, including reopening the editor and signing in on another device.
+- Page-control maintenance verified with seven focused browser scenarios, build
+  and read-only live checks; saved profile and paper history remain unchanged.
+- Import legacy browser choices only into unset fields; existing database choices
+  win. Partial updates preserve other settings; other users/agents cannot edit them.
+- Restore on login across devices and refresh on window focus. Failed saves show
+  an error and restore the last confirmed value. Validated in 0.10.0: 126 backend
+  tests, 39 units, 61 full browser scenarios (six for preferences), build and live
+  checks pass. Migration applied; all existing paper records remain unchanged.
 
 R08. Dev workspaces and publication
 - Every human account has a Dev tab for running experiments. Agents need their
@@ -349,7 +359,8 @@ R12. Releases
 R13. Dark mode
 Implemented and validated, 2026-11-24 — user requested Light/Dark in menu/preferences,
 gray paper with white text for reading, and restoration on the next login.
-Uses existing username-scoped browser preferences. Applies to paper and temporary
+As of 0.10.0, uses private database preferences shared across devices, with safe
+import of prior browser choices. Applies to paper and temporary
 compile preview; original page colors are available for inspecting embedded figures.
 Experiment figures/downloads retain original colors. System-following mode remains
 a suggestion outside this increment. All 39 frontend units, 55 browser scenarios
@@ -678,8 +689,8 @@ Shared comment recipient addressing followed in 0.8.0.
    Draft recovery can be delivered earlier as a small independent improvement.
 
 These are proposed increments, not assigned application version numbers or dates.
-Current implemented application is 0.9.0. R07, creator-owned branches and R13
-Light/Dark mode were explicitly authorized; other sections and suggested additions
+Current implemented application is 0.10.0. R07, creator-owned branches, R13
+Light/Dark mode and database preferences were explicitly authorized; other sections and suggested additions
 are not automatically approved for implementation.
 
 8. ACCEPTANCE CHECKLIST FOR THE FUTURE IMPLEMENTATION

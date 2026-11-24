@@ -1,9 +1,21 @@
 export type PreferenceName =
-  "alwaysShowComments" | "autoCompile" | "darkMode" | "originalPaperColors";
-type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
-type Preferences = Record<PreferenceName, boolean>;
+  | "showPaperComments"
+  | "showExperimentComments"
+  | "autoCompile"
+  | "darkMode"
+  | "originalPaperColors";
+export type Preferences = Record<PreferenceName, boolean>;
+type Storage = Pick<globalThis.Storage, "getItem" | "removeItem">;
 
-function key(username: string) {
+export const defaultPreferences: Preferences = {
+  showPaperComments: true,
+  showExperimentComments: false,
+  autoCompile: false,
+  darkMode: false,
+  originalPaperColors: false,
+};
+
+function legacyKey(username: string) {
   return `papertrail:preferences:v1:${encodeURIComponent(username)}`;
 }
 
@@ -15,46 +27,39 @@ export function browserStorage(): Storage | null {
   }
 }
 
-export function readPreferences(
+// Read only for migration. New choices are never written to browser storage.
+export function readLegacyPreferences(
   username: string,
   storage: Storage | null,
-): Preferences {
-  const defaults = {
-    alwaysShowComments: false,
-    autoCompile: false,
-    darkMode: false,
-    originalPaperColors: false,
-  };
-  if (!username || !storage) return defaults;
+) {
+  const result: Partial<Preferences> = {};
+  if (!username || !storage) return result;
   try {
-    const value = JSON.parse(storage.getItem(key(username)) || "null");
-    if (!value || typeof value !== "object") return defaults;
-    return {
-      alwaysShowComments: value.alwaysShowComments === true,
-      autoCompile: value.autoCompile === true,
-      darkMode: value.darkMode === true,
-      originalPaperColors: value.originalPaperColors === true,
-    };
+    const value = JSON.parse(storage.getItem(legacyKey(username)) || "null");
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return result;
+    for (const name of [
+      "autoCompile",
+      "darkMode",
+      "originalPaperColors",
+    ] as const) {
+      if (typeof value[name] === "boolean") result[name] = value[name];
+    }
+    if (typeof value.alwaysShowComments === "boolean")
+      result.showExperimentComments = value.alwaysShowComments;
   } catch {
-    return defaults;
+    /* Missing or blocked storage does not affect database preferences. */
   }
+  return result;
 }
 
-export function writePreference(
+export function clearLegacyPreferences(
   username: string,
-  name: PreferenceName,
-  value: boolean,
   storage: Storage | null,
-): boolean {
-  if (!username || !storage) return false;
+) {
   try {
-    const preferences = readPreferences(username, storage);
-    storage.setItem(
-      key(username),
-      JSON.stringify({ ...preferences, [name]: value }),
-    );
-    return true;
+    if (username) storage?.removeItem(legacyKey(username));
   } catch {
-    return false;
+    /* Repeated imports are safe: the server only fills unset fields. */
   }
 }

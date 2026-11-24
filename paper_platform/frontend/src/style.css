@@ -687,16 +687,6 @@ main {
   font-size: 11px;
   max-width: 240px;
 }
-.workspace-preferences {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 14px;
-}
-.workspace-preferences .checkbox-label {
-  margin: 0;
-}
 .content {
   padding: 0 36px 40px;
 }
@@ -704,6 +694,9 @@ main {
   display: grid;
   grid-template-columns: minmax(350px, 1fr) 330px;
   gap: 24px;
+}
+.paper-layout.paper-without-comments {
+  grid-template-columns: minmax(0, 1fr);
 }
 .section-heading {
   display: flex;
@@ -727,6 +720,16 @@ main {
 .section-heading button {
   font-size: 11px;
   white-space: nowrap;
+}
+.page-comment-preference {
+  margin: 10px 0 0;
+  width: fit-content;
+  min-height: 32px;
+  align-items: center;
+  cursor: pointer;
+}
+.page-comment-preference input {
+  margin-top: 0;
 }
 .document {
   border: 1px solid #dce4e1;

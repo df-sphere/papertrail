@@ -6,6 +6,7 @@ urlpatterns = [
     path('api/login/', views.login_view),
     path('api/logout/', views.logout_view),
     path('api/account/', views.account_view),
+    path('api/account/preferences/', views.preferences_view),
     path('api/agents/', views.agents_view),
     path('api/agents/<uuid:agent_id>/revoke/', views.revoke_agent),
     path('api/papers/', views.papers_view),

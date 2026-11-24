@@ -270,21 +270,47 @@ Theme → Dark**. The workspace, comments, tables, editor and diffs use dark sur
 The paper and temporary compile preview show soft white text on dark gray pages.
 Choose **Light** to return to the original appearance.
 
-Theme and **Original page colors** are saved for your username in this browser and
-restored after refresh or your next login. They are independent of paper commits
-and other users' preferences. In dark mode, **Original page colors** in the PDF
+All five preferences are saved in your account's database profile: theme,
+original paper colors, continuous LaTeX preview, paper comments and experiment
+comments. They follow the account across browsers and devices, apply across papers
+and branches, and refresh when the browser window regains focus. They are independent
+of paper commits and other users' preferences. In dark mode, **Original page colors** in the PDF
 toolbar restores the original page when inspecting embedded figures; manuscript
 reading colors otherwise also recolor their content. Experiment figure previews
 and downloaded PDFs always retain their original colors. Clearing browser storage
-or using another browser starts with the default Light setting.
+does not erase saved preferences. Existing browser choices are imported once into
+unset database fields; an already saved database choice always takes precedence.
+Browser storage is used only to read and remove the old preferences during import.
+
+The preferences menu also includes **Continuous LaTeX preview**. It shares the
+same saved value as the editor's three-second idle compilation checkbox. A failed
+save restores the last confirmed choice and displays an error so it can be retried.
+The local database is `.runtime/preview/accounts.sqlite3`, configurable through
+`PAPER_RUNTIME`; configured PostgreSQL installations use the same preference model.
+User identities, password hashes, memberships, agent records and sessions already
+reside in that database. Synthetic demo credentials remain a local test fixture.
+When updating an existing installation to 0.10.0, apply the preference-table
+migration before starting the app: `paper_platform/.venv/bin/python paper_platform/manage.py migrate`.
 
 ## Discussions and revision selection
 
-Enable **Always show comments** below the branch/revision controls to open every
-experiment discussion automatically, including experiments in custom tabs. Paper
-comments are already visible beside the manuscript. Turning the option off returns
-experiments to the individual **Discuss** controls. The preference is remembered
-for your username in this browser and applies across papers and branches.
+Open **Account & agents → Preferences** for two independent options:
+
+- **Show paper comments** controls the discussion beside the manuscript. Turning
+  it off hides that panel and gives the paper the full content width. Default: on.
+- **Show experiment comments** opens every experiment discussion automatically,
+  including experiments in custom tabs. Turning it off returns experiments to
+  their individual **Discuss** controls. Default: off.
+
+Each page also has a **Show comments** checkbox below its heading. Paper controls
+paper comments; Experiments and custom experiment sections control experiment
+comments. These shortcuts and the Preferences menu use the same account settings,
+so changing either location updates the other. The editor's **Continuous preview**
+checkbox likewise shares its database value with **Continuous LaTeX preview** in
+Preferences, including after reopening the editor or signing in again.
+
+These settings are saved to the account database. Hiding comments changes only
+your view; comments and their history stay in their original workspace commits.
 
 Each custom tab and the built-in Experiments, Pending and History tabs has its own
 discussion. **Discuss** on an experiment or task opens that item's discussion;
@@ -787,6 +813,20 @@ checks cover all content routes and merge destinations; concurrency tests preser
 comments, manuscript, charts and tables in the exact Git snapshot. Browser checks
 cover creator controls, personal forks and saves while comments arrive. Run the
 three focused ownership scenarios with `bash paper_platform/dev.sh browser-ownership`.
+
+Account-preference 0.10.0 validation: **126 backend tests, 39 frontend unit tests
+and 61 full Chromium scenarios pass**, including six focused preference scenarios.
+These verify legacy import with database precedence, separate comment panels,
+fresh-browser restoration, account isolation, continuous preview, failed-save
+recovery, stale responses after logout and unchanged workspace history. Build,
+migration consistency and live preview checks also pass. Run the focused checks
+with `bash paper_platform/dev.sh browser-preferences`; the full suite includes them.
+
+Page-control maintenance validation: **seven focused preference browser scenarios
+and the production build pass**. Additional coverage checks page/menu changes in
+both directions, independent comment settings, mobile controls, failed page saves,
+and editor/menu continuous compilation with actual idle previews. Read-only live
+checks confirm all controls reflect database values without changing paper history.
 
 Previous version 0.8.0 validation: **109 backend tests, 34 frontend unit tests, 49 full Chromium
 scenarios and 4 focused comment scenarios pass** (2026-11-23), including existing

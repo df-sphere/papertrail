@@ -166,6 +166,15 @@ def account_view(request):
     return Response({'ok': True})
 
 
+@api_view(['GET', 'PATCH', 'POST'])
+def preferences_view(request):
+    from .preferences import read_preferences, save_preferences
+    human_only(request)
+    values = (read_preferences(request.user) if request.method == 'GET' else
+              save_preferences(request.user, request.data, import_only=request.method == 'POST'))
+    return Response(values, headers={'Cache-Control': 'no-store'})
+
+
 @api_view(['GET', 'POST'])
 def agents_view(request):
     human_only(request)
@@ -458,5 +467,9 @@ def frontend(request):
         return FileResponse(target.open('rb'))
     index = dist / 'index.html'
     if not index.exists():
-        return HttpResponse('Build the frontend first: npm --prefix frontend run build', status=503)
-    return FileResponse(index.open('rb'), content_type='text/html')
+        return HttpResponse('Build the frontend first: npm --prefix frontend run build', status=503,
+                            headers={'Cache-Control': 'no-store'})
+    # Always load the current HTML entry point so browsers discover the current
+    # hashed bundle after an update instead of retaining obsolete controls.
+    return FileResponse(index.open('rb'), content_type='text/html',
+                        headers={'Cache-Control': 'no-store'})

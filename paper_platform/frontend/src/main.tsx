@@ -41,7 +41,7 @@ import { CompareCommits } from "./Compare";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
 import type { EvidenceUpload } from "./evidence";
-import { useSavedPreference } from "./useSavedPreference";
+import { useAccountPreferences } from "./useAccountPreferences";
 import {
   commentAuthor,
   recipientLabel,
@@ -200,6 +200,7 @@ function Pdf({
   darkMode,
   originalColors,
   setOriginalColors,
+  preferenceSaving,
 }: {
   url: string;
   navigation?: PdfNavigation;
@@ -207,6 +208,7 @@ function Pdf({
   darkMode: boolean;
   originalColors: boolean;
   setOriginalColors: (value: boolean) => void;
+  preferenceSaving: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroll = useRef<HTMLDivElement>(null),
@@ -375,6 +377,7 @@ function Pdf({
             <input
               type="checkbox"
               checked={originalColors}
+              disabled={preferenceSaving}
               onChange={(e) => setOriginalColors(e.target.checked)}
             />
             Original page colors
@@ -641,17 +644,19 @@ function App() {
       id: "paper",
     }),
     [newer, setNewer] = useState(false);
-  const [alwaysShowComments, setAlwaysShowComments, commentsPreferenceFailed] =
-    useSavedPreference(session?.user?.username || "", "alwaysShowComments");
-  const [darkMode, setDarkMode, themePreferenceFailed] = useSavedPreference(
-    session?.user?.username || "",
-    "darkMode",
-  );
-  const [
+  const preferences = useAccountPreferences(session?.user?.username || "", api);
+  const {
+    darkMode,
     originalPaperColors,
-    setOriginalPaperColors,
-    paperColorsPreferenceFailed,
-  ] = useSavedPreference(session?.user?.username || "", "originalPaperColors");
+    showPaperComments,
+    showExperimentComments,
+  } = preferences.values;
+  const setOriginalPaperColors = (value: boolean) => {
+    void preferences.update("originalPaperColors", value);
+  };
+  useEffect(() => {
+    if (!showExperimentComments) setTarget(tabTarget(tab));
+  }, [showExperimentComments]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = darkMode ? "dark" : "light";
   }, [darkMode]);
@@ -897,6 +902,26 @@ function App() {
       />
     );
   }
+  function commentVisibilityControl(
+    name: "showPaperComments" | "showExperimentComments",
+  ) {
+    return (
+      <label className="checkbox-label page-comment-preference">
+        <input
+          type="checkbox"
+          aria-label={
+            name === "showPaperComments"
+              ? "Show paper comments"
+              : "Show experiment comments"
+          }
+          checked={preferences.values[name]}
+          disabled={preferences.saving}
+          onChange={(e) => void preferences.update(name, e.target.checked)}
+        />
+        Show comments
+      </label>
+    );
+  }
   function pageDiscussion() {
     const at = tabTarget(currentTab);
     return (
@@ -907,7 +932,7 @@ function App() {
         <div className="section-heading">
           <h3>{tabLabel} discussion</h3>
         </div>
-        {!alwaysShowComments &&
+        {!showExperimentComments &&
         (target.kind === "experiment" || target.kind === "task") ? (
           <button onClick={() => setTarget(at)}>
             <MessageSquare size={16} />
@@ -919,11 +944,16 @@ function App() {
       </aside>
     );
   }
-  if (!session)
+  if (!session || (session.user && !preferences.ready))
     return (
       <div className="login">
         <h1>Papertrail</h1>
-        <p>{error || "Opening your workspace…"}</p>
+        <p>{preferences.error || error || "Opening your workspace…"}</p>
+        {preferences.error && (
+          <button onClick={() => void preferences.reload()}>
+            Retry preferences
+          </button>
+        )}
       </div>
     );
   if (!session.user)
@@ -1182,28 +1212,12 @@ function App() {
               <span className="muted">Saved {when(record.created_at)}</span>
             )}
           </div>
-          {record && (
-            <div className="workspace-preferences">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={alwaysShowComments}
-                  onChange={(e) => setAlwaysShowComments(e.target.checked)}
-                />
-                Always show comments
-              </label>
-              <small className="muted">
-                Remember this setting in this browser.
-              </small>
-              {commentsPreferenceFailed && (
-                <small role="alert">
-                  This browser could not save the setting. It will apply until
-                  you reload.
-                </small>
-              )}
-            </div>
-          )}
         </div>
+        {preferences.error && !modal && !editing && (
+          <div className="banner error" role="alert">
+            {preferences.error}
+          </div>
+        )}
         {error && (
           <div className="banner error" role="alert">
             {error}
@@ -1288,7 +1302,12 @@ function App() {
         ) : (
           <div
             className={
-              "content " + (currentTab === "Paper" ? "paper-layout" : "")
+              "content " +
+              (currentTab === "Paper"
+                ? showPaperComments
+                  ? "paper-layout"
+                  : "paper-layout paper-without-comments"
+                : "")
             }
           >
             {currentTab === "Paper" && (
@@ -1300,6 +1319,7 @@ function App() {
                       <small>
                         {state.manuscript?.name || "No manuscript attached"}
                       </small>
+                      {commentVisibilityControl("showPaperComments")}
                     </div>
                     {canEdit && !historical && (
                       <div className="editor-actions">
@@ -1324,6 +1344,7 @@ function App() {
                       darkMode={darkMode}
                       originalColors={originalPaperColors}
                       setOriginalColors={setOriginalPaperColors}
+                      preferenceSaving={preferences.saving}
                     />
                   ) : (
                     <Empty title="A place for your manuscript">
@@ -1332,9 +1353,11 @@ function App() {
                     </Empty>
                   )}
                 </section>
-                <aside className="discussion">
-                  {discussion({ kind: "paper", id: "paper" })}
-                </aside>
+                {showPaperComments && (
+                  <aside className="discussion" aria-label="Paper discussion">
+                    {discussion({ kind: "paper", id: "paper" })}
+                  </aside>
+                )}
               </>
             )}
             {(currentTab === "Experiments" || section) && (
@@ -1348,6 +1371,7 @@ function App() {
                           ? "Organize supporting evidence and discussion for this section."
                           : "Recorded results with explicit units, references, and run identifiers.")}
                     </p>
+                    {commentVisibilityControl("showExperimentComments")}
                   </div>
                   {canWrite && !historical && (
                     <div className="editor-actions">
@@ -1436,7 +1460,7 @@ function App() {
                           setTarget({ kind: "experiment", id: ex.id })
                         }
                         discussion={
-                          alwaysShowComments ||
+                          showExperimentComments ||
                           (target.kind === "experiment" && target.id === ex.id)
                             ? discussion({ kind: "experiment", id: ex.id })
                             : null
@@ -1616,6 +1640,12 @@ function App() {
           branches={branches}
           root={session.user.root}
           username={session.user.username}
+          autoCompile={preferences.values.autoCompile}
+          setAutoCompile={(value) => {
+            void preferences.update("autoCompile", value);
+          }}
+          preferenceSaving={preferences.saving}
+          preferenceError={preferences.error}
           request={api}
           close={() => setEditing(false)}
           renderPdf={(url, navigation) => (
@@ -1626,6 +1656,7 @@ function App() {
               darkMode={darkMode}
               originalColors={originalPaperColors}
               setOriginalColors={setOriginalPaperColors}
+              preferenceSaving={preferences.saving}
             />
           )}
           preview={async (body) => {
@@ -1670,11 +1701,7 @@ function App() {
           {modal === "Account & agents" ? (
             <Account
               paperId={paperId}
-              darkMode={darkMode}
-              setDarkMode={setDarkMode}
-              preferenceFailed={
-                themePreferenceFailed || paperColorsPreferenceFailed
-              }
+              preferences={preferences}
               owner={role === "owner"}
               onError={setError}
               onLogout={async () => {
@@ -1887,18 +1914,14 @@ function App() {
 
 function Account({
   paperId,
-  darkMode,
-  setDarkMode,
-  preferenceFailed,
+  preferences,
   owner,
   onError,
   onLogout,
   onUpdated,
 }: {
   paperId: string;
-  darkMode: boolean;
-  setDarkMode: (value: boolean) => void;
-  preferenceFailed: boolean;
+  preferences: ReturnType<typeof useAccountPreferences>;
   owner: boolean;
   onError: (e: string) => void;
   onLogout: () => Promise<void>;
@@ -1933,27 +1956,47 @@ function Account({
           Theme
           <select
             aria-label="Theme"
-            value={darkMode ? "dark" : "light"}
-            onChange={(e) => setDarkMode(e.target.value === "dark")}
+            value={preferences.values.darkMode ? "dark" : "light"}
+            disabled={preferences.saving}
+            onChange={(e) =>
+              void preferences.update("darkMode", e.target.value === "dark")
+            }
           >
             <option value="light">Light</option>
             <option value="dark">Dark</option>
           </select>
         </label>
+        {(
+          [
+            ["showPaperComments", "Show paper comments"],
+            ["showExperimentComments", "Show experiment comments"],
+            ["autoCompile", "Continuous LaTeX preview"],
+            ["originalPaperColors", "Original paper colors"],
+          ] as const
+        ).map(([name, label]) => (
+          <label key={name} className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={preferences.values[name]}
+              disabled={preferences.saving}
+              onChange={(e) => void preferences.update(name, e.target.checked)}
+            />
+            {label}
+          </label>
+        ))}
         <p>
-          Saved for your username in this browser and restored the next time you
-          sign in.
+          Saved to your account and restored when you sign in on any device.
         </p>
+        {preferences.saving && <small role="status">Saving preferences…</small>}
+        <small>
+          Paper comments and experiment comments can be shown independently.
+          Continuous preview compiles after 3 seconds idle in the editor.
+        </small>
         <small>
           Dark mode uses soft white text on gray paper. Select Original page
           colors in the reader when you need to inspect a figure's colors.
         </small>
-        {preferenceFailed && (
-          <p role="status">
-            Browser storage is unavailable. This choice will last for this
-            session only.
-          </p>
-        )}
+        {preferences.error && <p role="alert">{preferences.error}</p>}
       </section>
       <h3>Your agents</h3>
       <p>
