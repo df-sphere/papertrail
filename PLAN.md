@@ -1,5 +1,36 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested checkout and account controls source milestone — 0.16.0
+
+Purpose: record the completed checkout, token and user administration features.
+
+- [x] Review feature scope and recorded backend/browser/live validation.
+- [x] Update history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime data.
+
+Title: Add commit checkout and account token controls.
+Parent: e0bfc0b. No source push requested; preview remains unchanged.
+
+## 2026-11-24 — Commit checkout and account administration — 0.16.0
+
+Purpose: make historical navigation explicit and give users the requested token
+controls, with human account creation restricted to root.
+
+- [x] Ask checkout clarification and add the recommended historical-view action.
+- [x] Add optional non-expiring tokens and last-three revoked-token display.
+- [x] Add root-only user creation; verify users manage only their own agents.
+- [x] Test permissions, migration preservation, navigation and browser flows.
+- [x] Document and upgrade the existing private preview after backup.
+
+User requested all four changes. Checkout question remained unanswered; stated
+the safe historical-view default with existing new-branch editing available.
+Full204 backend plus11 final account regressions,41 units,62 existing and6 focused
+browser scenarios pass; final build/schema/config/migration checks pass. Apply0009
+and activate ongnr-1:8766 after backup accounts-pre-0.16-20261125T024204Z.sqlite3.
+All36 common files and old database values preserved. Initial startup timed out;
+managed retry succeeded and Alice/root live API/UI checks pass. No live users,
+tokens or content created. Baselinee0bfc0b. No source commit requested.
+
 ## 2026-11-24 — Requested conflict inbox source milestone — 0.15.0
 
 Purpose: record the completed global discovery and review-link workflow.

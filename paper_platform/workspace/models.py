@@ -25,7 +25,8 @@ class Agent(models.Model):
     name = models.CharField(max_length=80)
     token_hash = models.CharField(max_length=64, unique=True)
     active = models.BooleanField(default=True)
-    expires_at = models.DateTimeField()
+    expires_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True, default=None, editable=False)
     paper_ids = models.JSONField(default=list)
 
 

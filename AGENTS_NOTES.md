@@ -1,5 +1,29 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested for 0.16: Add commit checkout and account
+  token controls; parent e0bfc0b. Feature/migration/tests/schema/docs reviewed with
+  recorded 204 backend +11 final accounts,41 units,68 browser and live checks.
+  Commit-only work; preview unchanged. Exclude user's AGENTS.md/pending_paper.txt
+  and private runtime data. No source push requested. Earlier uncommitted notes
+  precede this milestone. R04/R14 remain separate work.
+
+- 2026-11-24 COMPLETE0.16: checkout historical website state (recommended
+  default stated after unanswered async question), optional non-expiring tokens,
+  last-three revoked display, root-only ordinary human creation implemented.
+  Migration0009 nullable expiry/revoked_at preserves legacy fields; authentication
+  AND recipients handle no expiry; atomic password revocation, timestamp-once,
+  single-query agent-list snapshot avoid partial updates/duplicate rows.
+  Full204 backend +11 final account regressions,41 units,62 existing/6 focused
+  browser scenarios pass. Final assets .runtime/release-0.16-final promoted.
+  Backed up and migrated0009 on existinggnr-1:8766; all36 files and old database
+  values preserved. Backup accounts-pre-0.16-20261125T024204Z.sqlite3. First start
+  timed out without log output; managed retry succeeded. Alice/root live checks
+  pass, no content/credential/account mutations beyond migration/login sessions.
+  Ignored .runtime/activate_accounts.py and verify_accounts_live.mjs; reports in
+  test-results/{backend,accounts-final,browser,account-browser}-0.16.log and
+  live-accounts-{preservation,0.16}.json. Baselinee0bfc0b; no commit. Preserve user
+  AGENTS.md/pending_paper.txt; no extra preview ongnr-2.
+
 - 2026-11-24 SOURCE MILESTONE requested for0.15: Add global conflict inbox and
   shareable review links; parent1251329. Feature/tests/schema/docs reviewed with
   recorded194 backend/41 units/71 browser and live checks. Commit-only work;

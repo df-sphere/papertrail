@@ -47,7 +47,7 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.15.0'
+SCHEMA['info']['version'] = '0.16.0'
 SCHEMA['info']['description'] = 'Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges.'
 SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and human-owner/root-agent restrictions.'}},['name','head','sequence','review','creator','can_edit'])
 SCHEMA['components']['schemas']['Branch']['properties']['sync'] = obj({'state':{'enum':['local_only','pending','syncing','synchronized','failed']},'message':S,'checked_at':{'type':['string','null'],'format':'date-time'},'local_commit':S,'remote_commit':{'type':['string','null']}},['state','message','checked_at'])
@@ -83,7 +83,18 @@ paths['/account/repository-connection/'] = {'post':operation('Human root tests r
     obj({'ok':{'type':'boolean'},'message':S,'checked_at':{'type':'string','format':'date-time'}},['ok','message','checked_at']))}
 for path in ('/account/ssh-keys/','/account/repository-connection/'):
     for method in paths[path].values(): method['security'] = [{'sessionCookie': []}]
-paths['/agents/']={'get':operation('List owned agents'),'post':operation('Create agent scoped to selected papers; token returned once',obj({'name':S,'paper_ids':{'type':'array','items':UUID}},['name','paper_ids']))}
+agent_metadata = obj({'id':UUID,'name':S,'active':{'type':'boolean'},'expires_at':{'type':['string','null'],'format':'date-time','description':'Null means the token never expires. Revocation, disabled-owner and scope checks always apply.'},
+    'revoked_at':{'type':['string','null'],'format':'date-time','description':'Original revocation time; null for active tokens and older records whose dates were not recorded.'},
+    'paper_ids':{'type':'array','items':UUID}},['id','name','active','expires_at','revoked_at','paper_ids'])
+paths['/agents/']={'get':operation('List owned active/unrevoked tokens, including expired tokens, plus at most three most recently revoked. Older records remain stored; undated legacy revocations sort last by stable ID. No credentials returned.',result={'type':'array','items':agent_metadata}),
+    'post':operation('Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. Agents cannot create other agents.',
+        {**obj({'name':S,'paper_ids':{'type':'array','items':UUID},'never_expires':{'type':'boolean','default':False}},['name','paper_ids']),'additionalProperties':False},
+        obj({'id':UUID,'name':S,'token':S,'expires_at':agent_metadata['properties']['expires_at']},['id','name','token','expires_at']))}
+paths['/users/']={'post':operation('Only the human root account creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents, including root-owned agents, are denied.',
+    {**obj({'username':{'type':'string','maxLength':150},'name':{'type':'string','maxLength':80},'password':{'type':'string','minLength':12,'maxLength':1000,'writeOnly':True}},['username','password']),'additionalProperties':False},
+    obj({'id':S,'username':S,'name':S},['id','username','name']))}
+paths['/users/']['post']['security']=[{'sessionCookie':[]}]
+paths['/users/']['post']['responses']['201']=paths['/users/']['post']['responses'].pop('200')
 paths['/agents/{agent_id}/revoke/']={'parameters':[{'in':'path','name':'agent_id','required':True,'schema':UUID}],'post':operation('Revoke an owned agent',obj({}))}
 paths['/papers/']={'get':operation('List accessible papers; root also sees each paper Git URL'),'post':operation('Human root clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
 paths['/papers/']['post']['responses']['201']=paths['/papers/']['post']['responses'].pop('200')

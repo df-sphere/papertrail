@@ -158,6 +158,22 @@ scenarios pass. Real local SSH tests cover authorization, clone/push and failure
 Live migration/UI/API verified; existing history unchanged. No real remote supplied.
 
 R03. Owners, members and agent subaccounts
+Account controls requested and implemented 2026-11-24,0.16.0:
+- Human root alone creates human accounts; ordinary users can create/revoke
+  their own agents within their existing paper access. Root's agents cannot
+  create users or manage another human's tokens.
+- Token creation offers30days(default) or Never expires. No expiry still obeys
+  revocation, owner-disabled, membership and paper-scope checks, including when
+  addressing comments to agents.
+- Show all unrevoked tokens and only three most recent revoked records. Retain
+  older records; timestamp future revocations once. Legacy dates are unknown.
+- History's selected-commit checkout opens its saved paper/experiments/tabs;
+  existing Branch from this revision permits editing. Recommended view behavior
+  used after the clarification question remained unanswered; user may still steer.
+- Full204 backend plus11 final account regressions,41 units,62 existing and6
+  focused browser scenarios pass. Backed-up preview upgraded with migration0009;
+  old content and token/account values preserved; Alice/root live checks pass.
+
 Discoverability follow-up approved and implemented 2026-11-24,0.15.0:
 - Global Conflicts count/list for the signed-in human owner, showing
   paper, branch, submitting actor and saved review, with one-click navigation

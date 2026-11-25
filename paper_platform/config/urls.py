@@ -10,6 +10,7 @@ urlpatterns = [
     path('api/account/ssh-keys/', views.ssh_keys_view),
     path('api/account/repository-connection/', views.repository_connection_view),
     path('api/agents/', views.agents_view),
+    path('api/users/', views.users_view),
     path('api/agents/<uuid:agent_id>/revoke/', views.revoke_agent),
     path('api/papers/', views.papers_view),
     path('api/papers/<uuid:paper_id>/', views.paper_view),

@@ -1,5 +1,19 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested 0.16.0 commit, titled
+Add commit checkout and account token controls, records the completed
+implementation, migration, tests and documentation on top of e0bfc0b. Earlier
+uncommitted notes precede this milestone. No source remote push requested.
+
+- 0.16.0 — 2026-11-24: historical checkout action,
+  optional non-expiring agent tokens, three recent revocations and root-only
+  ordinary human creation. Ownership/scopes and disabled-account checks apply;
+  atomic password revocation and consistent token-list snapshots. Migration0009
+  preserves existing token fields. Full204 backend plus11 final account checks,
+  41 units,62 existing and6 focused browser scenarios pass. Migration and staged
+  assets activated ongnr-1:8766 after backup; all36 common files and old database
+  values preserved. Alice/root live checks pass. No source commit requested.
+
 Source milestone — 2026-11-24: user-requested0.15.0 commit, titled
 Add global conflict inbox and shareable review links, records the completed
 implementation, tests and documentation on top of1251329. Earlier uncommitted

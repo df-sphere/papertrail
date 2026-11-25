@@ -2,6 +2,7 @@ import hashlib
 import secrets
 from datetime import timedelta
 from django.utils import timezone
+from django.db.models import Q
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from .models import Agent
@@ -18,15 +19,21 @@ class AgentAuthentication(BaseAuthentication):
         if not header.startswith('Bearer '):
             raise AuthenticationFailed('Expected Bearer credentials')
         digest = hashlib.sha256(header[7:].encode()).hexdigest()
-        agent = Agent.objects.select_related('owner').filter(token_hash=digest, active=True, expires_at__gt=timezone.now(), owner__is_active=True).first()
+        agent = Agent.objects.select_related('owner').filter(
+            unexpired_tokens(), token_hash=digest, active=True, owner__is_active=True).first()
         if not agent:
             raise AuthenticationFailed('Invalid, expired or revoked agent credential')
         return agent.owner, agent
 
 
-def issue_agent(owner, name, papers):
+def unexpired_tokens():
+    return Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+
+
+def issue_agent(owner, name, papers, *, never_expires=False):
     token = secrets.token_urlsafe(36)
-    agent = Agent.objects.create(owner=owner, name=name, paper_ids=papers, token_hash=hashlib.sha256(token.encode()).hexdigest(), expires_at=timezone.now() + timedelta(days=30))
+    agent = Agent.objects.create(owner=owner, name=name, paper_ids=papers, token_hash=hashlib.sha256(token.encode()).hexdigest(),
+                                 expires_at=None if never_expires else timezone.now() + timedelta(days=30))
     return agent, token
 
 

@@ -12,12 +12,12 @@ def general_recipient(value):
 
 
 def participants(paper_id):
-    from django.utils import timezone
+    from .auth import unexpired_tokens
     from .models import Agent, Membership
     users = [m.user for m in Membership.objects.filter(paper_id=paper_id, user__is_active=True).select_related('user').order_by('user__username')]
     result = [dict(GENERAL)]
     result.extend({'kind': 'user', 'id': f'human:{user.pk}', 'username': user.username, 'label': user.username} for user in users)
-    for agent in Agent.objects.filter(owner__in=users, active=True, expires_at__gt=timezone.now()).select_related('owner').order_by('name', 'id'):
+    for agent in Agent.objects.filter(unexpired_tokens(), owner__in=users, active=True).select_related('owner').order_by('name', 'id'):
         if str(paper_id) in agent.paper_ids:
             result.append({'kind': 'agent', 'id': f'agent:{agent.id}', 'name': agent.name,
                            'owner_username': agent.owner.username, 'label': f'{agent.name} ({agent.owner.username})'})

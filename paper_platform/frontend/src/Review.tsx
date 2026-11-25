@@ -646,11 +646,14 @@ export function HistoryGraph({
   records,
   selected,
   inspect,
+  checkout,
 }: {
   records: GraphRecord[];
   selected: string;
   inspect: (branch: string, commit: string) => void;
+  checkout: (branch: string, commit: string) => void;
 }) {
+  const selectedCommit = records.find((record) => record.id === selected);
   const names = [
     ...new Set(
       records
@@ -681,6 +684,26 @@ export function HistoryGraph({
           {records.length} commits · {names.length} branches
         </span>
       </div>
+      {selectedCommit && (
+        <div className="history-checkout">
+          <div>
+            <strong>Selected commit · {selectedCommit.id.slice(0, 8)}</strong>
+            <p>{selectedCommit.note}</p>
+            <small>
+              {selectedCommit.branch} · {selectedCommit.actor.label}
+            </small>
+          </div>
+          <button
+            className="primary"
+            onClick={() => checkout(selectedCommit.branch, selectedCommit.id)}
+          >
+            Check out this commit <ArrowUpRight size={16} />
+          </button>
+          <small className="history-checkout-help">
+            Open the paper, experiments and tabs saved at this revision.
+          </small>
+        </div>
+      )}
       <div className="graph-scroll">
         <div className="graph-body" style={{ paddingLeft: width }}>
           <svg

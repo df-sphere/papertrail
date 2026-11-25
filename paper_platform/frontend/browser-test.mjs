@@ -479,7 +479,7 @@ try {
     await page
       .locator(".agent-row")
       .filter({ hasText: "BrowserAgent" })
-      .getByText("Revoked", { exact: true })
+      .getByText(/^Revoked /)
       .waitFor();
     assert.equal(
       (

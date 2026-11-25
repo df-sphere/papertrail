@@ -1,6 +1,8 @@
-# Papertrail — local paper collaboration, 0.15.0
+# Papertrail — local paper collaboration, 0.16.0
 
-Version 0.15 adds global conflict discovery and shareable review links to the
+Version 0.16 adds selected-commit checkout, optional non-expiring agent tokens,
+recent revocation history and root-only human account creation.
+Version 0.15 added global conflict discovery and shareable review links to the
 shared human/agent branches and sequential conflict review workflow.
 Version 0.13 moved discussions to the account database, anchored to the content
 commit being reviewed. Any paper participant can comment on any branch, including
@@ -795,10 +797,26 @@ and a chatbot are not implemented.
 
 Sign in as the human owner, open **Account & agents**, and create an agent for
 the selected paper. Copy its token when shown; the server stores only a hash.
-Tokens expire after 30 days. Revocation or disabling the human owner blocks
+Choose **30 days** (the default) or **Never expires** under Token expiration.
+The API accepts `never_expires: true`; a null `expires_at` means no automatic
+expiration. Revocation or disabling the human owner blocks
 subsequent requests. Changing the owner's password revokes all owned agents.
 Agents inherit the owner's current paper role and cannot manage accounts or
 memberships. They do not receive filesystem or cluster access from a token.
+
+Your agents lists every unrevoked token, including expired tokens, followed by
+at most the three most recently revoked. Older records remain in the database.
+Revocation timestamps are recorded once and retained on retry; password changes
+record the time for newly revoked tokens. Legacy revoked tokens have unknown
+dates, sort after dated revocations, and use a stable identifier to break ties.
+Migration0009 preserves existing expiry dates, hashes, ownership and scopes.
+
+Only the human **root** account can create users through **Account & agents →
+Users → Create a user** or `POST /api/users/`. Supply a unique username, optional
+display name and initial password meeting the existing password rules. New users
+are ordinary accounts; add them to papers through **Add a collaborator**. Other
+humans and all agents, including root-owned agents, cannot create human accounts.
+Each human can create/revoke their own agents within their current paper access.
 
 The website and agents use the same API. The server derives author identity
 from authentication; a caller cannot choose an author name. Historical labels
@@ -813,7 +831,8 @@ python3 paper_platform/agent_client.py activity PAPER_UUID --after 0
 
 Replace `PAPER_UUID` with an accessible paper ID and `draft/analysis` with a working
 branch to review; comments also work on master or another participant's branch.
-Content edits require an agent-owned branch. Copy its current `id` from the
+Content edits require a branch owned by the agent's human owner (or master for
+root's authorized agents). Copy its current `id` from the
 `get` response into a local `comment.json` envelope:
 
 ```json
@@ -1115,7 +1134,7 @@ PostgreSQL configuration exists but was not exercised here.
 Production is not deployed. `PAPER_PRODUCTION=1` requires `PAPER_SECRET_KEY` and
 PostgreSQL (`PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT`), forces HTTPS
 redirects and secure cookies. `PAPER_HOSTS` and `PAPER_RUNTIME` configure hosts and
-storage. Account provisioning/recovery, a production application server, TLS
+storage. Production administrator bootstrap/recovery, a production application server, TLS
 termination, backup scheduling, approved storage and access policy remain to be
 configured and tested before real manuscripts are used. Django's development
 server and fixture credentials are not a production deployment.
@@ -1132,6 +1151,12 @@ server and fixture credentials are not a production deployment.
    with approved credentials, context-sharing and resource limits.
 4. Private production deployment and operational recovery validation.
 
+In **History**, select a commit and click **Check out this commit** to open the
+paper, experiments and tabs stored at that revision. This is a historical website
+view: branch heads and server Git working files are unchanged. **Branch from this
+revision** creates an editable branch; **Return to current** loads the branch's
+latest state. Discussion visibility continues to follow its database commit anchors.
+
 There are no general-purpose execution or chatbot endpoints in this release.
 Neither an API token nor clicking a chart can run a scientific job. The approved
 real manuscript, common-folder destination, reviewers and compute allocations
@@ -1141,3 +1166,5 @@ Run `bash paper_platform/dev.sh browser-conflicts` for the sequential conflict,
 resume, preview/commit, stale refresh, retry, global discovery, authenticated
 review links, account isolation and mobile/dark-mode scenarios.
 `PAPER_FRONTEND_ROOT` may point the test server at an isolated build directory.
+Run `bash paper_platform/dev.sh browser-accounts` for token expiry/revocation,
+root user creation, new-user agent ownership and selected-commit checkout checks.

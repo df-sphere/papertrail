@@ -1,3 +1,81 @@
+2026-11-24 — Requested checkout and account controls source milestone — 0.16.0
+User requests a commit of the completed historical checkout, optional permanent
+agent tokens, last-three revoked-token display and root-only human creation.
+Read repository guidance and review feature scope plus recorded full204 backend,
+11 final account regressions,41 units,68 browser scenarios and live preservation
+checks. Record Add commit checkout and account token controls on top of e0bfc0b,
+including API/UI, migration0009, tests, schema and documentation. Commit-only work;
+no functional changes or repeated tests. Whitespace check passes. Exclude user's
+AGENTS.md/pending_paper.txt and private runtime data. Preview remains unchanged.
+No source push requested. Earlier uncommitted notes precede this milestone.
+
+2026-11-24 — Checkout and account controls completed and live — 0.16.0
+Implement all four requested changes: selected History commit gains Check out
+this commit to open its saved paper/experiments/tabs; tokens offer30days(default)
+or Never expires; only three most recent revoked tokens are listed; human root
+alone creates ordinary users while every human manages their own scoped agents.
+Checkout clarification remained unanswered; explicitly stated historical-view
+default before implementation. Existing Branch from this revision enables edits;
+checkout never advances branch heads. New users get paper access only when added
+as collaborators. Permanent tokens still obey revocation, disabled owners and
+paper permissions. Authentication and comment recipients share the expiry rule.
+Revocation times recorded once; older records retained with unknown dates. Atomic
+password changes revoke tokens and refresh the UI. One database snapshot prevents
+duplicate list rows during concurrent revocation. Migration0009 preserves all
+existing hashes, dates, owners, scopes and other values; adds nullable revoked_at.
+Validation: full204 backend plus11 final account regressions,41 frontend units,
+62 existing and6 new browser scenarios pass. Build/schema/config/migration and
+whitespace checks pass. Mobile/dark UI reviewed; expiry accessibility label and
+helper spacing improved. Old exact Revoked test updated for timestamp display.
+Back up and upgrade existinggnr-1:8766; all36 common files and old DB values
+unchanged. Backup .runtime/preview/accounts-pre-0.16-20261125T024204Z.sqlite3
+(UTC,0600). Initial managed start timed out with empty log; retry succeeded.
+Live Alice/root API/UI checks pass with zero console errors, no live user/token/
+content creation. Reports: paper_platform/test-results/{backend,accounts-final,
+browser,account-browser}-0.16.log, live-accounts-preservation.json and
+live-accounts-0.16.json. Updated PLAN/VERSIONS/notes/agent_pending/README/OpenAPI.
+User-owned AGENTS.md/pending_paper.txt untouched. No commit/push; baselinee0bfc0b.
+Next: user testing after refresh; R04/R14 remain separate unapproved work.
+
+2026-11-24 — Account/browser validation checkpoint — 0.16.0
+Full204 backend tests and41 frontend units pass. Final review makes token listing
+a single database snapshot so concurrent revocation cannot duplicate a token;
+all11 account/migration regressions, including this new race case, pass. Five new
+browser scenarios pass for expiry, three-revocation display, root user creation,
+new-user ownership and exact historical checkout without branch advances. Fix
+expiry selector's accessible name and mobile helper-text layout. Update an older
+browser assertion to accept the newly displayed revocation time; broader browser
+rerun and sixth password-revocation UI scenario pending. Final staged assets at
+.runtime/release-0.16-final; schema/config/migration/whitespace checks pass.
+No live data changes yet. Next backup/migrate0009/activate/verify ongnr-1:8766.
+No source commit/push; baselinee0bfc0b. User's checkout question remains unanswered;
+the recommended historical-view default was stated before implementing it.
+
+2026-11-24 — Checkout and account controls implemented; validation underway — 0.16.0
+Add selected-commit checkout action opening the saved website state; after no
+clarification reply, state the recommended historical-view default with existing
+Branch from this revision available for edits. Add root-only validated human
+creation and per-human agent token30days/Never expires controls. Nullable expiry
+is honored by both authentication and comment recipients. Record revocation time
+once, show only three revoked tokens, and preserve older records/unknown legacy
+dates. Password changes atomically revoke tokens and refresh displayed status.
+17 focused account/migration/recipient tests and41 frontend units pass; staged
+build/config/schema/migration checks pass. Correct future-time test to use token
+authentication rather than an expired browser session. Full backend/browser runs
+pending, then backup/migrate0009/activate on existinggnr-1:8766. No live accounts,
+tokens or content changed; no commit/push. Baselinee0bfc0b.
+
+2026-11-24 — Requested checkout and account controls — 0.16.0 in progress
+Read guidance/history and inspect History graph, agent authentication/recipients,
+account UI and provisioning. User requests checkout from clicked commits, optional
+never-expiring agent tokens, only three latest revoked tokens displayed, and root-
+only human creation while every human manages their own agents. Ask whether
+checkout opens the retained state or creates a new editable branch; proceed with
+independent authorized account work. Plan nullable token expiry, recorded future
+revocation times, preserved legacy records, root-only validated user creation and
+permission/migration/browser tests. Baselinee0bfc0b; no commit requested. Preview
+remainsgnr-1:8766; user's AGENTS.md/pending_paper.txt untouched. Implementation pending.
+
 2026-11-24 — Requested global conflict discovery source milestone — 0.15.0
 User requests a commit of the completed global conflict inbox and review links.
 Review scope, repository guidance and recorded194 backend/41 unit/71 browser

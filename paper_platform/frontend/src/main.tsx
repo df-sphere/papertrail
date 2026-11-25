@@ -40,6 +40,7 @@ import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import { ConflictReviews } from "./Conflicts";
 import { ConflictInbox } from "./ConflictInbox";
+import { CreateUserForm } from "./Users";
 import {
   conflictLocation,
   readConflictLink,
@@ -2043,6 +2044,7 @@ function App() {
                 <HistoryGraph
                   records={history}
                   selected={record!.id}
+                  checkout={inspect}
                   inspect={(b, c) => {
                     setBranch(b);
                     setSelected(c);
@@ -2376,10 +2378,18 @@ function Account({
   onUpdated: () => Promise<void>;
 }) {
   const [agents, setAgents] = useState<
-      { id: string; name: string; active: boolean; expires_at: string }[]
+      {
+        id: string;
+        name: string;
+        active: boolean;
+        expires_at: string | null;
+        revoked_at: string | null;
+      }[]
     >([]),
     [token, setToken] = useState(""),
     [message, setMessage] = useState("");
+  const [creatingAgent, setCreatingAgent] = useState(false);
+  const creatingAgentRef = useRef(false);
   async function refresh() {
     setAgents(await api("agents/"));
   }
@@ -2452,17 +2462,20 @@ function Account({
         {preferences.error && <p role="alert">{preferences.error}</p>}
       </section>
       {root && (
-        <PaperManagement
-          papers={papers}
-          api={api}
-          add={addPaper}
-          removed={removedPaper}
-        />
+        <>
+          <CreateUserForm request={api} />
+          <PaperManagement
+            papers={papers}
+            api={api}
+            add={addPaper}
+            removed={removedPaper}
+          />
+        </>
       )}
       <h3>Your agents</h3>
       <p>
-        Each agent acts as its owner within its assigned papers. Tokens expire
-        after 30 days.
+        Create agents for your account and choose when their tokens expire. Each
+        agent acts within your access to its assigned papers.
       </p>
       {agents.map((a) => (
         <div className="agent-row" key={a.id}>
@@ -2470,7 +2483,15 @@ function Account({
           <div>
             <strong>{a.name}</strong>
             <small>
-              {a.active ? "Expires " + when(a.expires_at) : "Revoked"}
+              {a.active
+                ? a.expires_at === null
+                  ? "Never expires"
+                  : (new Date(a.expires_at).getTime() <= Date.now()
+                      ? "Expired "
+                      : "Expires ") + when(a.expires_at)
+                : a.revoked_at
+                  ? "Revoked " + when(a.revoked_at)
+                  : "Revoked · date not recorded"}
             </small>
           </div>
           {a.active && (
@@ -2487,19 +2508,36 @@ function Account({
           )}
         </div>
       ))}
+      {agents.some((a) => !a.active) && (
+        <p className="muted">
+          Showing up to three most recently revoked tokens. Older records are
+          retained.
+        </p>
+      )}
       {paperId && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
+            if (creatingAgentRef.current) return;
             const f = new FormData(e.currentTarget);
-            void act(async () => {
+            creatingAgentRef.current = true;
+            setCreatingAgent(true);
+            setToken("");
+            setMessage("");
+            try {
               const a = await api<{ token: string }>("agents/", "POST", {
                 name: f.get("name"),
                 paper_ids: [paperId],
+                never_expires: f.get("expiration") === "never",
               });
               setToken(a.token);
               await refresh();
-            });
+            } catch (problem) {
+              setMessage((problem as Error).message);
+            } finally {
+              creatingAgentRef.current = false;
+              setCreatingAgent(false);
+            }
           }}
         >
           <label>
@@ -2507,11 +2545,26 @@ function Account({
             <input
               name="name"
               placeholder="ResearchAgent"
+              disabled={creatingAgent}
               required
               maxLength={80}
             />
           </label>
-          <button>Create scoped token</button>
+          <label>
+            Token expiration
+            <select
+              name="expiration"
+              aria-label="Token expiration"
+              defaultValue="30"
+              disabled={creatingAgent}
+            >
+              <option value="30">30 days</option>
+              <option value="never">Never expires</option>
+            </select>
+          </label>
+          <button disabled={creatingAgent}>
+            {creatingAgent ? "Creating token…" : "Create scoped token"}
+          </button>
         </form>
       )}
       {token && (
@@ -2558,6 +2611,8 @@ function Account({
           void act(async () => {
             await api("account/", "PATCH", data);
             await onUpdated();
+            if (data.password) setToken("");
+            await refresh();
             setMessage(
               "Account updated. Password changes revoke your agent tokens.",
             );

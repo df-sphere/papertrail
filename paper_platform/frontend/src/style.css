@@ -2457,6 +2457,49 @@ a.reproduction-file {
 .global-conflicts {
   white-space: nowrap;
 }
+.history-checkout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border, #dce7e1);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.history-checkout > div {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.history-checkout p {
+  margin: 7px 0;
+}
+.history-checkout-help {
+  width: 100%;
+  color: var(--muted, #657775);
+}
+.user-management {
+  margin-bottom: 28px;
+}
+.user-management fieldset {
+  min-width: 0;
+  border: 1px solid var(--border, #dce7e1);
+  border-radius: 8px;
+  padding: 16px;
+}
+.user-management legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.user-management button {
+  margin-top: 16px;
+}
+.user-management small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.5;
+}
 .conflict-count {
   min-width: 20px;
   padding: 2px 6px;

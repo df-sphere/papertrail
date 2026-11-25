@@ -9,7 +9,8 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import F, Q
 from django.http import JsonResponse, FileResponse, Http404, HttpResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -168,6 +169,7 @@ def logout_view(request):
 
 
 @api_view(['PATCH'])
+@transaction.atomic
 def account_view(request):
     human_only(request)
     user = request.user
@@ -177,7 +179,7 @@ def account_view(request):
     if password:
         validate_password(password, user)
         user.set_password(password)
-        Agent.objects.filter(owner=user).update(active=False)
+        Agent.objects.filter(owner=user, active=True).update(active=False, revoked_at=timezone.now())
     if 'name' in request.data:
         user.first_name = text_value(request.data['name'], 80)
         user.last_name = ''
@@ -220,6 +222,11 @@ def repository_connection_view(request):
 def agents_view(request):
     human_only(request)
     if request.method == 'POST':
+        if set(request.data) - {'name', 'paper_ids', 'never_expires'}:
+            raise ArchiveError('Provide name, paper_ids and optional never_expires only.')
+        never_expires = request.data.get('never_expires', False)
+        if not isinstance(never_expires, bool):
+            raise ArchiveError('never_expires must be true or false.')
         name = text_value(request.data.get('name'), 80)
         if any(x in name for x in ('\n', '\r', '<', '>')):
             raise ArchiveError('Invalid agent name')
@@ -229,17 +236,56 @@ def agents_view(request):
         papers = sorted({uid(p) for p in papers})
         for p in papers:
             access(request, p)
-        agent, token = issue_agent(request.user, name, papers)
-        return Response({'id': str(agent.id), 'name': name, 'token': token, 'expires_at': agent.expires_at}, status=201)
-    return Response(list(Agent.objects.filter(owner=request.user).values('id', 'name', 'active', 'expires_at', 'paper_ids')))
+        agent, token = issue_agent(request.user, name, papers, never_expires=never_expires)
+        return Response({'id': str(agent.id), 'name': name, 'token': token, 'expires_at': agent.expires_at},
+                        status=201, headers={'Cache-Control': 'private, no-store'})
+    owned = Agent.objects.filter(owner=request.user)
+    fields = ('id', 'name', 'active', 'expires_at', 'revoked_at', 'paper_ids')
+    # Old revoked tokens have no recorded revocation date. Keep them, but never
+    # invent dates; newer dated revocations sort first, legacy ties by stable ID.
+    revoked = owned.filter(active=False).order_by(F('revoked_at').desc(nulls_last=True), 'id').values('id')[:3]
+    # One database snapshot prevents duplicates when another session revokes a
+    # token while this list is being read.
+    rows = owned.filter(Q(active=True) | Q(pk__in=revoked)).order_by('-active', F('revoked_at').desc(nulls_last=True), 'id')
+    return Response(list(rows.values(*fields)), headers={'Cache-Control': 'private, no-store'})
 
 
 @api_view(['POST'])
 def revoke_agent(request, agent_id):
     human_only(request)
-    if not Agent.objects.filter(id=agent_id, owner=request.user).update(active=False):
+    owned = Agent.objects.filter(id=agent_id, owner=request.user)
+    if not owned.exists():
         raise NotFound()
+    owned.filter(active=True).update(active=False, revoked_at=timezone.now())
     return Response({'ok': True})
+
+
+@api_view(['POST'])
+def users_view(request):
+    """Only the human root can provision an ordinary human account."""
+    require_root(request)
+    if set(request.data) - {'username', 'name', 'password'}:
+        raise ArchiveError('Provide username, name and password only.')
+    username = text_value(request.data.get('username'), 150)
+    name = request.data.get('name', '')
+    if name != '':
+        name = text_value(name, 80)
+    password = request.data.get('password')
+    if not isinstance(password, str) or len(password) > 1000:
+        raise ArchiveError('Provide an initial password of at most 1000 characters.')
+    user = get_user_model()(username=username, first_name=name, is_staff=False, is_superuser=False)
+    # Model validation checks the username format and existing accounts. No role,
+    # paper membership or privilege may be supplied by this endpoint.
+    user.full_clean(exclude=['password'])
+    validate_password(password, user)
+    user.set_password(password)
+    try:
+        with transaction.atomic():
+            user.save(force_insert=True)
+    except IntegrityError:
+        raise ArchiveError('That username already exists.')
+    return Response({'id': str(user.pk), 'username': user.username, 'name': user.get_full_name()},
+                    status=201, headers={'Cache-Control': 'private, no-store'})
 
 
 @api_view(['GET', 'POST'])

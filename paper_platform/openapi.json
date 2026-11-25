@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.15.0",
+    "version": "0.16.0",
     "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
@@ -2036,14 +2036,60 @@
     },
     "/agents/": {
       "get": {
-        "summary": "List owned agents",
+        "summary": "List owned active/unrevoked tokens, including expired tokens, plus at most three most recently revoked. Older records remain stored; undated legacy revocations sort last by stable ID. No credentials returned.",
         "responses": {
           "200": {
             "description": "Accepted result",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "expires_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Null means the token never expires. Revocation, disabled-owner and scope checks always apply."
+                      },
+                      "revoked_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Original revocation time; null for active tokens and older records whose dates were not recorded."
+                      },
+                      "paper_ids": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "active",
+                      "expires_at",
+                      "revoked_at",
+                      "paper_ids"
+                    ]
+                  }
                 }
               }
             }
@@ -2066,7 +2112,7 @@
         }
       },
       "post": {
-        "summary": "Create agent scoped to selected papers; token returned once",
+        "summary": "Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. Agents cannot create other agents.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -2088,7 +2134,33 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "Null means the token never expires. Revocation, disabled-owner and scope checks always apply."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "token",
+                    "expires_at"
+                  ]
                 }
               }
             }
@@ -2110,16 +2182,105 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "never_expires": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": [
                   "name",
                   "paper_ids"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
         }
+      }
+    },
+    "/users/": {
+      "post": {
+        "summary": "Only the human root account creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents, including root-owned agents, are denied.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "name"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 12,
+                    "maxLength": 1000,
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
       }
     },
     "/agents/{agent_id}/revoke/": {
