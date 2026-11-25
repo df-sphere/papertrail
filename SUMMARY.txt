@@ -1,3 +1,67 @@
+2026-11-24 — Requested global conflict discovery source milestone — 0.15.0
+User requests a commit of the completed global conflict inbox and review links.
+Review scope, repository guidance and recorded194 backend/41 unit/71 browser
+checks plus live verification. Recording Add global conflict inbox and shareable
+review links on top of1251329, including API/UI/tests/schema and documentation.
+Commit-only work; no functional changes or repeated test runs. Whitespace check
+passes. Exclude user's AGENTS.md/pending_paper.txt and ignored runtime/private data.
+Preview/data remain unchanged. No source push requested; R04/R14 remain separate.
+
+2026-11-24 — Global conflict discovery complete and preview updated — 0.15.0
+User-approved global Conflicts badge/list shows owned pending reviews across all
+accessible papers/branches, with paper/branch/submitter/note/time and one-click
+navigation. Polls every3seconds/on focus; failures show unavailable status/Retry.
+Agent HTTP409 and review responses include a same-origin review_url. Login/reload
+opens the authorized paper/branch/resolver; resolved/discarded links still work.
+Current membership/imported-branch/root checks apply. Stale requests after logout
+cannot leak the prior owner's list; open editing forms block conflict navigation.
+No changes to saved conflict state, decisions, content authorization or commits.
+Validation: full194 backend,41 frontend units,62 existing and9 conflict browser
+scenarios pass; build/schema/config/migration/whitespace checks pass. Desktop and
+mobile dark UI reviewed. Initial browser assertion corrected to username-based
+agent attribution; no product regression. No new database migration required.
+Back up and upgrade EXISTINGgnr-1:8766, preserving all36 retained common files and
+every existing database value. Backup .runtime/preview/accounts-pre-0.15-
+20261125T021615Z.sqlite3 (UTC timestamp,0600). Live API/menu check passes with zero
+console errors and no content/preferences writes. Reports: paper_platform/
+test-results/{backend,browser,conflict-browser}-0.15.log, live-inbox-0.15.json and
+live-inbox-preservation.json. PLAN/VERSIONS/notes/agent_pending/README/OpenAPI
+updated; user's AGENTS.md/pending_paper.txt untouched. Source uncommitted on
+1251329; no push. Next: user testing via refreshed preview. R04/R14 remain separate.
+
+2026-11-24 — Global conflict discovery implemented; validation in progress — 0.15.0
+Add human-owner cross-paper pending review API, shareable authorized review links
+in HTTP409/detail/list responses, global polling badge/list with failure/retry,
+and direct paper/branch navigation surviving login/reload. Forms block navigation;
+account changes discard stale list responses. Existing resolver/state untouched.
+Full194 backend and41 frontend unit tests pass; schema/config/migration checks
+pass with no migration required. Staged build passes. Five existing conflict
+browser scenarios pass; new cross-paper UI verified visually, then test assertion
+corrected to expect agent username attribution rather than human display name.
+Remaining: final expanded/browser regression checks and private gnr-1 activation
+with backup/preservation verification. No commit/push; baseline1251329.
+
+2026-11-24 — Approved global conflict discovery — 0.15.0 in progress
+User approves the global Conflicts badge/list and direct navigation for saved
+human/agent collisions. Read repository guidance/history and existing resolver.
+Plan owner-filtered cross-paper summaries, agent-shareable review links, safe
+paper/branch switching, polling and permission/browser regressions. Keep saved
+review decisions and content authorization unchanged. Baseline1251329; no source
+commit requested. Existing private preview is on gnr-1:8766; do not start a second
+instance on gnr-2. Implementation/tests/activation pending. R04/R14 out of scope.
+
+2026-11-24 — Explain agent-conflict discovery and navigation — 0.14.0
+User asks how a human finds a conflict caused by an agent's save. Read committed
+1251329 UI/list endpoint: valid competing service saves retain state/files and
+return conflict_review; selected paper/branch polls pending reviews every3seconds,
+showing Competing changes to review with agent attribution and Resolve changes.
+Human selects the affected paper/branch and opens its sequential review. There is
+currently no global cross-paper/branch alert or human review deep link; a user on
+another branch can miss the notice. Record a proposed global Conflicts count/list
+with paper/branch/agent context and one-click navigation, pending user approval.
+Documentation only; no functional/runtime changes, tests, source commit or push.
+Next: user decision on conflict discoverability before implementing that follow-up.
+
 2026-11-24 — Requested shared-branch conflict source milestone — 0.14.0
 User requests a commit and reconfirms shared human/agent ownership and website
 choices for simultaneous saves. Confirm implemented per-conflict author-labelled

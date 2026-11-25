@@ -1,6 +1,7 @@
-# Papertrail — local paper collaboration, 0.14.0
+# Papertrail — local paper collaboration, 0.15.0
 
-Version 0.14 adds shared human/agent branches and sequential conflict review.
+Version 0.15 adds global conflict discovery and shareable review links to the
+shared human/agent branches and sequential conflict review workflow.
 Version 0.13 moved discussions to the account database, anchored to the content
 commit being reviewed. Any paper participant can comment on any branch, including
 master, without advancing its content head. Open discussions carry forward to
@@ -689,9 +690,23 @@ comments have a separate transaction and lock: a comment never makes a content
 submission stale. If a human and their agent submit content from the same starting
 commit, the first valid save becomes a commit. The competing valid submission and
 its files are retained in a database review; its API response is HTTP 409 with a
-`conflict_review` identifier. Retrying the same request returns that same review.
+`conflict_review` identifier and a `review_url` such as
+`/?paper=<paper-id>&conflict=<review-id>`. Agents can share this link with their
+owner using the website's origin; it contains no credential and still requires
+login and paper access. Retrying the same request returns that same review/link.
 The website opens it automatically and also lists **Competing changes to review**
 on the selected branch.
+
+The **Conflicts** button in the top bar checks every three seconds and when the
+window regains focus, across all papers and branches accessible to the signed-in
+human owner. Its badge counts pending reviews that person can resolve; root sees
+root-owned branches and master. The list shows paper, branch, submitting human or
+agent, note and time. **Open review** switches to the correct paper/branch and
+opens the sequential resolver. The address bar becomes a shareable review link;
+reloading or signing in through that link reopens the review. Close an editing form
+before navigating to another review. Failed checks show unavailable status rather
+than a misleading zero, with a retry control. Completed/discarded reviews leave
+the pending list while their links remain readable to paper participants.
 
 The human branch owner (root for master) resolves the review:
 
@@ -725,7 +740,9 @@ and synchronized normally. The original saved incoming state remains in the loca
 database, including after completion. Migration `0008_shared_branch_conflicts`
 adds this storage without rewriting existing paper commits or comments.
 
-The API exposes `/papers/{paper_id}/conflicts/`, review detail/actions at
+The human-only `/conflicts/` API returns `{count, items}` with owner-filtered
+pending summaries, including `paper_id`, `paper_title` and `review_url`.
+The API also exposes `/papers/{paper_id}/conflicts/`, review detail/actions at
 `conflicts/{review_id}/`, `preview/`, and `artifacts/{digest}/`. Actions require an
 `expected_revision` and `Idempotency-Key`; complete additionally requires a note
 and `confirmed: true`. See `openapi.json` for the complete contract. Explicit
@@ -1121,5 +1138,6 @@ real manuscript, common-folder destination, reviewers and compute allocations
 remain decisions for the next applicable stage.
 
 Run `bash paper_platform/dev.sh browser-conflicts` for the sequential conflict,
-resume, preview/commit, stale refresh, retry and mobile/dark-mode scenarios.
+resume, preview/commit, stale refresh, retry, global discovery, authenticated
+review links, account isolation and mobile/dark-mode scenarios.
 `PAPER_FRONTEND_ROOT` may point the test server at an isolated build directory.

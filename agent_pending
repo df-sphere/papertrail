@@ -158,6 +158,19 @@ scenarios pass. Real local SSH tests cover authorization, clone/push and failure
 Live migration/UI/API verified; existing history unchanged. No real remote supplied.
 
 R03. Owners, members and agent subaccounts
+Discoverability follow-up approved and implemented 2026-11-24,0.15.0:
+- Global Conflicts count/list for the signed-in human owner, showing
+  paper, branch, submitting actor and saved review, with one-click navigation
+  to the affected paper/branch and sequential resolver. Polls every3seconds
+  and on focus; failed checks show unavailable status and Retry.
+- HTTP409 and review responses supply a same-origin human review link; login,
+  reload and old resolved/discarded links preserve current access checks.
+- Counts exclude inaccessible/removed papers and other owners' reviews; root
+  sees root-owned branches and master. Existing permissions/state unchanged.
+  This is separate from R14's comment inbox.194 backend,41 units,62 existing
+  and9 conflict browser scenarios pass. Backed-up gnr-1:8766 preview upgraded
+  and live-verified with all existing content/database values preserved.
+
 Approved and implemented for 0.14.0, 2026-11-24 — shared human/agent branches:
 - User requests that a human and their agents can edit their owned branch and
   asks for a website choice between competing changes when saves collide.

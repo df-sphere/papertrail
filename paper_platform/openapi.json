@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
@@ -1359,6 +1359,22 @@
             "type": "string",
             "format": "uuid"
           },
+          "paper_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "review_url": {
+            "type": "string"
+          },
+          "paper_title": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string"
+          },
           "branch": {
             "type": "string"
           },
@@ -1463,6 +1479,8 @@
         },
         "required": [
           "id",
+          "paper_id",
+          "review_url",
           "branch",
           "base_commit",
           "target_commit",
@@ -2415,7 +2433,7 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2427,6 +2445,9 @@
                     "conflict_review": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "review_url": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2499,7 +2520,7 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2511,6 +2532,9 @@
                     "conflict_review": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "review_url": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3304,7 +3328,7 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3316,6 +3340,9 @@
                     "conflict_review": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "review_url": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3409,7 +3436,7 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3421,6 +3448,9 @@
                     "conflict_review": {
                       "type": "string",
                       "format": "uuid"
+                    },
+                    "review_url": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4134,6 +4164,53 @@
           }
         }
       ]
+    },
+    "/conflicts/": {
+      "get": {
+        "summary": "Human owner inbox across all accessible papers/branches. Only pending reviews the signed-in human can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Agents cannot access this endpoint.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ContentConflict"
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
     }
   }
 }

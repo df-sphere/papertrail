@@ -12,7 +12,7 @@ from rest_framework.test import APIClient
 from .archive import Archive, ArchiveError
 from .auth import attribution, issue_agent, AttributedActor
 from .conflicts import PendingConflict, plan
-from .models import ContentConflict, Membership
+from .models import ContentConflict, Membership, PaperUpstream
 from .tests import RuntimeMixin
 
 
@@ -69,6 +69,113 @@ class ConflictTests(RuntimeMixin, TestCase):
             result=self.action(detail,'resolve',conflict_id=item['id'],choice=choice)
             self.assertEqual(result.status_code,200,result.content);detail=result.json()
         return detail
+
+    def owned_collision(self, pid, branch):
+        url = f'/api/papers/{pid}/'
+        first = Archive(pid).head()
+        fork = self.alice_client.post(url+'branches/', {'name': branch, 'from_branch': 'master',
+            'base_commit': first['id'], 'expected_head': first['id'], 'note': 'Owned work'},
+            format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(fork.status_code, 201, fork.content)
+        body = {'branch': branch, 'expected_head': fork.json()['id'], 'note': 'Human change',
+                'command': {'type': 'metadata', 'title': 'Human title'}}
+        self.assertEqual(self.alice_client.post(url+'changes/', body, format='json',
+            HTTP_IDEMPOTENCY_KEY=str(uuid4())).status_code, 200)
+        body.update(note='Agent submission', command={'type': 'metadata', 'title': 'Agent title'})
+        response = self.agent_client.post(url+'changes/', body, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(response.status_code, 409, response.content)
+        return response.json()
+
+    def test_global_inbox_lists_only_owned_reviews_across_papers_and_branches(self):
+        root_review = self.collision()
+        second = str(uuid4())
+        self.seed_paper(self.root, second, 'Another paper')
+        Membership.objects.create(user=self.alice, paper_id=second, role='editor')
+        self.agent.paper_ids.append(second); self.agent.save()
+        incoming = [self.owned_collision(pid, branch) for pid, branch in
+                    ((self.pid, 'alice/one'), (self.pid, 'alice/two'), (second, 'alice/one'))]
+        response = self.alice_client.get('/api/conflicts/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response['Cache-Control'], 'private, no-store')
+        self.assertEqual(response.json()['count'], 3)
+        rows = response.json()['items']
+        self.assertEqual({row['id'] for row in rows}, {row['conflict_review'] for row in incoming})
+        self.assertEqual({row['paper_id'] for row in rows}, {self.pid, second})
+        self.assertEqual({row['paper_title'] for row in rows}, {'Human title', 'Another paper'})
+        for row in rows:
+            self.assertTrue(row['can_resolve'])
+            self.assertEqual(row['incoming_actor']['name'], 'AliceWriter')
+            self.assertNotIn('state', row)
+            self.assertNotIn('conflicts', row)
+        self.assertEqual(self.bob_client.get('/api/conflicts/').json(), {'count': 0, 'items': []})
+        self.assertEqual([row['id'] for row in self.root_client.get('/api/conflicts/').json()['items']], [root_review['id']])
+        for client in (self.agent_client, self.root_agent_client):
+            self.assertEqual(client.get('/api/conflicts/').status_code, 403)
+        self.assertEqual(APIClient().get('/api/conflicts/').status_code, 401)
+
+    def test_review_links_are_stable_authorized_and_survive_completion(self):
+        detail = self.collision()
+        expected = f'/?paper={self.pid}&conflict={detail["id"]}'
+        self.assertEqual(detail['review_url'], expected)
+        self.assertEqual(detail['paper_id'], self.pid)
+        self.assertEqual(self.root_client.get('/api/conflicts/').json()['items'][0]['review_url'], expected)
+        row = ContentConflict.objects.get(pk=detail['id'])
+        self.assertEqual(PendingConflict(row).review_url, expected)
+        finished = self.action(self.resolve_all(detail), 'complete', confirmed=True, note='Resolve incoming')
+        self.assertEqual(finished.status_code, 200, finished.content)
+        self.assertEqual(self.root_client.get('/api/conflicts/').json(), {'count': 0, 'items': []})
+        self.assertEqual(self.details(detail['id'])['review_url'], expected)
+        self.assertEqual(self.details(detail['id'])['status'], 'resolved')
+
+    def test_inbox_rechecks_membership_imported_branches_and_removed_papers(self):
+        from django.utils import timezone
+        pending = self.owned_collision(self.pid, 'alice/one')
+        self.assertEqual(pending['review_url'], f'/?paper={self.pid}&conflict={pending["conflict_review"]}')
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 1)
+        membership = Membership.objects.get(user=self.alice, paper_id=self.pid)
+        membership.role = 'reviewer'; membership.save()
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 0)
+        membership.role = 'editor'; membership.save()
+        registration = PaperUpstream.objects.create(paper_id=self.pid, imported_branches=['alice/one'])
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 0)
+        registration.imported_branches = []; registration.save()
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 1)
+        registration.removed_at = timezone.now(); registration.save()
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 0)
+        self.assertEqual(self.alice_client.get(self.url+f'conflicts/{pending["conflict_review"]}/').status_code, 404)
+        registration.removed_at = None; registration.save()
+        membership.delete()
+        self.assertEqual(self.alice_client.get('/api/conflicts/').json()['count'], 0)
+        self.assertEqual(self.alice_client.get(self.url+f'conflicts/{pending["conflict_review"]}/').status_code, 404)
+
+    def test_discarded_review_leaves_inbox_without_changing_content(self):
+        detail = self.collision()
+        before = self.archive.head()['id']
+        discarded = self.action(detail, 'discard')
+        self.assertEqual(discarded.status_code, 200, discarded.content)
+        self.assertEqual(self.root_client.get('/api/conflicts/').json()['count'], 0)
+        self.assertEqual(self.archive.head()['id'], before)
+        self.assertEqual(self.details(detail['id'])['status'], 'discarded')
+
+    def test_global_list_snapshots_reviews_before_concurrent_publication(self):
+        detail = self.collision()
+        original_records = Archive.records
+        fired = False
+        def read_with_new_review(archive):
+            nonlocal fired
+            snapshot = original_records(archive)
+            if not fired:
+                fired = True
+                base = self.archive.head()['id']
+                self.change(self.root_client, {'type': 'metadata', 'title': 'New current'}, base)
+                response = self.change(self.root_agent_client, {'type': 'metadata', 'title': 'New incoming'}, base)
+                self.assertEqual(response.status_code, 409, response.content)
+            return snapshot
+        with patch.object(Archive, 'records', read_with_new_review):
+            response = self.root_client.get('/api/conflicts/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([row['id'] for row in response.json()['items']], [detail['id']])
+        self.assertEqual(self.root_client.get('/api/conflicts/').json()['count'], 2)
 
     def test_user_and_owned_agents_share_branches_in_both_creation_directions(self):
         for creator,name in ((self.alice_client,'human-work'),(self.agent_client,'agent-work')):

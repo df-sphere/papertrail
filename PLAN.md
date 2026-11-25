@@ -1,5 +1,34 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested conflict inbox source milestone — 0.15.0
+
+Purpose: record the completed global discovery and review-link workflow.
+
+- [x] Review the feature diff and recorded backend/browser/live validation.
+- [x] Update history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime data.
+
+Title: Add global conflict inbox and shareable review links.
+Parent:1251329. No source push requested; preview remains unchanged.
+
+## 2026-11-24 — Global conflict discovery — 0.15.0
+
+Purpose: owners can discover agent collisions from any paper or tab and open
+the affected branch directly. User approved the proposed global badge/list.
+
+- [x] Add permission-filtered cross-paper pending reviews and shareable links.
+- [x] Add a global Conflicts badge/list and safe paper/branch navigation.
+- [x] Test permissions, polling, links/login, navigation and existing workflows.
+- [x] Document and activate validated assets on the existing private preview.
+
+Full194 backend,41 frontend unit,62 existing and9 conflict browser scenarios pass.
+Build/schema/config/migration checks pass; no database migration needed. Backed up
+and restartedgnr-1:8766 with0.15 assets. All36 retained common files and existing
+database values unchanged. Live API/menu check passes without content writes.
+Backup accounts-pre-0.15-20261125T021615Z.sqlite3 (UTC timestamp).
+
+Baseline1251329. No source commit requested. R04/R14 remain separate work.
+
 ## 2026-11-24 — Requested shared-branch conflict source milestone — 0.14.0
 
 Purpose: record the completed human/agent ownership and collision-review workflow.

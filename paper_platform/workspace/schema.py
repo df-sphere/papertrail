@@ -47,7 +47,7 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.14.0'
+SCHEMA['info']['version'] = '0.15.0'
 SCHEMA['info']['description'] = 'Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges.'
 SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and human-owner/root-agent restrictions.'}},['name','head','sequence','review','creator','can_edit'])
 SCHEMA['components']['schemas']['Branch']['properties']['sync'] = obj({'state':{'enum':['local_only','pending','syncing','synchronized','failed']},'message':S,'checked_at':{'type':['string','null'],'format':'date-time'},'local_commit':S,'remote_commit':{'type':['string','null']}},['state','message','checked_at'])
@@ -143,7 +143,8 @@ paths['/papers/{paper_id}/merges/{proposal_id}/']['post']['responses']['200'] = 
 
 # Same-branch competing content submissions, separate from explicit branch merges.
 SCHEMA['components']['schemas']['ContentConflict'] = obj({
- 'id':UUID,'branch':S,'base_commit':S,'target_commit':S,'revision':{'type':'integer'},
+ 'id':UUID,'paper_id':UUID,'review_url':S,'paper_title':S,'created_at':S,'updated_at':S,
+ 'branch':S,'base_commit':S,'target_commit':S,'revision':{'type':'integer'},
  'status':{'enum':['pending','resolved','discarded']},'stale':{'type':'boolean'},
  'can_resolve':{'type':'boolean'},'incoming_actor':ref('Actor'),'current_actor':ref('Actor'),
  'note':S,'result_commit':S,'remaining':{'type':'integer'},'state':{'type':'object'},
@@ -151,7 +152,7 @@ SCHEMA['components']['schemas']['ContentConflict'] = obj({
     'base':{},'current':{},'incoming':{},'missing':{'type':'object'},'allow_custom':{'type':'boolean'},
     'resolution':{'type':['object','null']}},['id','path','kind','base','current','incoming','missing','allow_custom','resolution'])},
  'incoming_files':{'type':'array','items':ref('EvidenceFile')},'audit':{'type':'array','items':{'type':'object'}}},
- ['id','branch','base_commit','target_commit','revision','status','stale','can_resolve'])
+ ['id','paper_id','review_url','branch','base_commit','target_commit','revision','status','stale','can_resolve'])
 review_action=obj({'action':{'enum':['resolve','refresh','discard','complete']},'expected_revision':{'type':'integer'},
  'conflict_id':S,'choice':{'enum':['current','incoming','custom']},'value':S,'confirmed':{'type':'boolean'},'note':S},
  ['action','expected_revision'])
@@ -164,11 +165,13 @@ paths[review_path+'{review_id}/']={
 paths[review_path+'{review_id}/preview/']={'post':operation('Compile the selected result without advancing content. Requires matching revision and current target; all conflicts resolved.',obj({'expected_revision':{'type':'integer'}},['expected_revision']),obj({'pdf_base64':{'type':'string','contentEncoding':'base64'},'revision':{'type':'integer'}},['pdf_base64','revision']))}
 paths[review_path+'{review_id}/artifacts/{digest}/']={'get':{'summary':'Download a retained incoming file under current paper access; scripts/inputs download and never execute.','responses':{'200':{'description':'Verified file bytes'}}}}
 for path,methods in list(paths.items()):
-    if '/conflicts/' in path:
+    if path.startswith('/papers/') and '/conflicts/' in path:
         methods['parameters']=[{'in':'path','name':'paper_id','required':True,'schema':UUID}]
         if '{review_id}' in path: methods['parameters'].append({'in':'path','name':'review_id','required':True,'schema':UUID})
         if '{digest}' in path: methods['parameters'].append({'in':'path','name':'digest','required':True,'schema':S})
 for route in ('changes','edit','experiments','manuscript'):
     paths[f'/papers/{{paper_id}}/{route}/']['post']['responses']['409']={
-     'description':'On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.',
-     'content':{'application/json':{'schema':obj({'detail':S,'conflict_review':UUID},['detail'])}}}
+     'description':'On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.',
+     'content':{'application/json':{'schema':obj({'detail':S,'conflict_review':UUID,'review_url':S},['detail'])}}}
+paths['/conflicts/']={'get':operation('Human owner inbox across all accessible papers/branches. Only pending reviews the signed-in human can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Agents cannot access this endpoint.',
+    result=obj({'count':{'type':'integer'},'items':{'type':'array','items':ref('ContentConflict')}},['count','items']))}

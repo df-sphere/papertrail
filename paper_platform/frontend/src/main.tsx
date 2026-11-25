@@ -39,6 +39,12 @@ import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import { ConflictReviews } from "./Conflicts";
+import { ConflictInbox } from "./ConflictInbox";
+import {
+  conflictLocation,
+  readConflictLink,
+  type ConflictLink,
+} from "./conflictLinks";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
 import type { EvidenceUpload } from "./evidence";
@@ -750,6 +756,11 @@ function App() {
     [editing, setEditing] = useState(false),
     [comparing, setComparing] = useState(false),
     [activeConflict, setActiveConflict] = useState(""),
+    [reviewDestination, setReviewDestination] = useState<
+      (ConflictLink & { branch: string; account: string }) | null
+    >(null),
+    [conflictLinkError, setConflictLinkError] = useState(""),
+    [papersAccount, setPapersAccount] = useState(""),
     [target, setTarget] = useState<{ kind: string; id: string }>({
       kind: "paper",
       id: "paper",
@@ -789,10 +800,84 @@ function App() {
   const accountRef = useRef(session?.user?.username);
   accountRef.current = session?.user?.username;
   paperRef.current = paperId + "|" + branch + "|" + selected;
-  useEffect(
-    () => setActiveConflict(""),
-    [paperId, branch, session?.user?.username],
-  );
+  const initialConflictLink = useRef(window.location.search);
+  function selectConflict(id: string) {
+    setActiveConflict(id);
+    window.history.replaceState(
+      null,
+      "",
+      conflictLocation(
+        window.location.href,
+        id ? { paper_id: paperId, id } : null,
+      ),
+    );
+  }
+  useEffect(() => {
+    if (initialConflictLink.current) setActiveConflict("");
+    else selectConflict("");
+  }, [paperId, branch, session?.user?.username]);
+  async function openConflict(link: ConflictLink) {
+    if (editing || modal || comparing || activeConflict)
+      throw new Error(
+        "Close the open form or review before opening another conflict.",
+      );
+    const account = accountRef.current,
+      view = paperRef.current;
+    const detail = await api<ConflictLink & { branch: string }>(
+      `papers/${link.paper_id}/conflicts/${link.id}/`,
+    );
+    if (!account || account !== accountRef.current || view !== paperRef.current)
+      throw new Error(
+        "The workspace changed. Open the review again from Conflicts.",
+      );
+    setConflictLinkError("");
+    setSelected("");
+    setPaperId(link.paper_id);
+    setBranch(detail.branch);
+    setTab("Paper");
+    if (paperId === link.paper_id && branch === detail.branch && !selected) {
+      setRecord(null);
+      void load(link.paper_id, "", detail.branch);
+    }
+    setReviewDestination({ ...link, branch: detail.branch, account });
+  }
+  useEffect(() => {
+    if (!reviewDestination) return;
+    if (
+      reviewDestination.account !== accountRef.current ||
+      reviewDestination.paper_id !== paperId ||
+      reviewDestination.branch !== branch
+    ) {
+      setReviewDestination(null);
+    } else if (record) {
+      selectConflict(reviewDestination.id);
+      setReviewDestination(null);
+    }
+  }, [reviewDestination, paperId, branch, record]);
+  useEffect(() => {
+    if (
+      !session?.user ||
+      papersAccount !== session.user.username ||
+      !initialConflictLink.current
+    )
+      return;
+    let live = true;
+    const search = initialConflictLink.current;
+    initialConflictLink.current = "";
+    selectConflict("");
+    try {
+      const link = readConflictLink(search);
+      if (link)
+        void openConflict(link).catch((problem) => {
+          if (live) setConflictLinkError(problem.message);
+        });
+    } catch (problem) {
+      setConflictLinkError((problem as Error).message);
+    }
+    return () => {
+      live = false;
+    };
+  }, [papersAccount, session?.user?.username]);
   async function contentRequest<T>(
     path: string,
     method = "GET",
@@ -806,7 +891,7 @@ function App() {
     } catch (problem) {
       const review = (problem as { conflict_review?: string }).conflict_review;
       if (review && view === paperRef.current && account === accountRef.current)
-        setActiveConflict(review);
+        selectConflict(review);
       throw problem;
     }
   }
@@ -816,8 +901,11 @@ function App() {
     setSession(s);
   }
   async function list() {
+    const account = accountRef.current;
     const p = await api<Paper[]>("papers/");
+    if (!account || account !== accountRef.current) return p;
     setPapers(p);
+    setPapersAccount(account);
     setPaperId((old) =>
       p.some((item) => item.id === old) ? old : p[0]?.id || "",
     );
@@ -1391,6 +1479,19 @@ function App() {
             Workspace <span className="slash">/</span> {tabLabel}
           </span>
           <div className="inline">
+            <ConflictInbox
+              key={session.user.username}
+              request={api}
+              openReview={openConflict}
+              blocked={
+                busy ||
+                !!modal ||
+                editing ||
+                comparing ||
+                !!activeConflict ||
+                !!reviewDestination
+              }
+            />
             <span className="private-badge">Private</span>
             {session.local_preview && (
               <span className="preview-badge">Local preview</span>
@@ -1494,16 +1595,28 @@ function App() {
             discussion={discussionData?.backup}
           />
         )}
+        {conflictLinkError && (
+          <div className="banner error" role="alert">
+            Could not open conflict review: {conflictLinkError}
+            <button onClick={() => setConflictLinkError("")}>Dismiss</button>
+          </div>
+        )}
+        {reviewDestination && (
+          <div className="banner" role="status">
+            Opening the review’s paper and branch…
+            <button onClick={() => setReviewDestination(null)}>Cancel</button>
+          </div>
+        )}
         {record && session?.user && (
           <ConflictReviews
             key={paperId + "|" + session.user.username}
             paperId={paperId}
             branch={branch}
             active={activeConflict}
-            select={setActiveConflict}
+            select={selectConflict}
             request={api}
             completed={async (destination) => {
-              setActiveConflict("");
+              selectConflict("");
               setEditing(false);
               setModal("");
               setError("");
@@ -2044,6 +2157,12 @@ function App() {
                 // Discard pending workspace loads and their busy state before
                 // showing the next login form.
                 generation.current++;
+                accountRef.current = undefined;
+                initialConflictLink.current = "";
+                setReviewDestination(null);
+                setPapersAccount("");
+                setConflictLinkError("");
+                selectConflict("");
                 setBusy(false);
                 setPaperId("");
                 setBranch("master");

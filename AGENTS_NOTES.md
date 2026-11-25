@@ -1,5 +1,24 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested for0.15: Add global conflict inbox and
+  shareable review links; parent1251329. Feature/tests/schema/docs reviewed with
+  recorded194 backend/41 units/71 browser and live checks. Commit-only work;
+  preview unchanged. Exclude user's AGENTS.md/pending_paper.txt and private
+  runtime data. No source push requested. R04/R14 remain separate work.
+
+- 2026-11-24 COMPLETE0.15: global Conflicts badge/list, owner-filtered cross-paper
+  API, agent-shareable review_url in409/detail/list, authenticated login/reload
+  navigation, status failure/retry, stale-response protection and form guards.
+  Full194 backend,41 units,62 existing/9 conflict browser scenarios and build/
+  schema/config/migration checks pass. No migration needed. Existing gnr-1:8766
+  preview upgraded and verified; all36 common files and DB values unchanged.
+  Backup .runtime/preview/accounts-pre-0.15-20261125T021615Z.sqlite3. Reports in
+  test-results/{backend,browser,conflict-browser}-0.15.log, live-inbox-0.15.json,
+  live-inbox-preservation.json. Ignored activation/live-check helpers in .runtime.
+  Baseline1251329; no commit requested. Execution ongnr-2; do not start a second
+  instance against shared DB. Preserve user's AGENTS.md/pending_paper.txt.
+  R04 MCP and R14 comment inbox remain separate unapproved work.
+
 - 2026-11-24 SOURCE MILESTONE requested for0.14: Share human-owned branches with
   agents and add conflict resolution; parent14da681. User reconfirms ownership/
   collision feature; explain per-conflict author-labelled choices, independent

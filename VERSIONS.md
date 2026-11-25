@@ -1,5 +1,17 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested0.15.0 commit, titled
+Add global conflict inbox and shareable review links, records the completed
+implementation, tests and documentation on top of1251329. Earlier uncommitted
+notes describe the state before this milestone. No source remote push requested.
+
+- 0.15.0 — 2026-11-24: global owner conflict badge/list
+  across accessible papers/branches, shareable review links surviving login and
+  reload, current permission checks and polling failures with Retry.194 backend,
+  41 unit,62 existing and9 conflict browser scenarios pass. No database migration
+  required. Activated and live-verified ongnr-1:8766 after backup;36 retained files
+  and existing DB values unchanged. Builds on1251329; no source commit requested.
+
 Source milestone — 2026-11-24: user-requested0.14.0 commit, titled
 Share human-owned branches with agents and add conflict resolution, records the
 completed implementation, migration, tests and documentation on top of14da681.

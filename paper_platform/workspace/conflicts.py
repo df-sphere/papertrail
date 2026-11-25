@@ -3,6 +3,7 @@ import copy
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import urlencode
 
 from .archive import ArchiveError, Conflict, ancestors, canonical, fingerprint, immutable_write, text_value, timestamp, uid
 from .branch_policy import branch_creator, can_edit_branch, owner_id, require_compatible_head
@@ -11,9 +12,15 @@ from .models import ContentConflict
 MISSING = object()
 
 
+def review_url(review):
+    """Same-origin human link; authorization is still required at its destination."""
+    return '/?' + urlencode({'paper': str(review.paper_id), 'conflict': str(review.pk)})
+
+
 class PendingConflict(Conflict):
     def __init__(self, review):
         self.review_id = str(review.pk)
+        self.review_url = review_url(review)
         super().__init__('The branch changed while you were editing. Your submission and files are saved for conflict review.')
 
 
@@ -216,7 +223,8 @@ def describe(archive, review, actor, detail=True, records=None):
     records = archive.records() if records is None else records
     by_id = {r['id']:r for r in records}
     current = by_id[review.target_commit]
-    result = {'id':str(review.pk),'branch':review.branch,'base_commit':review.base_commit,
+    result = {'id':str(review.pk),'paper_id':str(review.paper_id),'review_url':review_url(review),
+              'branch':review.branch,'base_commit':review.base_commit,
               'target_commit':review.target_commit,'incoming_actor':review.incoming_actor,'current_actor':current['actor'],
               'note':review.note,'revision':review.revision,'status':review.status,'result_commit':review.result_commit,
               'created_at':review.created_at.isoformat(),'updated_at':review.updated_at.isoformat(),

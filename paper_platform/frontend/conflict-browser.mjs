@@ -401,6 +401,267 @@ try {
       assert.equal((await api(path + `conflicts/${reviewId}/`)).remaining, 0);
     },
   );
+  let remoteReview, remoteLink;
+  const secondPid = fixture.paper_ids[1],
+    secondPath = `papers/${secondPid}/`,
+    secondBranch = "draft/remote-review";
+  await check(
+    "an agent collision on another paper appears globally and opens the right branch",
+    async () => {
+      await dialog
+        .getByRole("button", { name: "Close conflict review" })
+        .click();
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      await page
+        .getByLabel("Workspace branch", { exact: true })
+        .selectOption("master");
+      await page
+        .getByRole("button", { name: "Experiments", exact: true })
+        .click();
+      const baseRecord = await api(secondPath);
+      const secondFork = await api(
+        secondPath + "branches/",
+        "POST",
+        {
+          name: secondBranch,
+          from_branch: "master",
+          base_commit: baseRecord.id,
+          expected_head: baseRecord.id,
+          note: "Remote conflict fixture",
+        },
+        "",
+        201,
+      );
+      const change = {
+        branch: secondBranch,
+        expected_head: secondFork.id,
+        note: "Owner title",
+        command: { type: "metadata", title: "Owner remote title" },
+      };
+      await api(secondPath + "changes/", "POST", change);
+      const pending = await api(
+        secondPath + "changes/",
+        "POST",
+        {
+          ...change,
+          note: "Remote agent submission",
+          command: { type: "metadata", title: "Agent remote title" },
+        },
+        fixture.agents.ResearchAgent,
+        409,
+      );
+      remoteReview = pending.conflict_review;
+      remoteLink = pending.review_url;
+      assert.equal(remoteLink, `/?paper=${secondPid}&conflict=${remoteReview}`);
+      await page
+        .getByRole("button", { name: "Conflicts · 2 pending", exact: true })
+        .click();
+      const inbox = page.getByRole("dialog", {
+        name: "Your conflicts",
+        exact: true,
+      });
+      const item = inbox
+        .locator("article")
+        .filter({ hasText: "Remote agent submission" });
+      await item
+        .getByText("Reading rooms and public memory", { exact: true })
+        .waitFor();
+      await item.getByText("draft/remote-review", { exact: true }).waitFor();
+      await item
+        .getByText("Submitted by ResearchAgent (alice)", { exact: true })
+        .waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await inbox.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, "conflict-inbox-mobile-dark.png"),
+        fullPage: true,
+      });
+      await item
+        .getByRole("button", { name: "Open review", exact: true })
+        .click();
+      await dialog.getByText("Conflict 1 of 1", { exact: true }).waitFor();
+      assert.equal(
+        await page.getByLabel("Workspace branch", { exact: true }).inputValue(),
+        secondBranch,
+      );
+      assert.equal(new URL(page.url()).search, remoteLink.slice(1));
+      await page.reload();
+      await dialog.getByText("Conflict 1 of 1", { exact: true }).waitFor();
+      assert.equal(
+        await page.getByLabel("Workspace branch", { exact: true }).inputValue(),
+        secondBranch,
+      );
+    },
+  );
+  await check(
+    "review links survive login and reject inaccessible or invalid destinations",
+    async () => {
+      const signedOut = await browser.newContext();
+      const linked = await signedOut.newPage();
+      linked.on("pageerror", (e) => errors.push(e.message));
+      await linked.goto(base + remoteLink);
+      await linked.getByLabel("Username", { exact: true }).waitFor();
+      assert.equal(new URL(linked.url()).search, remoteLink.slice(1));
+      await linked.reload();
+      await linked
+        .getByRole("button", { name: "Sign in", exact: true })
+        .click();
+      const linkedDialog = linked.getByRole("dialog", {
+        name: "Resolve competing changes",
+        exact: true,
+      });
+      await linkedDialog
+        .getByText("Conflict 1 of 1", { exact: true })
+        .waitFor();
+      assert.equal(
+        await linked
+          .getByLabel("Workspace branch", { exact: true })
+          .inputValue(),
+        secondBranch,
+      );
+      await linked.goto(
+        base + `/?paper=${crypto.randomUUID()}&conflict=${remoteReview}`,
+      );
+      await linked
+        .getByRole("alert")
+        .filter({ hasText: "Could not open conflict review" })
+        .waitFor();
+      assert.equal(await linkedDialog.count(), 0);
+      await linked.goto(base + "/?paper=invalid&conflict=invalid");
+      await linked
+        .getByRole("alert")
+        .filter({ hasText: "This conflict link is invalid" })
+        .waitFor();
+      await signedOut.close();
+    },
+  );
+  await check(
+    "poll failures remain visible and retry recovers without clearing saved reviews",
+    async () => {
+      await dialog
+        .getByRole("button", { name: "Close conflict review" })
+        .click();
+      let fail = true;
+      await page.route("**/api/conflicts/", async (route) => {
+        if (fail)
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: "Unavailable" }),
+          });
+        else await route.continue();
+      });
+      await page
+        .getByRole("button", {
+          name: "Conflicts · status unavailable",
+          exact: true,
+        })
+        .click();
+      const inbox = page.getByRole("dialog", {
+        name: "Your conflicts",
+        exact: true,
+      });
+      await inbox
+        .getByRole("alert")
+        .filter({ hasText: "Conflict status is unavailable" })
+        .waitFor();
+      fail = false;
+      await inbox.getByRole("button", { name: "Retry", exact: true }).click();
+      await until(async () => (await inbox.getByRole("alert").count()) === 0);
+      assert.equal(await inbox.locator("article").count(), 2);
+      await inbox.getByRole("button", { name: "Close conflict list" }).click();
+      await page.unroute("**/api/conflicts/");
+      const currentDetail = await api(
+        secondPath + `conflicts/${remoteReview}/`,
+      );
+      await api(secondPath + `conflicts/${remoteReview}/`, "POST", {
+        action: "discard",
+        expected_revision: currentDetail.revision,
+      });
+      await page
+        .getByRole("button", { name: "Conflicts · 1 pending", exact: true })
+        .waitFor();
+      await page.goto(base + remoteLink);
+      await dialog
+        .getByText("Review closed; the original submission remains retained.", {
+          exact: false,
+        })
+        .waitFor();
+    },
+  );
+  await check(
+    "global navigation is disabled while editing and other accounts have their own counts",
+    async () => {
+      await dialog
+        .getByRole("button", { name: "Close conflict review" })
+        .click();
+      await page
+        .getByRole("button", { name: "Edit details", exact: true })
+        .click();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Conflicts · 1 pending", exact: true })
+          .isDisabled(),
+        true,
+      );
+      await page
+        .getByRole("dialog", { name: "Edit paper", exact: true })
+        .getByRole("button", { name: "Close", exact: true })
+        .click();
+      await page.setViewportSize({ width: 1440, height: 1050 });
+      const aliceSnapshot = await api("conflicts/");
+      let releaseOldPoll,
+        held = false;
+      const oldPollGate = new Promise((resolve) => {
+        releaseOldPoll = resolve;
+      });
+      await page.route("**/api/conflicts/", async (route) => {
+        if (!held) {
+          held = true;
+          await oldPollGate;
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(aliceSnapshot),
+          });
+        } else await route.continue();
+      });
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await until(() => held);
+      await page
+        .getByRole("button", {
+          name: "Account & agents · Preferences",
+          exact: true,
+        })
+        .click();
+      await page.getByRole("button", { name: "Sign out", exact: true }).click();
+      await page.getByLabel("Username", { exact: true }).fill("professor");
+      await page
+        .getByLabel("Password", { exact: true })
+        .fill(fixture.professor);
+      await page.getByRole("button", { name: "Sign in", exact: true }).click();
+      releaseOldPoll();
+      await page
+        .getByRole("button", { name: "Conflicts · 0 pending", exact: true })
+        .click();
+      const inbox = page.getByRole("dialog", {
+        name: "Your conflicts",
+        exact: true,
+      });
+      await inbox
+        .getByRole("heading", { name: "No conflicts waiting", exact: true })
+        .waitFor();
+      assert.equal(await inbox.locator("article").count(), 0);
+      await page.unroute("**/api/conflicts/");
+    },
+  );
   assert.deepEqual(errors, []);
   writeFileSync(
     resolve(output, "conflicts-browser-summary.json"),

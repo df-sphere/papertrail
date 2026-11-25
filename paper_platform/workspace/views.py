@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 def exception_handler(error, context):
     from .conflicts import PendingConflict
     if isinstance(error, PendingConflict):
-        return Response({'detail': str(error), 'conflict_review': error.review_id}, status=409)
+        return Response({'detail': str(error), 'conflict_review': error.review_id,
+                         'review_url': error.review_url}, status=409)
     if isinstance(error, ArchiveError):
         return Response({'detail': str(error)}, status=error.status)
     if isinstance(error, ValidationError):
@@ -420,6 +421,39 @@ def discussions_view(request, paper_id):
     from .discussions import read
     result = read(access(request, paper_id), request.query_params.get('branch', 'master'), request.query_params.get('commit'))
     return Response(result, headers={'Cache-Control': 'private, no-store'})
+
+
+@api_view(['GET'])
+def conflict_inbox_view(request):
+    """Pending decisions belonging to this human across their accessible papers."""
+    from .conflicts import describe, can_resolve
+    from .models import ContentConflict
+    human_only(request)
+    removed = PaperUpstream.objects.filter(removed_at__isnull=False).values('paper_id')
+    memberships = Membership.objects.filter(user=request.user, role__in=('owner', 'editor')).exclude(paper_id__in=removed)
+    # Snapshot reviews before archives, as in the paper-specific list. Read each
+    # archive once; never return another owner's drafts or revoked memberships.
+    rows = list(ContentConflict.objects.filter(status='pending', owner_id=str(request.user.pk),
+                paper_id__in=memberships.values('paper_id')))
+    archives, items = {}, []
+    for row in rows:
+        if row.paper_id not in archives:
+            try:
+                archive = access(request, row.paper_id, edit=True)
+            except (NotFound, PermissionDenied):
+                archives[row.paper_id] = None
+                continue
+            records = archive.records()
+            archives[row.paper_id] = archive, records, attribution(request)
+        context = archives[row.paper_id]
+        if context is None:
+            continue
+        archive, records, actor = context
+        if can_resolve(archive, records, row, actor):
+            item = describe(archive, row, actor, detail=False, records=records)
+            item['paper_title'] = archive.head('master', records)['state']['title']
+            items.append(item)
+    return Response({'count': len(items), 'items': items}, headers={'Cache-Control': 'private, no-store'})
 
 
 @api_view(['GET'])
