@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as pdfjs from "pdfjs-dist";
-import {
-  evidenceUrl,
-  type EvidenceFile,
-  type EvidenceUpload,
-} from "./evidence";
+import { type EvidenceFile, type EvidenceUpload } from "./evidence";
+
+import { useEvidenceUrl } from "./ArtifactContext";
 
 export function ChartFigure({
   file,
@@ -20,6 +18,7 @@ export function ChartFigure({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState(""),
     [loading, setLoading] = useState(false);
+  const evidenceUrl = useEvidenceUrl();
   const url = evidenceUrl(paperId, file);
   const localData = upload?.content_base64;
   useEffect(() => {

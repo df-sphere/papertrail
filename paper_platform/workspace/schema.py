@@ -77,11 +77,11 @@ SCHEMA['components']['schemas']['RepositorySSHKey'] = obj({'id':UUID,'git_url':S
     'created_at':{'type':'string','format':'date-time'},'last_test_at':{'type':['string','null'],'format':'date-time'},
     'last_test_ok':{'type':['boolean','null']},'last_test_message':S},['id','git_url','public_key','fingerprint','created_at','last_test_at','last_test_ok','last_test_message'])
 paths['/account/ssh-keys/'] = {
-    'get':operation('Human root lists public repository key metadata. Private keys and paths are never returned.', result={'type':'array','items':ref('RepositorySSHKey')}),
-    'post':operation('Human root generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.',{**obj({'git_url':S},['git_url']),'additionalProperties':False},ref('RepositorySSHKey')),
+    'get':operation('Root or a root agent granted repositories lists public repository key metadata. Private keys and paths are never returned.', result={'type':'array','items':ref('RepositorySSHKey')}),
+    'post':operation('Root or a root agent granted repositories generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.',{**obj({'git_url':S},['git_url']),'additionalProperties':False},ref('RepositorySSHKey')),
 }
 paths['/account/ssh-keys/']['post']['responses']['201']=paths['/account/ssh-keys/']['post']['responses'].pop('200')
-paths['/account/repository-connection/'] = {'post':operation('Human root tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.',
+paths['/account/repository-connection/'] = {'post':operation('Root or a root agent granted repositories tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.',
     {**obj({'git_url':S,'ssh_key_id':{'type':['string','null'],'format':'uuid'}},['git_url']),'additionalProperties':False},
     obj({'ok':{'type':'boolean'},'message':S,'checked_at':{'type':'string','format':'date-time'}},['ok','message','checked_at']))}
 for path in ('/account/ssh-keys/','/account/repository-connection/'):
@@ -90,21 +90,21 @@ agent_metadata = obj({'id':UUID,'name':S,'active':{'type':'boolean'},'expires_at
     'revoked_at':{'type':['string','null'],'format':'date-time','description':'Original revocation time; null for active tokens and older records whose dates were not recorded.'},
     'paper_ids':{'type':'array','items':UUID}},['id','name','active','expires_at','revoked_at','paper_ids'])
 paths['/agents/']={'get':operation('List owned active/unrevoked tokens, including expired tokens, plus at most three most recently revoked. Older records remain stored; undated legacy revocations sort last by stable ID. No credentials returned.',result={'type':'array','items':agent_metadata}),
-    'post':operation('Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. Agents cannot create other agents.',
+    'post':operation('Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. An agent granted agents may create a child bounded by its current permissions, scope and expiration; child delegation starts disabled.',
         {**obj({'name':S,'paper_ids':{'type':'array','items':UUID},'never_expires':{'type':'boolean','default':False}},['name','paper_ids']),'additionalProperties':False},
         obj({'id':UUID,'name':S,'token':S,'expires_at':agent_metadata['properties']['expires_at']},['id','name','token','expires_at']))}
-paths['/users/']={'post':operation('Only the human root account creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents, including root-owned agents, are denied.',
+paths['/users/']={'post':operation('Root or a root agent granted users creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents without that delegated root authority are denied.',
     {**obj({'username':{'type':'string','maxLength':150},'name':{'type':'string','maxLength':80},'password':{'type':'string','minLength':12,'maxLength':1000,'writeOnly':True}},['username','password']),'additionalProperties':False},
     obj({'id':S,'username':S,'name':S},['id','username','name']))}
 paths['/users/']['post']['security']=[{'sessionCookie':[]}]
 paths['/users/']['post']['responses']['201']=paths['/users/']['post']['responses'].pop('200')
 paths['/agents/{agent_id}/revoke/']={'parameters':[{'in':'path','name':'agent_id','required':True,'schema':UUID}],'post':operation('Revoke an owned agent',obj({}))}
-paths['/papers/']={'get':operation('List accessible papers; root also sees each paper Git URL'),'post':operation('Human root clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
+paths['/papers/']={'get':operation('List accessible papers; root also sees each paper Git URL'),'post':operation('Root or a root agent granted papers clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
 paths['/papers/']['post']['responses']['201']=paths['/papers/']['post']['responses'].pop('200')
 paths['/agents/']['post']['responses']['201']=paths['/agents/']['post']['responses'].pop('200')
 paths['/papers/{paper_id}/']={'get':operation('Read current workspace or one historical commit',result=ref('Commit'))}
-paths['/papers/{paper_id}/']['delete']={'summary':'Human root removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.','responses':{'204':{'description':'Paper removed'},'403':{'description':'Human root required'}}}
-paths['/papers/{paper_id}/upstream/']={'get':operation('Human root reads the paper repository URL and periodic synchronization interval')}
+paths['/papers/{paper_id}/']['delete']={'summary':'Root or a root agent granted papers removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.','responses':{'204':{'description':'Paper removed'},'403':{'description':'Root authority and delegated capability required'}}}
+paths['/papers/{paper_id}/upstream/']={'get':operation('Root or a root agent granted repositories reads the paper repository URL and periodic synchronization interval')}
 paths['/papers/{paper_id}/']['get']['parameters']=[{'in':'query','name':'commit','schema':S,'description':'Must be reachable from the selected branch. Omit for current head.'},{'in':'query','name':'branch','schema':{'type':'string','default':'master'}}]
 paths['/papers/{paper_id}/changes/']={'post':operation('Publish one validated change against an expected head',ref('Change'),ref('Commit'),True)}
 paths['/papers/{paper_id}/experiments/']={'post':operation('Commit a complete experiment edit and uploaded figures/scripts/inputs together. Existing scripts are retained, never executed. Figures: PNG/JPEG up to 16 million pixels or PDF. Large input references require SHA-256 checksums and are not fetched. All current branch permissions apply.',ref('ExperimentEdit'),ref('Commit'),True)}
@@ -114,7 +114,7 @@ paths['/papers/{paper_id}/compare/']['get']['parameters']=[{'in':'query','name':
 paths['/papers/{paper_id}/history/']['get']['parameters']=[{'in':'query','name':'after','schema':{'type':'integer','minimum':0}},{'in':'query','name':'branch','schema':S,'description':'Optional reachable-history filter; omit for the full graph and activity feed.'}]
 paths['/papers/{paper_id}/branches/']={'get':operation('List branch heads, original creators and caller content permissions, including managed review branches',result={'type':'array','items':ref('Branch')}),'post':operation('Fork an official revision as its new creator without changing the source branch',obj({'name':S,'base_commit':S,'from_branch':{'type':'string','default':'master'},'expected_head':S,'note':S},['name','base_commit','expected_head','note']),ref('Commit'),True)}
 paths['/papers/{paper_id}/merges/']={'get':operation('List merge reviews with derived open/stale/merged/cancelled status'),'post':operation('Create a review branch pinned to source and target heads',obj({'source_branch':S,'target_branch':{'type':'string','default':'master'},'source_head':S,'target_head':S,'note':S},['source_branch','source_head','target_head','note']),ref('Commit'),True)}
-paths['/papers/{paper_id}/merges/{proposal_id}/']={'get':operation('Inspect merged draft, conflicts, decisions, discussion and stale status'),'post':operation('Save a review action; complete requires human root and current pinned heads',obj({'action':{'enum':['resolve','comment','refresh','cancel','complete']},'expected_review':S,'note':S,'payload':obj({'conflict_id':S,'choice':{'enum':['target','source','custom']},'value':S,'reason':S,'body':S}),'expected_source':S,'expected_target':S,'confirm_review':{'type':'boolean'}},['action','expected_review','note']),ref('Commit'),True)}
+paths['/papers/{paper_id}/merges/{proposal_id}/']={'get':operation('Inspect merged draft, conflicts, decisions, discussion and stale status'),'post':operation('Save a review action; complete requires root authority, delegated merges/content/publish for agents, and current pinned heads',obj({'action':{'enum':['resolve','comment','refresh','cancel','complete']},'expected_review':S,'note':S,'payload':obj({'conflict_id':S,'choice':{'enum':['target','source','custom']},'value':S,'reason':S,'body':S}),'expected_source':S,'expected_target':S,'confirm_review':{'type':'boolean'}},['action','expected_review','note']),ref('Commit'),True)}
 for name in ('branches','merges'):
     post=paths[f'/papers/{{paper_id}}/{name}/']['post'];post['responses']['201']=post['responses'].pop('200')
 paths['/papers/{paper_id}/members/']={'get':operation('Human owner lists paper memberships'),'post':operation('Human owner grants an existing account editor/reviewer membership',obj({'username':S,'role':{'enum':['editor','reviewer']}},['username','role']))}
@@ -143,7 +143,7 @@ SCHEMA['components']['schemas']['Export']['properties']['discussions'] = obj({'s
 paths['/papers/{paper_id}/discussions/'] = {
  'parameters':[{'in':'path','name':'paper_id','required':True,'schema':UUID}],
  'get':operation('Read live database discussions attached to the selected commit or its ancestors. Query branch and optional commit. Resolved/deleted entries remain available for filtering and audit.',result=ref('DiscussionState')),
- 'post':operation('Any paper participant may comment/reply/resolve on any branch including master; only human root deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.',obj({'branch':S,'commit_id':S,'command':{'type':'object'}},['branch','commit_id','command']),ref('DiscussionWrite'),True),
+ 'post':operation('Any paper participant may comment/reply/resolve on any branch including master; only root or a root agent granted deletions deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.',obj({'branch':S,'commit_id':S,'command':{'type':'object'}},['branch','commit_id','command']),ref('DiscussionWrite'),True),
 }
 paths['/papers/{paper_id}/discussions/']['get']['parameters'] = [
  {'in':'query','name':'branch','schema':{'type':'string','default':'master'}},
@@ -187,7 +187,7 @@ for route in ('changes','edit','experiments','manuscript'):
     paths[f'/papers/{{paper_id}}/{route}/']['post']['responses']['409']={
      'description':'On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. review_url is a same-origin human website link, requiring login and paper access. No content head advance. Other stale/invalid-retry errors may omit conflict_review and review_url.',
      'content':{'application/json':{'schema':obj({'detail':S,'conflict_review':UUID,'review_url':S},['detail'])}}}
-paths['/conflicts/']={'get':operation('Human owner inbox across all accessible papers/branches. Only pending reviews the signed-in human can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Agents cannot access this endpoint.',
+paths['/conflicts/']={'get':operation('Owner inbox across all accessible papers/branches. Agents require conflicts permission. Only pending reviews the caller can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Normal paper scopes and owner rights still apply.',
     result=obj({'count':{'type':'integer'},'items':{'type':'array','items':ref('ContentConflict')}},['count','items']))}
 
 
@@ -196,3 +196,38 @@ SCHEMA['components']['schemas']['Section'] = obj({'id':UUID,'title':S,'descripti
  'paper_link':{'oneOf':[{'type':'null'},obj({'page':{'type':'integer','minimum':1,'maximum':10000},'manuscript_sha256':S,'commit_id':S},['page','manuscript_sha256','commit_id'])]}},['id','title','position'])
 SCHEMA['components']['schemas']['State']['properties']['tabs'] = {'type':'object','additionalProperties':ref('Section')}
 paths['/papers/{paper_id}/changes/']['post']['summary'] += ' Section commands: tab creates/edits manual titles and optional paper page links; tab_order lists every active section; tab_remove removes navigation without deleting experiments/comments; tab_experiments replaces membership in that section without duplicating experiments. Section updates obey ordinary branch ownership and preserve full commit snapshots. Up to 40 active and 400 retained sections.'
+
+# 0.18: every connector uses the same API and current delegation checks.
+SCHEMA['info']['version'] = '0.18.0'
+SCHEMA['info']['description'] = '''Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes together. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights.'''
+from .agent_permissions import CAPABILITIES, LEVELS
+permissions_schema = {'type':'object','additionalProperties':False,'properties':{k:{'enum':list(LEVELS),'description':v[0],'default':v[1]} for k,v in CAPABILITIES.items()}}
+paths['/capabilities/']={'get':operation('Discover authenticated actor, effective delegated capabilities and privilege ceiling')}
+paths['/agents/{agent_id}/permissions/']={'get':operation('Human owner reads per-agent grants'),'patch':operation('Human owner saves per-agent grants; agents cannot grant themselves authority',obj({'permissions':permissions_schema},['permissions']))}
+paths['/staging/']={'get':operation('Accessible paper proposals; mine=1 filters owner; closed=1 includes published/closed')}
+paths['/papers/{paper_id}/staging/']={
+ 'get':operation('List proposals on a paper, optionally filtered by branch'),
+ 'post':operation('Create unpublished workspace at exact branch head; review mode cannot be relaxed',obj({'title':S,'branch':S,'expected_head':S,'review_first':{'type':'boolean','default':True}},['title','branch','expected_head']),write=True),
+}
+staged_commands = [*commands, command('paper',{'document':ref('ManuscriptSource'),'description':S},['document']), command('manuscript',{'pdf_base64':S,'name':S},['pdf_base64'])]
+# Only content commands are accepted; discussion mutations use independent endpoints.
+staged_commands = [c for c in staged_commands if c['properties']['type']['const'] not in ('comment','resolve')]
+import copy as _copy
+staged_commands = _copy.deepcopy(staged_commands)
+next(c for c in staged_commands if c['properties']['type']['const']=='experiment')['properties']['uploads']=SCHEMA['components']['schemas']['ExperimentEdit']['properties']['uploads']
+SCHEMA['components']['schemas']['StagingCommand']={'oneOf':staged_commands}
+staging_action=obj({'action':{'enum':['save','run','refresh','resolve','submit','request_changes','reject','publish']},'expected_revision':{'type':'integer','minimum':1},'commands':{'type':'array','minItems':1,'maxItems':100,'items':ref('StagingCommand')},'title':S,'run':obj({'id':UUID,'status':{'enum':['planned','running','completed','failed','cancelled']},**{k:S for k in ['title','command','environment','parameters','job_id','location','summary']}},['id','status']),'conflict_id':S,'choice':{'enum':['current','incoming','custom']},'value':S,'note':S,'expected_head':S,'confirmed':{'type':'boolean'}},['action','expected_revision'])
+paths['/papers/{paper_id}/staging/{proposal_id}/']={'get':operation('Read draft, rendered evidence, diff, revision comments and conflicts; revision=N reads a retained historical snapshot'), 'post':operation('Save or review a pinned proposal revision; publish requires current head, note and explicit confirmation',staging_action,write=True)}
+paths['/papers/{paper_id}/staging/{proposal_id}/comments/']={'post':operation('All paper participants can discuss a retained draft revision; no branch commit',obj({'revision':{'type':'integer'},'body':S},['revision','body']),write=True)}
+paths['/papers/{paper_id}/staging/{proposal_id}/preview/']={'post':operation('Compile combined proposal and return pdf_base64, without publication',obj({'expected_revision':{'type':'integer'}},['expected_revision']))}
+paths['/papers/{paper_id}/staging/{proposal_id}/credential/']={'post':operation('Authorized agent obtains a seven-day maximum credential restricted to this open review task; plaintext returned once',obj({}))}
+paths['/papers/{paper_id}/staging/{proposal_id}/artifacts/{digest}/']={'get':operation('Read file retained in this proposal; revision=N pins historical file membership')}
+paths['/approvals/']={'get':operation('Human owner lists administrative/comment action requests; agents see only their own')}
+paths['/approvals/{approval_id}/']={'get':operation('Read exact redacted request and action status'),'post':operation('Human owner approves or rejects an exact unexpired request',obj({'action':{'enum':['approve','reject']}},['action']))}
+for path, methods in paths.items():
+ for method, op in methods.items():
+  if method in ('post','patch','delete'):
+   op.setdefault('parameters',[]).append({'in':'header','name':'X-Papertrail-Approval','required':False,'schema':UUID,'description':'For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead.'})
+for op in paths['/account/preferences/'].values():
+ op.pop('security',None)
+paths['/papers/{paper_id}/manuscript/']['post'].setdefault('requestBody',{}).setdefault('content',{})['application/json']={'schema':obj({'branch':S,'expected_head':S,'note':S,'name':S,'pdf_base64':S},['expected_head','note','pdf_base64'])}

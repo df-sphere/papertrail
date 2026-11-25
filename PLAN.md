@@ -1,5 +1,57 @@
 # Paper platform plan
 
+## 2026-11-25 — Requested MCP/staging source milestone — 0.18.0
+
+Purpose: record the completed, user-reviewed agent integration and loading fix.
+
+- [x] Review source scope and recorded backend, MCP, frontend and live validation.
+- [x] Include implementation, migrations, tests, schema, documentation and history.
+- [x] Exclude user-owned instructions/notes, temporary launcher and private runtime.
+
+Title: Add authenticated MCP tools and shared review staging. Parent8031ad2.
+User explicitly requests the source commit; no source push or preview restart.
+
+## 2026-11-25 — Staging loading recovery — 0.18.0 follow-up completed
+
+Purpose: avoid indefinite Working after creating or opening a proposal.
+
+- [x] Confirm reported proposal saved and opens without content changes.
+- [x] Retain creation response, bound requests and preserve IDs for safe retries.
+- [x] Test stalled/lost responses (11 unit files,11 browser workflows/build), activate frontend and verify saved proposal unchanged.
+
+## 2026-11-25 — Meeting preview isolation — 0.17.0
+
+Purpose: keep the last working website available while0.18 is unfinished.
+
+- [x] Preserve source8031ad2 and current served assets in .runtime/meeting-0.17.
+- [x] Add run-meeting.sh using existing saved runtime and port8766.
+- [x] Validate stable source and restart managed preview from the snapshot.
+- [x] Verify Alice/root login, served assets, section navigation and unchanged retained content; no console errors.
+- [x] Hold0.18 activation during the meeting; user later cancelled it and resumed work.
+
+
+## 2026-11-25 — Authenticated MCP and staging workflow — 0.18.0 completed
+
+Purpose: let humans and authenticated agents stage experiments, sections and paper
+changes together, review exact revisions, and publish according to saved grants.
+
+- [x] Agree coherent review package, per-agent permissions and prompt review rules.
+- [x] User authorizes implementation with “yes, continue”.
+- [x] Implement staging models/APIs, revision comments and atomic publication.
+- [x] Run first20 focused staging/branch tests, including retry recovery.
+- [x] Finish permission enforcement, scoped task credentials and delegated actions.
+- [x] Connect shared website staging and per-agent permission controls.
+- [x] Add MCP connector, discovery, documentation and protocol tests.
+- [x] Implement recommended local stdio connector and external compute run reports.
+      Remote HTTP/OAuth clients and service-managed execution remain future work.
+- [x] Validate full234 backend +36 final checks,4 MCP,10 unit files,10 browser workflows, build/migrations.
+- [x] Back up/migrate and activate preview; Alice/root live checks and preservation pass.
+
+User cancelled the meeting and explicitly resumed work; validation and activation completed.
+Live0.18.0 runs from root source on gnr-1:8766; migrations0010–0013 applied.
+Backup and39 retained files verified. No source commit or research execution requested. Existing agents keep current research
+rights; new administrative delegation is disabled until explicitly configured.
+
 ## 2026-11-25 — Requested section tree source milestone — 0.17.0
 
 Purpose: record the completed section tree after user review.

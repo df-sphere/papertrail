@@ -42,17 +42,26 @@ def exception_handler(error, context):
     return drf_exception_handler(error, context)
 
 
-def human_only(request):
+def human_only(request, capability=None):
     if isinstance(request.auth, Agent):
-        raise PermissionDenied('This operation requires a human account')
+        if capability is None:
+            raise PermissionDenied('This operation requires a human account')
+        from .agent_permissions import require
+        require(request, capability)
 
 
-def require_root(request):
-    if not attribution(request).get('deletion_admin'):
-        raise PermissionDenied('This operation requires the human root account')
+def require_root(request, capability='papers'):
+    if request.user.username != 'root' or not request.user.is_superuser:
+        raise PermissionDenied('This operation requires the root account or its authorized agent')
+    from .agent_permissions import require
+    require(request, capability)
 
 
 def protect_branch(request, branch, archive=None, content=True):
+    if content:
+        from .agent_permissions import require
+        require(request, 'content')
+        require(request, 'publish')
     branch = branch_name(branch)
     if branch == 'master':
         from .branch_policy import can_write_master
@@ -78,8 +87,11 @@ def access(request, paper_id, edit=False, owner=False):
         raise NotFound('Paper not found')
     if edit and membership.role not in ('owner', 'editor'):
         raise PermissionDenied('Editing requires an editor or owner role')
-    if owner and (membership.role != 'owner' or isinstance(request.auth, Agent)):
-        raise PermissionDenied('Only a human paper owner can manage membership')
+    if owner:
+        if membership.role != 'owner':
+            raise PermissionDenied('Only a paper owner can manage membership')
+        from .agent_permissions import require
+        require(request, 'collaborators')
     archive = Archive(paper_id)
     archive.database_discussions = True
     return archive
@@ -171,7 +183,7 @@ def logout_view(request):
 @api_view(['PATCH'])
 @transaction.atomic
 def account_view(request):
-    human_only(request)
+    human_only(request, 'account')
     user = request.user
     if not user.check_password(str(request.data.get('current_password', ''))):
         raise PermissionDenied('Current password required')
@@ -191,7 +203,7 @@ def account_view(request):
 @api_view(['GET', 'PATCH', 'POST'])
 def preferences_view(request):
     from .preferences import read_preferences, save_preferences
-    human_only(request)
+    human_only(request, 'account')
     values = (read_preferences(request.user) if request.method == 'GET' else
               save_preferences(request.user, request.data, import_only=request.method == 'POST'))
     return Response(values, headers={'Cache-Control': 'no-store'})
@@ -199,7 +211,7 @@ def preferences_view(request):
 
 @api_view(['GET', 'POST'])
 def ssh_keys_view(request):
-    require_root(request)
+    require_root(request, 'repositories')
     from .models import RepositorySSHKey
     from .ssh_keys import generate_key, public_metadata
     if request.method == 'POST':
@@ -211,7 +223,7 @@ def ssh_keys_view(request):
 
 @api_view(['POST'])
 def repository_connection_view(request):
-    require_root(request)
+    require_root(request, 'repositories')
     from .ssh_keys import test_connection
     if set(request.data) - {'git_url', 'ssh_key_id'}:
         raise ArchiveError('Provide the repository git_url and optional ssh_key_id.')
@@ -220,7 +232,7 @@ def repository_connection_view(request):
 
 @api_view(['GET', 'POST'])
 def agents_view(request):
-    human_only(request)
+    human_only(request, 'agents')
     if request.method == 'POST':
         if set(request.data) - {'name', 'paper_ids', 'never_expires'}:
             raise ArchiveError('Provide name, paper_ids and optional never_expires only.')
@@ -237,6 +249,13 @@ def agents_view(request):
         for p in papers:
             access(request, p)
         agent, token = issue_agent(request.user, name, papers, never_expires=never_expires)
+        if isinstance(request.auth, Agent):
+            from .agent_permissions import effective
+            agent.parent = request.auth
+            agent.permissions = {**effective(request.auth), 'agents': 'disabled'}
+            if request.auth.expires_at and (agent.expires_at is None or agent.expires_at > request.auth.expires_at):
+                agent.expires_at = request.auth.expires_at
+            agent.save()
         return Response({'id': str(agent.id), 'name': name, 'token': token, 'expires_at': agent.expires_at},
                         status=201, headers={'Cache-Control': 'private, no-store'})
     owned = Agent.objects.filter(owner=request.user)
@@ -252,7 +271,7 @@ def agents_view(request):
 
 @api_view(['POST'])
 def revoke_agent(request, agent_id):
-    human_only(request)
+    human_only(request, 'agents')
     owned = Agent.objects.filter(id=agent_id, owner=request.user)
     if not owned.exists():
         raise NotFound()
@@ -262,8 +281,8 @@ def revoke_agent(request, agent_id):
 
 @api_view(['POST'])
 def users_view(request):
-    """Only the human root can provision an ordinary human account."""
-    require_root(request)
+    """Provision an ordinary account, bounded by root's delegated authority."""
+    require_root(request, 'users')
     if set(request.data) - {'username', 'name', 'password'}:
         raise ArchiveError('Provide username, name and password only.')
     username = text_value(request.data.get('username'), 150)
@@ -367,6 +386,8 @@ def compare_view(request, paper_id):
 def branches_view(request, paper_id):
     archive = access(request, paper_id, edit=request.method == 'POST')
     if request.method == 'POST':
+        from .agent_permissions import require
+        require(request, 'branches')
         expected, key, note = envelope(request)
         return Response(accept_record(archive.fork(request.data.get('name'), request.data.get('base_commit'), request.data.get('from_branch', 'master'), expected, attribution(request), note, key)), status=201)
     from .branch_policy import branch_creator, can_edit_branch
@@ -382,8 +403,8 @@ def branches_view(request, paper_id):
 
 @api_view(['GET'])
 def upstream_view(request, paper_id):
-    require_root(request)
-    access(request, paper_id, owner=True)
+    require_root(request, 'repositories')
+    access(request, paper_id)
     from .upstream import configuration
     return Response(configuration(paper_id))
 
@@ -394,6 +415,8 @@ def merges_view(request, paper_id):
     reviews = MergeReview(archive)
     if request.method == 'GET':
         return Response(reviews.list())
+    from .agent_permissions import require
+    require(request, 'branches')
     result = reviews.create(request.data.get('source_branch'), request.data.get('target_branch', 'master'), request.data.get('source_head'), request.data.get('target_head'), attribution(request), text_value(request.data.get('note'), 1000), request.headers.get('Idempotency-Key', ''))
     return Response(accept_record(result), status=201)
 
@@ -403,10 +426,28 @@ def merge_view(request, paper_id, proposal_id):
     action = request.data.get('action') if request.method == 'POST' else None
     archive = access(request, paper_id, edit=request.method == 'POST' and action != 'comment')
     if action == 'complete':
-        require_root(request)
+        require_root(request, 'merges')
+        from .agent_permissions import require
+        require(request, 'content')
+        require(request, 'publish')
     reviews = MergeReview(archive)
     if request.method == 'GET':
         return Response(reviews.detail(proposal_id))
+    from .agent_permissions import require
+    if action != 'complete':
+        require(request, 'comments' if action == 'comment' else 'branches')
+        if action == 'resolve' and isinstance(request.auth, Agent):
+            require(request, 'merges')
+    if isinstance(request.auth, Agent) and action in ('resolve', 'complete'):
+        # Merge permission must not bypass a separately disabled deletion grant,
+        # including when another reviewer already saved the deletion choice.
+        conflicts = reviews.detail(proposal_id)['conflicts']
+        payload = request.data.get('payload') or {}
+        if not isinstance(payload, dict):
+            raise ArchiveError('Expected a structured review payload')
+        chosen = payload.get('conflict_id')
+        if any(c['root_required'] and (action == 'complete' or c['id'] == chosen) for c in conflicts):
+            require_root(request, 'deletions')
     actor, note, key = attribution(request), text_value(request.data.get('note'), 1000), request.headers.get('Idempotency-Key', '')
     if action == 'comment':
         from .discussions import write, read
@@ -442,6 +483,8 @@ def change_view(request, paper_id):
     if is_discussion_change(command):
         return discussion_write_response(request, paper_id, command, request.data.get('expected_head'))
     archive = access(request, paper_id, edit=True)
+    if command.get('type') == 'delete':
+        require_root(request, 'deletions')
     branch = protect_branch(request, request.data.get('branch', 'master'), archive, content=not is_discussion_change(command))
     expected, request_id, note = envelope(request)
     from .comments import resolve_recipient
@@ -451,6 +494,10 @@ def change_view(request, paper_id):
 
 
 def discussion_write_response(request, paper_id, command, commit):
+    from .agent_permissions import require
+    require(request, 'comments')
+    if isinstance(command, dict) and command.get('type') == 'delete':
+        require_root(request, 'deletions')
     from .discussions import read, write
     archive = access(request, paper_id)
     branch = request.data.get('branch', 'master')
@@ -474,7 +521,7 @@ def conflict_inbox_view(request):
     """Pending decisions belonging to this human across their accessible papers."""
     from .conflicts import describe, can_resolve
     from .models import ContentConflict
-    human_only(request)
+    human_only(request, 'conflicts')
     removed = PaperUpstream.objects.filter(removed_at__isnull=False).values('paper_id')
     memberships = Membership.objects.filter(user=request.user, role__in=('owner', 'editor')).exclude(paper_id__in=removed)
     # Snapshot reviews before archives, as in the paper-specific list. Read each
@@ -525,6 +572,11 @@ def conflict_view(request,paper_id,review_id):
     archive=access(request,paper_id,edit=request.method=='POST')
     if request.method=='GET':
         return Response(describe(archive,get_review(archive,review_id),attribution(request)),headers={'Cache-Control':'private, no-store'})
+    from .agent_permissions import require
+    require(request, 'conflicts')
+    require(request, 'content')
+    if request.data.get('action') == 'complete':
+        require(request, 'publish')
     result,record=update(archive,review_id,attribution(request),request.data,request.headers.get('Idempotency-Key',''))
     if record: accept_record(record)
     return Response(result)
@@ -565,6 +617,11 @@ def manuscript_view(request, paper_id):
     archive = access(request, paper_id, edit=True)
     branch = protect_branch(request, request.data.get('branch', 'master'), archive)
     upload = request.FILES.get('file')
+    if upload is None and 'pdf_base64' in request.data:
+        from .editing import pdf_upload
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        data, artifact = pdf_upload(request.data['pdf_base64'], request.data.get('name', 'paper.pdf'))
+        upload = SimpleUploadedFile(artifact['name'], data, content_type='application/pdf')
     if not upload or upload.size > 12 * 1024 * 1024:
         raise ArchiveError('Upload a PDF no larger than 12 MB')
     data = upload.read()
@@ -611,6 +668,8 @@ def artifact_view(request, paper_id, digest):
 
 @api_view(['POST'])
 def edit_preview_view(request, paper_id):
+    from .agent_permissions import require
+    require(request, 'content', staging=True)
     archive = access(request, paper_id, edit=True)
     branch = branch_name(request.data.get('branch', 'master'))
     _, base = base_record(archive, archive.records(), branch, request.data.get('expected_head'))
@@ -628,9 +687,14 @@ def edit_preview_view(request, paper_id):
 
 @api_view(['POST'])
 def edit_paper_view(request, paper_id):
+    from .agent_permissions import require
+    require(request, 'content')
+    require(request, 'publish')
     archive = access(request, paper_id, edit=True)
     branch = branch_name(request.data.get('branch', 'master'))
     new_branch = request.data.get('new_branch')
+    if new_branch is not None:
+        require(request, 'branches')
     if new_branch is None:
         protect_branch(request, branch, archive)
     elif branch_name(new_branch) == 'master':

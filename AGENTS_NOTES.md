@@ -1,4 +1,92 @@
+SOURCE MILESTONE — 2026-11-25: user approves staging/loading behavior and requests
+commit. Title: Add authenticated MCP tools and shared review staging; parent8031ad2.
+Include0.18 implementation, migrations, tests/schema/docs/history and loading fix.
+Exclude user's AGENTS.md/pending_paper.txt, temporary run-meeting.sh and all ignored
+runtime artifacts. Validation retained:234+36 backend,4 MCP,11 unit files,11 browser
+workflows/build/live checks. No code changes since tests. Commit-only, no push.
+Earlier uncommitted notes below precede this milestone; preview remains0.18 on8766.
+
+LATEST FOLLOW-UP — 2026-11-25: staging Working report handled. Server had saved
+proposal40ff3493-99a8-422a-9bd3-dc8fe1b44299 on testing; read-only live open succeeds.
+Staging now renders creation response directly, bounds load/create requests with
+20s AbortController deadlines and preserves creation IDs/body for safe retry.
+11 unit files +11 browser workflows/build pass, including withheld response/retry
+without duplicate proposals. Updated frontend is live (index-DvYZr1Ek.js). No
+backend/migration/restart or content edits; live proposal remains draft revision1.
+Original user's network delay not reproduced. User should refresh/open saved draft.
+No source commit. See SUMMARY and staging-loading-live.json.
+
+CURRENT — 2026-11-25: 0.18 COMPLETE and live on gnr-1:8766 from root source.
+Use ./run.sh -start/-stop. Meeting cancelled; old pause below is historical only.
+Implemented stdio MCP, per-agent grants, exact approvals, child/task credentials,
+shared staging with human/agent edits, immutable revisions/comments/evidence,
+PDF/source review and atomic publication. Auth/membership/branch checks preserved.
+Full234 backend +36 focused checks,4 MCP,10 unit files,10 browser workflows pass.
+Final non-root new-proposal selector bug fixed and tested; final assets active.
+Live Alice/root controls/assets/defaults and unchanged content verified. Backup
+accounts-pre-0.18-20261125T191836Z.sqlite3; migrations0010–0013 applied; old DB
+values and39 common files preserved. Reports in test-results/validation-0.18.json.
+No source commit/push or research jobs. Baseline8031ad2. Exclude user-owned
+AGENTS.md/pending_paper.txt and temporary run-meeting.sh from any future commit.
+MCP optional SDK is in .runtime/mcp-venv; README gives portable .mcp-venv install.
+No external client registration or real token issuance done. Service-managed jobs,
+remote HTTP/OAuth remain future work. Paper page links bind starting manuscript.
+Tests use separate LaTeX locks with read-only shared compiler assets.
+
+Historical meeting notes (superseded by completed activation above):
+
+PAUSED BY USER — 2026-11-25: stop development/testing until user says meeting is
+over. Stable0.17 preview runs from .runtime/meeting-0.17 with original runtime,
+port8766 and successful live verification. Do not stop/restart/change it. Preserve
+all0.18 work. Last staging browser run passed first3 checks; exact Source format
+label lookup times out although screenshot shows the editor. Before more compiler
+tests, isolate the test compile.lock from the original live LaTeX installation.
+No0.18 live migration, source commit or stash. Resume only on explicit user signal.
+
+MEETING OVERRIDE — 2026-11-25: preview now launched from pinned8031ad2 in
+paper_platform/.runtime/meeting-0.17, same .runtime/preview database/content.
+Use ./run-meeting.sh -start/-stop for this stable instance. Root ./run.sh -stop
+stops the same tmux session, but its next start uses unfinished source. No0.18
+migrations applied. Do not activate0.18 during the user's meeting. Continue new
+feature checks only against isolated runtimes. Live Alice/root verification passed; assets/content checks and no console errors.
+
+# Current implementation handoff
+
+- 2026-11-25: user authorized0.18 implementation. Staging models/APIs implemented;
+  first20 focused tests pass. No live migration/restart yet. Client/runner questions
+  pending. Continue permission enforcement, website and MCP, then full validation.
+  Do not treat older brainstorm-only notes below as the current authorization.
+
 # Continuation notes
+
+- 2026-11-25 per-agent settings clarification: user endorses delegation, asks
+  for capability checkboxes and confirms prompt can request review/direct completion,
+  staging experiment results plus paper diff. Recommend DB-backed three-state
+  permissions Disabled/Requires approval/Allowed. Explicit review prompt tightens
+  direct permission; a prompt cannot relax mandatory review. Staging previews
+  experiment evidence/assignments and optional source diff/current-proposed PDFs.
+  No implementation yet; capability defaults/client/runner choices remain open.
+
+- 2026-11-25 STAGING FOLLOW-UP: user approves staging experiments and manuscript
+  together when review-first, asks whether Unassigned is redundant/personal staging
+  organization, and asks to elaborate administrative delegation. Recommend two axes:
+  uncommitted proposal versus committed content, and linked versus unlinked section.
+  Keep Unassigned automatic; no staging->Unassigned->section mandatory pipeline.
+  My staging is owned-proposal filter, not an inferred privacy restriction. Explain
+  research permissions versus explicit admin grants/approvals; root's agents already
+  edit master but current admin/user/credential operations remain human-only. No
+  implementation; remaining proposals need decisions. Updated R04/PLAN/VERSIONS.
+
+- 2026-11-25 MCP/STAGING BRAINSTORM, proposed0.18: user wants authenticated MCP,
+  every human task available to agents, and review URL/site staging when requested.
+  No implementation yet. R04 now records proposed shared human/agent task+proposal,
+  local compute near data, selected evidence plus paper/section changes, exact
+  version/head approval and compile/conflict/sync checks. Need agreement on bundle
+  vs paper-only review and whether root-agent parity includes current human-only
+  administration/credentials. Then choose clients/auth transport and runner scope.
+  Checked official2026-07-28 MCP authorization: HTTP OAuth vs local process
+  environment credentials; don't claim current custom token is universally compatible.
+  Baseline8031ad2, live0.17 unchanged. Preserve user's AGENTS.md/pending_paper.txt.
 
 - 2026-11-25 SOURCE MILESTONE requested for 0.17: Add paper-linked experiment
   section tree; parent eca44bc. Implementation/tests/schema/docs reviewed against

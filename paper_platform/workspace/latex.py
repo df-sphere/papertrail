@@ -12,7 +12,7 @@ from django.conf import settings
 from .archive import ArchiveError
 from .source_mapping import read_source_pages
 
-ROOT = Path(settings.BASE_DIR) / '.runtime' / 'latex'
+ROOT = Path(os.environ.get('PAPER_LATEX_ROOT', Path(settings.BASE_DIR) / '.runtime' / 'latex'))
 LIMITS = {'wall_seconds': 20, 'cpu_seconds': 10, 'memory_mb': 768, 'file_mb': 12, 'total_mb': 48}
 
 

@@ -475,7 +475,8 @@ def apply_change(state, command, actor, experiment_number=1, comment_recipient=N
         state['artifacts'][artifact['sha256']] = artifact
         state['manuscript'] = artifact
     elif kind == 'delete':
-        if actor['kind'] != 'human' or not actor.get('deletion_admin'):
+        from .auth import root_authorized
+        if not root_authorized(actor):
             raise ArchiveError('Only the application root account may delete records')
         collection = {'comment': 'threads', 'experiment': 'experiments'}.get(command.get('kind'))
         if not collection:

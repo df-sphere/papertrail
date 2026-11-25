@@ -40,6 +40,9 @@ import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
 import { ConflictReviews } from "./Conflicts";
 import { ConflictInbox } from "./ConflictInbox";
+import { StagingTools } from "./Staging";
+import { AgentPermissions } from "./AgentPermissions";
+import { AgentApprovals } from "./AgentApprovals";
 import { CreateUserForm } from "./Users";
 import {
   conflictLocation,
@@ -147,6 +150,7 @@ async function api<T>(
   method = "GET",
   body?: unknown,
   key?: string,
+  options?: { signal?: AbortSignal },
 ): Promise<T> {
   const headers: Record<string, string> = { "X-CSRFToken": csrf };
   if (key) headers["Idempotency-Key"] = key;
@@ -157,6 +161,7 @@ async function api<T>(
     credentials: "same-origin",
     headers,
     body: body ? (form ? body : JSON.stringify(body)) : undefined,
+    signal: options?.signal,
   });
   const result = await response.json().catch(() => ({
     detail: `Request failed (${response.status}). Refresh your session and retry.`,
@@ -1558,6 +1563,55 @@ function App() {
             Workspace <span className="slash">/</span> {tabLabel}
           </span>
           <div className="inline">
+            <AgentApprovals
+              key={"approvals-" + session.user.username}
+              request={api}
+              blocked={
+                busy || !!modal || editing || comparing || !!activeConflict
+              }
+            />
+            <StagingTools
+              key={"staging-" + session.user.username}
+              request={api}
+              paperId={paperId}
+              branch={branch}
+              branches={branches}
+              blocked={
+                busy || !!modal || editing || comparing || !!activeConflict
+              }
+              autoCompile={preferences.values.autoCompile}
+              setAutoCompile={(value) =>
+                void preferences.update("autoCompile", value)
+              }
+              preferenceSaving={preferences.saving}
+              renderPdf={(url) => (
+                <Pdf
+                  url={url}
+                  preservePage
+                  darkMode={darkMode}
+                  originalColors={originalPaperColors}
+                  setOriginalColors={setOriginalPaperColors}
+                  preferenceSaving={preferences.saving}
+                />
+              )}
+              pageCount={async (url) => {
+                const task = pdfjs.getDocument({ url });
+                const pdf = await task.promise;
+                try {
+                  return pdf.numPages;
+                } finally {
+                  await task.destroy();
+                }
+              }}
+              published={async (id, destination) => {
+                setPaperId(id);
+                setBranch(destination);
+                setSelected("");
+                setTab("Paper");
+                await load(id, "", destination);
+                await list();
+              }}
+            />
             <ConflictInbox
               key={session.user.username}
               request={api}
@@ -2662,6 +2716,7 @@ function Account({
                   : "Revoked · date not recorded"}
             </small>
           </div>
+          {a.active && <AgentPermissions id={a.id} request={api} />}
           {a.active && (
             <button
               onClick={() =>

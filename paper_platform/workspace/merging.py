@@ -32,7 +32,7 @@ def merge_states(base, target, source, resolutions=None):
         conflicts.append(item)
         if not choice:
             return t if t is not MISSING else s
-        if root and not (choice['actor']['kind'] == 'human' and choice['actor'].get('deletion_admin')):
+        if root and not ((choice['actor']['kind'] == 'human' and choice['actor'].get('deletion_admin')) or choice.get('root_delegated')):
             raise ArchiveError('Deletion decisions require the human root account')
         if choice['choice'] == 'target':
             selected = t
@@ -252,9 +252,10 @@ class MergeReview:
                 conflict = next((c for c in conflicts if c['id'] == payload.get('conflict_id')), None)
                 if not conflict:
                     raise ArchiveError('Conflict does not exist')
-                if conflict['root_required'] and not (actor['kind'] == 'human' and actor.get('deletion_admin')):
+                from .auth import root_authorized
+                if conflict['root_required'] and not root_authorized(actor, 'merges'):
                     raise ArchiveError('Only human root can resolve deletion or resurrection conflicts')
-                p['resolutions'][conflict['id']] = {'choice': payload.get('choice'), 'value': payload.get('value'), 'reason': text_value(payload.get('reason'), 1000), 'actor': actor, 'at': timestamp()}
+                p['resolutions'][conflict['id']] = {'choice': payload.get('choice'), 'value': payload.get('value'), 'reason': text_value(payload.get('reason'), 1000), 'actor': actor, 'at': timestamp(), 'root_delegated': bool(root_authorized(actor, 'merges'))}
             else:
                 raise ArchiveError('Unsupported merge review action')
             state, _ = self.plan(records, p)
@@ -271,7 +272,8 @@ class MergeReview:
             old = self.archive.retry(records, request_id, actor, note, command, p['target_branch'])
             if old:
                 return old
-            if actor['kind'] != 'human' or not actor.get('deletion_admin') or confirmed is not True:
+            from .auth import root_authorized
+            if not root_authorized(actor, 'merges') or confirmed is not True:
                 raise ArchiveError('The human root account must explicitly confirm content review')
             if review['id'] != expected_review or p['source_head'] != expected_source or p['target_head'] != expected_target:
                 raise Conflict('The reviewed revision changed. Refresh the merge review.')

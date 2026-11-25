@@ -1,7 +1,19 @@
 from django.urls import path, re_path
 from workspace import views
+from workspace import staging_views, approval_views
 
 urlpatterns = [
+    path('api/approvals/', approval_views.approval_list),
+    path('api/approvals/<uuid:approval_id>/', approval_views.approval_detail),
+    path('api/capabilities/', staging_views.capabilities_view),
+    path('api/agents/<uuid:agent_id>/permissions/', staging_views.agent_permissions_view),
+    path('api/staging/', staging_views.staging_inbox_view),
+    path('api/papers/<uuid:paper_id>/staging/', staging_views.staging_list_view),
+    path('api/papers/<uuid:paper_id>/staging/<uuid:proposal_id>/', staging_views.staging_detail_view),
+    path('api/papers/<uuid:paper_id>/staging/<uuid:proposal_id>/comments/', staging_views.staging_comment_view),
+    path('api/papers/<uuid:paper_id>/staging/<uuid:proposal_id>/preview/', staging_views.staging_preview_view),
+    path('api/papers/<uuid:paper_id>/staging/<uuid:proposal_id>/credential/', staging_views.staging_credential_view),
+    path('api/papers/<uuid:paper_id>/staging/<uuid:proposal_id>/artifacts/<str:digest>/', staging_views.staging_artifact_view),
     path('api/session/', views.session_view),
     path('api/login/', views.login_view),
     path('api/logout/', views.logout_view),

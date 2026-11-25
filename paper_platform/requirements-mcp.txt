@@ -1,0 +1,2 @@
+# Optional local connector; install in a separate virtual environment.
+mcp==2.3.0

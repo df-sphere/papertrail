@@ -1,5 +1,23 @@
 # Application versions
 
+Source milestone — 2026-11-25: user-requested0.18.0 commit, titled
+Add authenticated MCP tools and shared review staging, records the completed
+implementation and loading-recovery follow-up on top of8031ad2. Earlier uncommitted
+notes precede this milestone. No source remote push requested.
+
+0.18.0 follow-up — 2026-11-25: proposal creation renders its saved response;
+load/create requests abort after20s with safe retries using the original request ID.
+11 frontend unit files and11 browser workflows/build pass; frontend activated.
+Existing live proposal opens in0.976s, unchanged draft revision1. No migration.
+
+0.18.0 — 2026-11-25: authenticated local stdio MCP, per-agent grants, exact-action
+human approvals, bounded child/task credentials, shared staging/revisions/comments,
+evidence/diffs/PDFs and atomic reviewed publication. Full234 backend +36 final
+checks,4 MCP checks,10 unit files and10 isolated browser workflows pass. Live
+Alice/root controls and served assets verified. Migrations0010–0013 activated after
+backup; all existing database values and39 retained common files preserved.
+Compute execution and remote HTTP/OAuth remain separate work. No source commit.
+
 Source milestone — 2026-11-25: user-requested 0.17.0 commit, titled
 Add paper-linked experiment section tree, records the completed implementation,
 tests, schema and documentation on top of eca44bc. Earlier uncommitted notes

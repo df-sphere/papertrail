@@ -193,7 +193,7 @@ class ConflictTests(RuntimeMixin, TestCase):
         record=result.json();self.assertEqual(record['actor']['kind'],'agent')
         self.assertFalse(record['actor']['deletion_admin'])
         eid=next(iter(record['state']['experiments']))
-        self.assertEqual(self.change(self.root_agent_client,{'type':'delete','kind':'experiment','id':eid,'reason':'No'},record['id']).status_code,400)
+        self.assertEqual(self.change(self.root_agent_client,{'type':'delete','kind':'experiment','id':eid,'reason':'No'},record['id']).status_code,403)
         self.assertEqual(self.root_agent_client.get('/api/account/ssh-keys/').status_code,403)
         self.assertEqual(self.change(self.agent_client,{'type':'metadata','title':'No'},record['id']).status_code,403)
         self.root_agent.paper_ids=[];self.root_agent.save()

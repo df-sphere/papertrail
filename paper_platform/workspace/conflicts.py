@@ -220,7 +220,8 @@ def get_review(archive, identity):
 
 
 def can_resolve(archive, records, review, actor):
-    return (actor.get('kind')=='human' and getattr(actor,'content_editor',True)
+    from .auth import delegated
+    return ((actor.get('kind')=='human' or delegated(actor, 'conflicts')) and getattr(actor,'content_editor',True)
             and owner_id(actor)==review.owner_id and can_edit_branch(records,review.branch,actor))
 
 

@@ -32,3 +32,14 @@ test("normal entry has no review; partial, duplicate and malformed identifiers a
     assert.throws(() => readConflictLink(search), /invalid/);
   }
 });
+
+test("staging links coexist with conflict navigation without losing the paper", () => {
+  const paper = "11111111-1111-4111-8111-111111111111";
+  const id = "22222222-2222-4222-8222-222222222222";
+  const url = `http://localhost/?paper=${paper}&staging=${id}`;
+  assert.equal(readConflictLink(new URL(url).search), null);
+  assert.equal(conflictLocation(url, null), `/?paper=${paper}&staging=${id}`);
+  const replaced = new URL(conflictLocation(url, {paper_id: paper, id}), "http://localhost");
+  assert.equal(replaced.searchParams.has("staging"), false);
+  assert.deepEqual(readConflictLink(replaced.search), {paper_id: paper, id});
+});

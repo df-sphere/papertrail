@@ -35,6 +35,16 @@ class RuntimeMixin:
         super().setUp()
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        # Share only immutable compiler assets; tests must never hold the live
+        # service's compile lock or write to its LaTeX installation.
+        from . import latex
+        test_latex = Path(self.temp.name) / 'latex'
+        test_latex.mkdir()
+        for name in ('bin', 'cache'):
+            (test_latex / name).symlink_to(latex.ROOT / name)
+        compiler_root = patch.object(latex, 'ROOT', test_latex)
+        compiler_root.start()
+        self.addCleanup(compiler_root.stop)
         self.override = override_settings(ARCHIVE_ROOT=Path(self.temp.name)/'common', PRIVATE_ROOT=Path(self.temp.name)/'private')
         self.override.enable()
         self.addCleanup(self.override.disable)

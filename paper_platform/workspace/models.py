@@ -28,6 +28,8 @@ class Agent(models.Model):
     expires_at = models.DateTimeField(null=True)
     revoked_at = models.DateTimeField(null=True, default=None, editable=False)
     paper_ids = models.JSONField(default=list)
+    permissions = models.JSONField(default=dict)
+    parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='children')
 
 
 class LoginAttempt(models.Model):
@@ -123,3 +125,91 @@ class ContentConflict(models.Model):
     class Meta:
         ordering = ['created_at', 'id']
         constraints = [models.UniqueConstraint(fields=['paper_id', 'request_id'], name='content_conflict_request_unique')]
+
+
+class StagingProposal(models.Model):
+    """An unpublished workspace, owned by a human and editable by their agents."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    branch = models.CharField(max_length=200)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    actor = models.JSONField()
+    title = models.CharField(max_length=240)
+    base_commit = models.CharField(max_length=64)
+    target_commit = models.CharField(max_length=64)
+    state = models.JSONField()
+    resolutions = models.JSONField(default=dict)
+    runs = models.JSONField(default=list)
+    review_required = models.BooleanField(default=True)
+    status = models.CharField(max_length=24, default='draft')
+    revision = models.PositiveIntegerField(default=1)
+    result_commit = models.CharField(max_length=64, default='', blank=True)
+    request_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['paper_id', 'request_id'], name='staging_request_unique')]
+
+
+class StagingRevision(models.Model):
+    """Retain the exact draft each save, review and comment refers to."""
+    proposal = models.ForeignKey(StagingProposal, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField()
+    actor = models.JSONField()
+    action = models.CharField(max_length=24)
+    snapshot = models.JSONField()
+    request_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['revision']
+        constraints = [
+            models.UniqueConstraint(fields=['proposal', 'revision'], name='staging_revision_unique'),
+            models.UniqueConstraint(fields=['proposal', 'request_id'], name='staging_action_unique'),
+        ]
+
+
+class StagingComment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    proposal = models.ForeignKey(StagingProposal, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField()
+    actor = models.JSONField()
+    body = models.TextField()
+    request_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['proposal', 'request_id'], name='staging_comment_unique')]
+
+
+class StagingCredential(models.Model):
+    agent = models.ForeignKey(Agent, on_delete=models.CASCADE)
+    proposal = models.ForeignKey(StagingProposal, on_delete=models.CASCADE)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class AgentApproval(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    capability = models.CharField(max_length=30)
+    method = models.CharField(max_length=12)
+    path = models.CharField(max_length=1000)
+    request_hash = models.CharField(max_length=64)
+    display = models.JSONField()
+    status = models.CharField(max_length=24, default='pending')
+    response = models.JSONField(null=True)
+    response_status = models.PositiveIntegerField(null=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']

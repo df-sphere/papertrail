@@ -1,3 +1,4 @@
+import { useEvidenceUrl } from "./ArtifactContext";
 import React, { useState } from "react";
 import { ArrowDown, ArrowUp, Download, Pencil, Plus, X } from "lucide-react";
 import { ChartFigure } from "./ChartFigure";
@@ -6,7 +7,6 @@ import { emptyTable, tableStatus, downloadCSV } from "./tables";
 import { EvidencePreview } from "./EvidencePreview";
 import {
   emptyReproduction,
-  evidenceUrl,
   moveItem,
   type Evidence,
   type EvidenceFile,
@@ -760,6 +760,7 @@ export function EvidenceView({
   toggle: (id: string) => void;
   supportingScripts: React.ReactNode;
 }) {
+  const evidenceUrl = useEvidenceUrl();
   return (
     <div className="experiment-evidence">
       {evidence.subsections.map((section, index) => (

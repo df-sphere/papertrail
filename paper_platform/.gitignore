@@ -1,4 +1,5 @@
 .venv/
+.mcp-venv/
 .runtime/
 __pycache__/
 *.pyc

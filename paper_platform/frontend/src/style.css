@@ -2859,3 +2859,118 @@ a.reproduction-file {
     order: 3;
   }
 }
+
+/* Shared unpublished human/agent workspace. */
+.staging-dialog {
+  width: min(1240px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid var(--border, #dce3e7);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+.staging-dialog::backdrop {
+  background: #15232c88;
+}
+.staging-dialog > header {
+  position: sticky;
+  top: -28px;
+  padding: 14px 0;
+  background: inherit;
+  z-index: 3;
+}
+.staging-dialog .card {
+  margin: 18px 0;
+  padding: 20px;
+}
+.staging-dialog .inline,
+.staging-dialog .editor-actions {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.staging-dialog pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 420px;
+  overflow: auto;
+}
+.staging-diff {
+  background: #f3f6f7;
+  padding: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.staging-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 20px;
+  align-items: start;
+  margin: 16px 0;
+}
+.staging-columns > * {
+  min-width: 0;
+}
+.staging-columns .pdf-reader {
+  min-width: 0;
+}
+.staging-dialog .staging-source {
+  min-height: 480px;
+  font:
+    13px/1.65 ui-monospace,
+    monospace;
+  tab-size: 2;
+}
+.staging-dialog code {
+  overflow-wrap: anywhere;
+}
+.staging-item,
+.staging-create {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.staging-item {
+  padding: 10px 0;
+}
+.staging-comment {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #ddd);
+}
+.staging-comment p {
+  white-space: pre-wrap;
+}
+.agent-row {
+  flex-wrap: wrap;
+}
+.agent-permissions form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.agent-permissions form > p {
+  grid-column: 1 / -1;
+}
+.agent-permissions label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.agent-permissions:has(form) {
+  width: 100%;
+  order: 2;
+}
+[data-theme="dark"] .staging-dialog {
+  background: #252d36;
+  color: #e5ebf0;
+  border-color: #47515e;
+}
+[data-theme="dark"] .staging-diff {
+  background: #1d242d;
+  color: #e0e7ef;
+}

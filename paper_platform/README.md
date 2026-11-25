@@ -1,7 +1,140 @@
-# Papertrail — local paper collaboration, 0.17.0
+# Papertrail — local paper collaboration, 0.18.0
 
-Version 0.17 adds the experiment section tree, manual section titles, saved paper
-page links, shared experiment assignments and section removal that preserves data.
+Version 0.18 adds authenticated agent tools, per-agent permissions and shared
+staging for unpublished experiments, sections and manuscript changes.
+
+### Agents and staging
+
+Open **Staging** in the top toolbar. **My staging** filters proposals owned by your
+account; turn it off to see proposals on papers you can access. A proposal belongs
+to one paper, branch and starting commit. Humans and their authorized agents can
+edit the same proposal. Other paper participants can view its evidence and leave
+comments attached to a retained proposal revision.
+
+The review page shows proposed experiment charts/tables and reproduction files,
+section assignments, a source/workspace diff, compiled paper previews, reported
+experiment runs and revision history. Use **Edit staged paper**, **Add experiment**
+or **Add section** to change the package. Saving creates a database draft revision;
+it does not change the content branch. Invalid LaTeX can be saved as a draft, but
+**Validate for review** and **Approve and commit** require successful compilation.
+A PDF without saved source needs its LaTeX source pasted into the staging editor.
+
+Creating a proposal opens the saved draft immediately. Loading and creation requests
+time out after 20 seconds if the connection stalls. Retrying creation in the same
+form uses the original request identifier, so a lost response does not duplicate
+a saved proposal. After reloading the page, check the staging list for the saved
+proposal before creating another.
+
+The human branch owner approves the exact proposal revision and current target
+head. Root approves master proposals. An edit invalidates readiness; an advanced
+branch requires **Refresh comparison**, conflict choices and another review.
+Approval creates one commit containing the paper, experiments, sections and files,
+then uses the ordinary push/retry/status workflow. Staging review comments stay in
+the database, with their revision references. Published branch discussions also
+remain in the database, as before.
+
+Unassigned experiments are committed experiments without an active section link.
+Staging is unpublished work. An experiment already assigned in a proposal publishes
+directly into its section; no intermediate Unassigned step is required. Section
+page links bind to the proposal's starting manuscript, preserving the existing
+version-specific link rule. A link to newly written paper pages can be added after
+publication; section titles and experiment assignments can be staged together now.
+
+Under **Account & agents → Your agents → Permissions**, choose **Disabled**,
+**Requires approval**, or **Allowed** for each capability. Existing agents retain
+research permissions; administration, deletion and conflict decisions start disabled.
+Your current paper memberships and branch rights bound every grant. Content and
+publication marked Requires approval use staging. Administrative, branch and
+published-comment actions return a link under **Agent approvals**, where the human
+owner reviews an exact request; the agent retries that request once after approval.
+Passwords, tokens and file bytes are redacted from approval records. Failed or
+uncertain administrative execution is not automatically repeated.
+
+A prompt requesting **review first** starts a restricted task even when the agent
+normally may publish. The connector uses a task credential that can edit only that
+proposal; it cannot publish, edit another branch or approve its own work. Task
+credentials expire within seven days and are also revoked by expiration/revocation
+of their parent agent token. A direct task can finish and commit only if its saved
+permissions allow it. Agents cannot change their own grants. Delegated child agents
+remain bounded by their parent's permissions, scope, expiration and revocation.
+
+### Connect a terminal agent through MCP
+
+MCP means **Model Context Protocol**, the interface through which an agent discovers
+and calls tools. The first connector is a local process using standard input/output
+(stdio), authenticated to the existing service with a scoped agent token. It uses
+the [official Python SDK](https://github.com/modelcontextprotocol/python-sdk).
+This is not a remote HTTP/OAuth MCP endpoint.
+
+Install its optional dependencies separately from the service environment:
+
+```bash
+python3 -m venv paper_platform/.mcp-venv
+paper_platform/.mcp-venv/bin/pip install -r paper_platform/requirements-mcp.txt
+```
+
+Create an agent token on the website, then configure your MCP client to launch the
+following command with these environment variables (adapt the client-specific
+configuration format and use absolute paths):
+
+```json
+{
+  "mcpServers": {
+    "papertrail": {
+      "command": "/path/to/paper_rnd/paper_platform/.mcp-venv/bin/python",
+      "args": ["/path/to/paper_rnd/paper_platform/mcp_server.py"],
+      "env": {
+        "PAPER_API_URL": "http://127.0.0.1:8766",
+        "PAPER_API_TOKEN": "<your scoped agent token>"
+      }
+    }
+  }
+}
+```
+
+Keep the token in your client's secret/environment configuration, outside source
+control. Run the connector where the agent runs. `127.0.0.1:8766` can be the local
+service or an SSH tunnel to it; non-loopback URLs require HTTPS. The API client
+rejects redirects and arbitrary destination URLs. Tokens never appear in tool
+arguments or the connector's standard output. A child token explicitly created
+through an authorized credential-management operation is returned once to its
+requesting caller, following the existing token-issuance workflow.
+
+Available tools:
+
+- `papertrail_overview`: identity, effective permissions, paper access and workflow.
+- `papertrail_api_schema`: operation bodies, validation rules and API routes.
+- `papertrail_request`: any documented API operation, with normal server permissions.
+- `papertrail_start_task`: a new proposal and authenticated website review link.
+- `papertrail_resume_task`: resume a retained task, or release a completed task context.
+- `papertrail_stage`: batch paper, experiment, section and task changes into a draft.
+- `papertrail_task_action`: report runs, submit, refresh, resolve or publish when allowed.
+
+Use a stable UUID `request_id` for each mutation and retain it across retries of
+that exact request. Do not assume a timeout means the operation failed; inspect
+its proposal/branch/action status. After mandatory review, the human publishes on
+the website and the agent checks the resulting commit. A connection with an active
+review task remains restricted until that task is published or closed. Independent
+parallel tasks can use separate connector processes. The owner’s general agent
+token remains an account-level credential; do not give it to a review-only executor
+when only a task credential is needed.
+
+### Running experiments near the data
+
+The MCP connection supplies Papertrail access, not CPUs or data access. Run training
+through the agent's existing terminal, cluster or scheduler tools where the TB-scale
+data lives. Report real job IDs, status, commands, environment, parameters, locations
+and results using the proposal's `run` action. No experiment scripts are executed
+by the service. Upload selected figures/tables, their scripts and small reproduction
+inputs; reference large inputs by location and checksum. Failed/incomplete runs
+remain visible. Server-managed job submission and remote OAuth clients are separate
+future work, not enabled by this release.
+
+Back up both the account database and the common file store. Git content branches
+do not contain unpublished proposals, their comments, grants or approval records.
+Existing content records and discussion history are preserved by migrations 0010–0013.
+Tests may set `PAPER_LATEX_ROOT` to a separate compiler installation/lock directory;
+the default remains `.runtime/latex`. Compiler assets are mounted read-only.
 
 ### Experiment sections
 
@@ -180,8 +313,8 @@ For a private repository, use the built-in SSH setup:
 Reopening the form or retrying generation for the same URL reuses its key.
 **Account & agents → Papers → SSH repository keys** lists public keys and lets
 root copy them or retest access later. Changing the URL or authentication choice
-requires another connection test. Only human root can generate/list/test keys;
-agent accounts, including root's agents, cannot access those endpoints.
+requires another connection test. Root can generate/list/test keys. Root's agents
+can use these operations only with an explicit repositories grant or approval.
 
 Private Ed25519 keys stay under `private/ssh_keys/<key UUID>/identity`, outside
 paper repositories. Key directories have permission 0700 and private files 0600.
@@ -333,7 +466,7 @@ an embedded PDF scripting manager.
 - Manuscript editing with a PDF preview, existing/new branch selection, and a
   separate required commit-comment step when editing is finished.
 - Root-only discussion/experiment tombstones; original content remains in
-  retained snapshots. An agent owned by root cannot delete content.
+  retained snapshots. A root-owned agent requires an explicit deletions grant.
 
 The interface polls content activity every ten seconds and offers **Load latest**
 when new work arrives. Discussions refresh independently every three seconds;
@@ -731,9 +864,9 @@ Actual authors remain individually named. Root does not override another human's
 working branch. Imported foreign branches still require a local fork; matching
 account identifiers do not grant ownership.
 
-Root and root's authorized agents may append content to `master`. Only human
-root retains deletion, account/repository/SSH-key administration and explicit
-cross-branch merge completion. All authorized paper participants can comment on
+Root and root's authorized agents may append content to `master`. Root may
+explicitly delegate deletion, repository/SSH-key administration and merge completion
+through per-agent permissions. Administrative grants start disabled. All authorized paper participants can comment on
 any branch, including master, independently of these content permissions.
 
 The server serializes content publication under one lock per paper. Database
@@ -759,7 +892,8 @@ before navigating to another review. Failed checks show unavailable status rathe
 than a misleading zero, with a retry control. Completed/discarded reviews leave
 the pending list while their links remain readable to paper participants.
 
-The human branch owner (root for master) resolves the review:
+The human branch owner (root for master), or an agent explicitly granted conflict
+resolution within that owner's rights, resolves the review:
 
 1. Compare the starting, current and incoming values, one conflict at a time.
 2. Keep current, use incoming, or edit combined text where supported. Each choice
@@ -778,7 +912,8 @@ A further content commit makes the review stale: **Refresh comparison** compares
 against the new head and clears earlier choices for review. Closing the dialog
 keeps the draft and decisions. **Close without publishing** marks it discarded
 while retaining the original submission for recovery. Agents and other paper
-participants can inspect reviews; only the human owner makes final decisions.
+participants can inspect reviews; decisions require the owner or an explicitly
+authorized agent. Mandatory staging review still requires the human owner.
 The accepted history is never rebased or replaced. The resolved commit records
 original incoming attribution, reviewer and decisions; its parent is the current
 branch head. It uses the ordinary outgoing Git synchronization queue.
@@ -791,7 +926,7 @@ and synchronized normally. The original saved incoming state remains in the loca
 database, including after completion. Migration `0008_shared_branch_conflicts`
 adds this storage without rewriting existing paper commits or comments.
 
-The human-only `/conflicts/` API returns `{count, items}` with owner-filtered
+The owner-scoped `/conflicts/` API (agents require conflicts permission) returns `{count, items}` with owner-filtered
 pending summaries, including `paper_id`, `paper_title` and `review_url`.
 The API also exposes `/papers/{paper_id}/conflicts/`, review detail/actions at
 `conflicts/{review_id}/`, `preview/`, and `artifacts/{digest}/`. Actions require an
@@ -827,12 +962,14 @@ Independent edits to different fields combine automatically. Database discussion
 are excluded from content merging. Concurrent PDF changes and changes
 to measurement arrays require selecting one complete version; the merge does not
 synthesize PDF bytes or numerical results. Content deletion or resurrection
-differences require a human root decision, including one-sided deletion. Discussion
+differences require root authority, including one-sided deletion. Root agents need
+explicit merge and deletion authority. Discussion
 replies and status changes retain their independent database history.
 
 Merge proposals live on managed `review/` branches. They are provisional and can
 only be updated through review actions. Editors and agents can prepare reviews;
-reviewers can discuss them; final completion requires human root. Completed
+reviewers can discuss them; final completion requires root or an explicitly
+authorized root agent with current merge/content/publication grants. Completed
 merges retain three parents: the previous target, the source, and the saved review.
 The graph shows these connections, and **Pending** includes open or stale reviews
 targeting the selected branch. Experimental results still require scientific
@@ -850,8 +987,8 @@ Choose **30 days** (the default) or **Never expires** under Token expiration.
 The API accepts `never_expires: true`; a null `expires_at` means no automatic
 expiration. Revocation or disabling the human owner blocks
 subsequent requests. Changing the owner's password revokes all owned agents.
-Agents inherit the owner's current paper role and cannot manage accounts or
-memberships. They do not receive filesystem or cluster access from a token.
+Agents inherit the owner's current paper role; account and membership management
+require explicit grants or exact-action human approval. They do not receive filesystem or cluster access from a token.
 
 Your agents lists every unrevoked token, including expired tokens, followed by
 at most the three most recently revoked. Older records remain in the database.
@@ -860,12 +997,15 @@ record the time for newly revoked tokens. Legacy revoked tokens have unknown
 dates, sort after dated revocations, and use a stable identifier to break ties.
 Migration0009 preserves existing expiry dates, hashes, ownership and scopes.
 
-Only the human **root** account can create users through **Account & agents →
+The **root** account can create users through **Account & agents →
 Users → Create a user** or `POST /api/users/`. Supply a unique username, optional
 display name and initial password meeting the existing password rules. New users
 are ordinary accounts; add them to papers through **Add a collaborator**. Other
-humans and all agents, including root-owned agents, cannot create human accounts.
+humans cannot create human accounts. Root-owned agents require an explicit users
+grant or exact-action approval.
 Each human can create/revoke their own agents within their current paper access.
+An agent granted credential management can create bounded child agents; children
+cannot exceed the parent's rights or outlive its expiration/revocation.
 
 The website and agents use the same API. The server derives author identity
 from authentication; a caller cannot choose an author name. Historical labels
@@ -918,7 +1058,7 @@ No commit note is required for discussion writes. `resolve` and root-only `delet
 may supply `expected_version` from the thread to reject stale status changes.
 
 Include `"branch": "draft/analysis"` in a change envelope to publish there; omit
-it to select `master`, where all agent writes are rejected. Use the working
+it to select `master`, which only root and authorized root agents may edit. Use the working
 branch's current commit as `expected_head`.
 Agents can also prepare branches and merge reviews:
 

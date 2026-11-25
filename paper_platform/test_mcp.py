@@ -1,0 +1,47 @@
+"""Connector and official SDK protocol tests; no real user credentials or jobs."""
+import unittest
+from unittest.mock import Mock
+from uuid import uuid4
+from mcp import Client
+from mcp_server import Service, create_server
+
+
+class ConnectorTests(unittest.TestCase):
+    def test_only_fixed_https_or_loopback_origins(self):
+        for value in ('http://example.com', 'https://user:secret@example.com', 'https://example.com/path', 'https://example.com?token=x'):
+            with self.assertRaises(ValueError): Service(value, 'synthetic-test-token')
+        self.assertEqual(Service('https://example.com', 'synthetic-test-token').url,'https://example.com')
+
+    def test_path_and_mutation_retry_identifiers_are_validated_before_network(self):
+        client=Service('http://127.0.0.1:8766','synthetic-test-token');client.opener=Mock()
+        for path in ('https://other.invalid/', '//other.invalid/', '../secret', 'papers/%2e%2e/', 'papers/../../', 'papers/\\other/'):
+            with self.assertRaises(ValueError):client.request(path)
+        with self.assertRaises(ValueError):client.request('papers/','POST',{})
+        client.opener.open.assert_not_called()
+
+    def test_review_task_cannot_be_replaced_by_another_task(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.task={'paper':str(uuid4()),'id':str(uuid4()),'token':'synthetic-task-token'}
+        with self.assertRaises(ValueError):service.begin_task(str(uuid4()),'Other','master','abc',False,str(uuid4()))
+        with self.assertRaises(ValueError):service.resume_task(str(uuid4()),str(uuid4()))
+
+
+class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_official_client_discovers_tools_resources_and_calls_typed_tool(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.request=Mock(return_value={'ok':True,'status':200,'data':{'synthetic':True}})
+        async with Client(create_server(service), mode="legacy", read_timeout_seconds=15) as client:
+            tools=await client.list_tools()
+            names={tool.name for tool in tools.tools}
+            self.assertIn('papertrail_stage',names);self.assertIn('papertrail_start_task',names)
+            resources=await client.list_resources()
+            self.assertTrue(any(str(r.uri)=='papertrail://workflow' for r in resources.resources))
+            result=await client.call_tool('papertrail_request',{'path':'papers/'})
+            self.assertFalse(result.is_error,result)
+            self.assertIsInstance(result.structured_content,dict)
+            service.request.assert_called_once_with('papers/','GET',None,None,None)
+            invalid=await client.call_tool('papertrail_stage',{'paper_id':'not-a-uuid'})
+            self.assertTrue(invalid.is_error)
+
+
+if __name__=='__main__':unittest.main()

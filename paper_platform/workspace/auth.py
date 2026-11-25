@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.db.models import Q
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from .models import Agent
+from .models import Agent, StagingCredential
 
 
 class AgentAuthentication(BaseAuthentication):
@@ -22,6 +22,14 @@ class AgentAuthentication(BaseAuthentication):
         agent = Agent.objects.select_related('owner').filter(
             unexpired_tokens(), token_hash=digest, active=True, owner__is_active=True).first()
         if not agent:
+            credential = StagingCredential.objects.select_related('agent__owner', 'proposal').filter(
+                token_hash=digest, expires_at__gt=timezone.now(), agent__active=True,
+                agent__owner__is_active=True).first()
+            if credential and (credential.agent.expires_at is None or credential.agent.expires_at > timezone.now()):
+                agent = credential.agent
+                request.staging_credential = credential
+        from .agent_permissions import active_chain
+        if not agent or not active_chain(agent):
             raise AuthenticationFailed('Invalid, expired or revoked agent credential')
         return agent.owner, agent
 
@@ -55,6 +63,17 @@ def attribution(request):
         values = {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'name': agent.name, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
     else:
         values = {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'username': user.username, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}
-    return AttributedActor(values, getattr(request, '_unclaimed_branches', ()),
+    result = AttributedActor(values, getattr(request, '_unclaimed_branches', ()),
                            master_writer=user.username == 'root' and user.is_superuser,
                            content_editor=getattr(request, '_paper_editor', True))
+    result.delegated_capabilities = getattr(request, '_delegated_capabilities', set())
+    return result
+
+
+def delegated(actor, capability):
+    return capability in getattr(actor, 'delegated_capabilities', ())
+
+
+def root_authorized(actor, capability='deletions'):
+    return (actor.get('kind') == 'human' and actor.get('deletion_admin')) or (
+        getattr(actor, 'master_writer', False) and delegated(actor, capability))

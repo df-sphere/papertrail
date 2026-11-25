@@ -1,3 +1,200 @@
+2026-11-25 — Requested source milestone — 0.18.0
+User reviews staging/loading fix, says it looks great, and explicitly requests a
+commit. Record authenticated MCP tools, per-agent delegation and exact approvals,
+shared staged paper/experiment/section review, migrations0010–0013, scoped task/
+child credentials and safe loading/creation retries, plus tests/schema/docs/history.
+Title: Add authenticated MCP tools and shared review staging. Parent8031ad2.
+Validation already passed:234 full backend +36 focused checks,4 MCP checks,
+11 frontend unit files,11 browser workflows, build/migrations/Django checks and
+live verification. No code changes since validation; diff whitespace check passes.
+Exclude user's AGENTS.md and pending_paper.txt, temporary run-meeting.sh, and all
+ignored runtime/build/credential files. Existing preview and user data unchanged.
+Commit-only request; no source push. Earlier uncommitted notes below are historical.
+
+2026-11-25 — Staging loading recovery tested and activated — 0.18.0 follow-up
+Creation now renders its complete returned draft immediately. Loading/creation
+requests abort after20s with an actionable error and unlocked controls. Same-form
+retry retains exact request/body to recover an uncertain save without duplicates;
+definitive4xx rejection allows a fresh head check. Other mutation deadlines unchanged.
+All11 frontend unit files, TypeScript/build and11 isolated browser workflows pass,
+including a real saved proposal with deliberately withheld response, timeout/abort,
+retry with the same key and exactly one retained proposal. Unit tests cover late
+success/rejection and abort signals. No backend changes or new migrations.
+Activate frontend assets only (index-DvYZr1Ek.js), no service restart. Read-only live
+check opens user's existing testing proposal in0.976s, still draft revision1, with
+no console errors or content writes. Original client delay was not reproduced;
+bounded waiting and safe recovery now handle stalled/lost responses. Reports:
+paper_platform/test-results/{staging-loading-live.json,staging-browser-summary.json}.
+User can refresh and open existing proposal40ff3493-99a8-422a-9bd3-dc8fe1b44299;
+no need to create another. No source commit/push. Existing authorization preserved.
+
+2026-11-25 — Investigate staging stuck on Working — 0.18.0 follow-up
+User reports New proposal remains on Working. Live logs/DB confirm one proposal
+40ff3493-99a8-422a-9bd3-dc8fe1b44299 saved on testing (revision1); read-only browser
+opens it in1.26s without errors or writes. Original client delay not reproduced;
+load/create requests had no timeout and creation discarded its successful response
+before another GET. Implement immediate response rendering,20s aborting deadlines,
+visible recovery and retained creation request/body for safe uncertain-save retry.
+Explicit4xx rejection clears retry so changed-head retries fetch a fresh head.
+Add timeout/late-result unit coverage and browser lost-response regression. Build
+and final checks underway; live frontend not yet updated. No database/content edits,
+source commit or source push. User asked whether still stuck through async question.
+
+2026-11-25 — Authenticated MCP and shared staging activated — 0.18.0 complete
+User resumed work after cancelling meeting. Activate migrations0010–0013 and
+validated frontend on existing gnr-1:8766 from root source; normal ./run.sh now
+manages it. Backup accounts-pre-0.18-20261125T191836Z.sqlite3 (0600). All existing
+DB values and39 retained common files preserved; SQLite integrity passes. Initial
+preservation guard rolled back because Django added permission/content-type rows;
+corrected check allows those new rows while comparing all pre-existing values.
+Live Alice/root checks pass: served assets, staging, approvals, saved agent defaults,
+existing experiment navigation and retained content; no content writes/console errors.
+Live inspection also found owned-branch selector retaining master internally; fix
+selection and add actual non-root proposal-creation browser regression. Final10
+isolated browser workflows pass (including full MCP research/review publication).
+Full234 backend +36 final focused checks (one additional deletion-grant regression),
+4 MCP protocol checks,10 frontend unit files, build, migrations and Django checks
+pass. Reports: paper_platform/test-results/{staging-browser-summary.json,
+live-staging-preservation.json,live-staging-0.18.json,validation-0.18.json}.
+Staging toolbar and Account & agents -> Permissions are ready. MCP stdio setup in
+paper_platform/README.md; optional SDK installed locally in .runtime/mcp-venv.
+No real training/cluster jobs or new live sample proposals. Compute stays in existing
+agent tools; remote HTTP/OAuth and service-managed execution remain future work.
+Section page links still bind the proposal's starting paper; new pages can be linked
+after publication. Shared comments remain independent database events.
+No source commit or source push. Baseline8031ad2; preserve user-owned AGENTS.md and
+pending_paper.txt. run-meeting.sh is a temporary untracked rollback helper, not
+release source; its pinned0.17 snapshot is no longer the active server.
+
+2026-11-25 — MCP/staging validation complete; preparing activation — 0.18.0
+Implement authenticated stdio MCP, saved per-agent grants, exact administrative
+approvals, bounded child/task credentials, shared staged experiments/sections/paper,
+revision comments/history/diffs/PDFs and one-commit human approval. Preserve default
+research grants and branch ownership; require explicit administrative delegation.
+Validation: full234 backend tests plus36 final staging/merge/permission checks pass;
+4 official-client MCP checks,10 frontend unit files,9 isolated browser workflows,
+TypeScript/build and migration consistency pass. Browser covers actual MCP-to-site
+review, charts, human sections/experiments, LaTeX error correction, atomic publish,
+permissions/approvals and mobile dark mode. Separate test compiler locks from live.
+Recheck deletion grants when resolving/completing delegated deletion merges; add
+revocation regression. Fix standalone staging branch sync and mobile hash wrapping.
+No research jobs or live data changes yet. Next back up accounts, apply0010–0013,
+activate validated assets on existing8766 and verify retained data/live controls.
+No source commit/push requested. Baseline8031ad2; preserve user-owned files.
+
+2026-11-25 — Resume approved MCP/staging work — 0.18.0 in progress
+User cancels meeting and authorizes continuation. Resume final isolated tests and
+validated activation; preserve stable 0.17 until checks pass. Fix explicit source
+editor labels and isolate browser compiler lock using PAPER_LATEX_ROOT with shared
+read-only compiler/cache. No content changes, source commit or research jobs.
+Next finish browser coverage, full backend checks, docs and preview migration.
+
+2026-11-25 — Development paused at user request for meeting — 0.18.0 unfinished
+User explicitly asks to stop until meeting is over. Stop feature work/testing;
+leave stable pinned0.17 preview running on gnr-1:8766. No new source deployment,
+migration, stash or commit. Stable Alice/root UI verification already passed.
+Latest isolated staging browser run passed MCP package/self-publication denial,
+review link/rendering and participant comments, then timed out selecting Source
+format by exact label. Screenshot shows editor is rendered; inspect accessible
+selector before changing behavior. Source work and staged0.18 assets retained.
+No test/build process intentionally left running. Resume only on user's signal.
+Before resuming test compilation, isolate its compile lock/cache references from
+the live demo: both versions currently refer to the original LaTeX cache/lock.
+Outstanding: finish browser and MCP workflows, final backend/schema checks,
+documentation status cleanup, then coordinate activation after the meeting.
+Restart stable demo with ./run-meeting.sh -start/-stop; root ./run.sh -start would
+use unfinished source if the managed process were stopped. Do not change live.
+
+2026-11-25 — Meeting website verified ready — 0.17.0
+Pinned8031ad2 preview is running on gnr-1:8766. Live browser checks pass for Alice
+and root: login, served asset equality, experiment tree, title/page controls, owner
+restrictions and retained file hashes; no content writes or console errors. Report
+paper_platform/test-results/live-sections-0.17.json. User informed ready, same SSH
+tunnel, restart using ./run-meeting.sh. No stash or source commit. Keep0.18 tests
+isolated and do not deploy during meeting. Existing runtime/content is unchanged.
+
+2026-11-25 — Preserve and run stable meeting demo — 0.17.0 / 0.18.0 in progress
+User has a meeting in five minutes and asks whether to use current work or isolate
+it. Recommend stable release; retain unfinished0.18 changes. Export8031ad2 source
+into paper_platform/.runtime/meeting-0.17, copy currently served0.17 assets, link
+existing preview runtime/venv/LaTeX cache, and create ./run-meeting.sh -start/-stop.
+Stable Django check passes. Existing listener worked but lazy schema import showed
+0.18 metadata, so restart managed preview from pinned0.17 source for isolation.
+No migration, stash, checkout, content reset or source commit. Same saved papers,
+accounts and port8766; stable live browser verification underway. Do not deploy0.18
+or replace served assets during the meeting. Next finish isolated0.18 tests after
+meeting readiness is confirmed; latest integration passes MCP staging/denial, then
+hits a browser test expecting img when example charts are PDF canvases.
+
+2026-11-25 — Agent tools and review UI integrated; validation underway — 0.18.0
+Add local stdio MCP connector using official SDK2.3.0 in isolated mcp-venv, scoped
+review credentials, exact-action human approvals, attenuated child agents, website
+staging/permission/approval controls, revision previews and protected evidence.
+Unpublished PDF upload and retained revision/file reads use existing validation.
+User explicitly reapproves testing after accidental rejection; continue work.
+Full backend231 run found one old expected400 now403 permission assertion; updated.
+Focused41 checks then pass with real LaTeX outside sandbox; MCP4 protocol checks
+pass outside sandbox (thread callbacks stall inside it). Frontend staged build
+passes; final browser/protocol integration and docs/migration/live checks remain.
+Fix staging/conflict deep-link interference and use keyed approval hashes so no
+password-derived raw digest is stored. No live changes, jobs or source commit.
+Baseline8031ad2; preserve user-owned AGENTS.md/pending_paper.txt. Next browser tests,
+final validation, backup/migration and activate approved preview update.
+
+2026-11-25 — Begin approved agent staging implementation — 0.18.0 in progress
+User says yes, continue after confirming permissions and complete-package review.
+Implement DB permissions, immutable proposal revisions/review comments, run reports,
+atomic publication and authenticated staging APIs. Branch ownership, exact revision/
+head checks, compilation and file-first retry recovery enforced. New migration0010
+is generated, not applied live.20 focused staging/branch tests pass. Website/MCP,
+full delegated admin checks and end-to-end validation remain in progress. Asked
+which client transport/runner to prioritize; replies pending. No live restart,
+source commit/push or research jobs. Baseline8031ad2; preserve user-owned files.
+
+2026-11-25 — Clarify per-agent controls, prompt review and staged previews — proposed 0.18.0
+User endorses delegation and asks about per-agent preference checkboxes, choosing
+review/direct completion in a prompt, and seeing staged results plus manuscript
+diff. Record concrete proposal: DB-backed Disabled/Requires approval/Allowed
+capabilities under each agent; review prompt tightens permission, direct completion
+only within delegated rights and validation, never overriding mandatory review.
+Staging includes experiment evidence, section assignments, source diff and compiled
+PDF comparison when paper edits exist. Full coherent review package remains agreed.
+Update R04/PLAN/VERSIONS/notes; exact capability defaults and clients/runner remain
+open. Documentation only, no application changes/tests/commit. Baseline8031ad2.
+
+2026-11-25 — Clarify staging versus unassigned and administrative delegation — proposed 0.18.0
+User approves recommended review-first package: experiments and paper staged and
+published together. Requests examples for retaining Unassigned, per-user staging
+organization, and elaboration of agent administration. Reread guidance/history.
+Record approved package boundary. Propose Unassigned as committed experiments
+with no active section; staging remains unpublished proposals. Personal staging
+is an owner-filtered view, not a new private-content decision. Linked experiments
+publish directly to sections; unlinked useful engineering experiments may be
+retained/assigned later, and removed section membership may leave one unassigned.
+Explain existing root-agent master access versus current human-only admin actions;
+propose separate explicit administrative grants with human approval by default,
+no self-escalation/self-approval or credential disclosure. Those grants, Unassigned
+label/organization and client/runner scope remain undecided. Update agent_pending,
+PLAN/VERSIONS/notes only. No application/runtime edits, tests or source commit.
+Baseline8031ad2/0.17.0. Next agree remaining workflow/authority details.
+
+2026-11-25 — Authenticated MCP and review staging brainstorm — proposed 0.18.0
+User requests authenticated MCP with human-task parity and review-before-publish
+staging links, explicitly asking to brainstorm experiment/section/paper workflow
+first. Read guidance/references, existing API auth/branch policies and R04/R08/R09.
+Current app has agent tokens/diff/conflict handling but no MCP/general runner or
+saved staging workspace. Propose versioned human/agent task+proposal, enforced
+review-only credentials, execution near data, selected reproducibility evidence,
+paper/experiment/section diffs, DB review comments and exact-version human approval.
+Final compile/availability validation, branch update review and existing commit/
+push status retained. Recommend coherent atomic publication; R09 reconciliation
+and full root-agent administrative parity remain explicit decisions, not changes.
+Check official MCP2026-07-28 authorization reference; remote OAuth and local
+process credentials differ. Record proposal/open decisions in agent_pending R04,
+PLAN, VERSIONS and notes. No application edits, jobs, migrations, live changes,
+tests or source commit. Baseline8031ad2/0.17.0. Next agree review boundary and
+permissions, then clients/runner and concrete implementation scope.
+
 2026-11-25 — Requested experiment section tree source milestone — 0.17.0
 User confirms the section/linking workflow looks good and requests a commit.
 Reread guidance/reference/history; review implementation, tests, schema and docs.

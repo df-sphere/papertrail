@@ -215,7 +215,8 @@ def write(archive, branch, commit, command, actor, request_id):
                 thread['resolved'] = command['resolved']
                 thread['resolution'] = {'value': command['resolved'], 'actor': dict(actor), 'at': now, 'commit_id': record['id']}
             else:
-                if command.get('kind') != 'comment' or actor.get('kind') != 'human' or not actor.get('deletion_admin'):
+                from .auth import root_authorized
+                if command.get('kind') != 'comment' or not root_authorized(actor):
                     from .branch_policy import BranchPermissionDenied
                     raise BranchPermissionDenied('Only human root can delete a discussion.')
                 thread['deleted'] = {'actor': dict(actor), 'at': now, 'reason': text_value(command.get('reason'), 1000), 'commit_id': record['id']}

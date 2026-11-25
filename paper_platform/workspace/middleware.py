@@ -24,6 +24,8 @@ class JSONRequestMiddleware:
             except (ValueError, UnicodeError):
                 return JsonResponse({'detail': 'Expected a JSON object with finite numbers'}, status=400)
         response = self.get_response(request)
+        from .approvals import finish
+        finish(request, response)
         response['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         response['Referrer-Policy'] = 'same-origin'
         if request.path.startswith('/api/'):

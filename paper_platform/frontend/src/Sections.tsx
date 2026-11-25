@@ -143,6 +143,7 @@ export function ExperimentTree({
 
 export function SectionForm({
   tab,
+  staging = false,
   base,
   paperId,
   manuscript,
@@ -151,6 +152,7 @@ export function SectionForm({
   close,
 }: {
   tab?: SectionTab;
+  staging?: boolean;
   base: string;
   paperId: string;
   manuscript?: string;
@@ -334,18 +336,20 @@ export function SectionForm({
           </>
         )}
       </fieldset>
-      <label>
-        Commit comment
-        <input
-          name="note"
-          required
-          maxLength={1000}
-          defaultValue={
-            tab ? "Updated experiment section" : "Created experiment section"
-          }
-          disabled={busy}
-        />
-      </label>
+      {!staging && (
+        <label>
+          Commit comment
+          <input
+            name="note"
+            required
+            maxLength={1000}
+            defaultValue={
+              tab ? "Updated experiment section" : "Created experiment section"
+            }
+            disabled={busy}
+          />
+        </label>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -355,8 +359,9 @@ export function SectionForm({
         {busy ? "Saving…" : "Save section"}
       </button>
       <small>
-        Section details, paper links and experiment assignments are saved in
-        this branch’s commit history.
+        {staging
+          ? "Section details stay in the proposal until it is approved and committed."
+          : "Section details, paper links and experiment assignments are saved in this branch’s commit history."}
       </small>
     </form>
   );

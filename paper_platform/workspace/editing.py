@@ -144,3 +144,20 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
             retain(archive, records, head, parent, state, actor, note, request_id, command)
         metadata = {'fork': {'base_commit': base['id'], 'from_branch': branch, 'source_head': head['id']}} if new_branch is not None else {}
         return archive.append(records, target, [parent['id']], state, actor, note, request_id, command, **metadata)
+
+
+def pdf_upload(encoded, name='paper.pdf'):
+    """JSON equivalent of the existing PDF upload, for agents and staging."""
+    import base64
+    from pathlib import Path
+    if not isinstance(encoded, str) or len(encoded) > 16 * 1024 * 1024:
+        raise ArchiveError('Provide a base64 PDF no larger than 12 MB.')
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ArchiveError('Invalid PDF encoding.')
+    if not data or len(data) > 12 * 1024 * 1024 or not data.startswith(b'%PDF-') or b'%%EOF' not in data[-2048:]:
+        raise ArchiveError('Invalid PDF header, trailer or size.')
+    from .archive import fingerprint, text_value
+    return data, {'sha256': fingerprint(data), 'size': len(data),
+                  'name': Path(text_value(name, 200)).name, 'media_type': 'application/pdf'}

@@ -242,6 +242,118 @@ Branch ownership, 2026-11-24 — implemented and validated in 0.9.0:
   about broader agent/master permissions remain unapproved future decisions.
 
 R04. Agent integration through a documented MCP server
+Implemented, validated and active, 2026-11-25 — 0.18.0:
+Authenticated local stdio MCP connector, shared staging, immutable revisions,
+run reports, scoped review credentials, per-agent DB grants, explicit administrative
+approvals and bounded child agents. Website renders proposed evidence, sections,
+source/workspace diffs, PDFs and review comments; exact approval publishes one commit.
+Full234 backend +36 final checks,4 MCP checks,10 unit files and10 browser workflows
+pass. Use existing terminal/cluster tools
+for compute; no service-managed execution or remote HTTP/OAuth endpoint.
+Migrations0010–0013 and frontend active on gnr-1:8766; live preservation checks pass.
+Loading recovery follow-up:20s load/create deadlines, immediate saved draft display
+and safe creation retries;11 unit files/11 browser workflows pass, frontend active.
+The discussion below records the agreed design and earlier alternatives.
+Confirmed 2026-11-25: when review is requested, stage the complete coherent set
+of experiment evidence, section assignments and related paper edits together.
+Approval publishes that set together; publication does not require a paper edit
+when the task concerns experiments alone. User now authorizes implementation.
+
+User endorses per-agent delegation controls, 2026-11-25, and asks to confirm
+settings, prompt-selected review and staging output. Proposed concrete behavior:
+- Account & agents -> selected agent -> Permissions, saved in the database.
+  For each capability, use Disabled / Requires approval / Allowed rather than
+  a checkbox that cannot express the approval requirement. Owner authority bounds
+  every grant; content publication and administrative capabilities are distinct.
+- If direct publication is allowed, "review first" starts a server-enforced staged
+  task; "finish and commit without review" may run through evidence, section and
+  manuscript updates, validation, commit and push without an approval pause.
+- A prompt can request stricter review but cannot override a mandatory approval
+  policy, missing branch rights, compute access or failed validation. Publication
+  failures report actual state; successful local commits can still have push warnings.
+- Staging shows new/edited experiment results, charts/tables, scripts and reproduction
+  inputs, section assignments and, when paper changes are proposed, a Git/source
+  diff against the base commit plus current/proposed compiled PDFs. Experiments-only
+  tasks need no artificial paper edit. Authenticated review link remains in the site.
+- Implemented defaults preserve research access; administrative, deletion and
+  conflict grants start disabled. Local stdio is the initial transport.
+
+Design discussion retained below (implementation status above takes precedence):
+- Keep Unassigned as an automatic view of committed experiments with no active
+  section association; consider label "Not linked to a section". It is not an
+  approval state, a private area or a mandatory stage before section assignment.
+- Staging is unpublished work tied to a paper, target branch and starting commit.
+  Give each proposal a human owner and agent attribution, plus My staging and
+  paper-wide review views; a personal view need not mean private visibility.
+- Approving a linked experiment places it directly in its selected section.
+  Approving a deliberately unlinked experiment makes it appear in Unassigned.
+  Example: commit an accuracy experiment under Results and a data-loading
+  benchmark useful for engineering with no manuscript section. A later content
+  commit may assign the benchmark. Removing its last section also makes a retained
+  experiment unassigned. Existing committed experiments remain visible while edits
+  to them are staged; draft changes never move the original out of its branch.
+- Explain full task parity as available operations plus delegated authority.
+  Research operations obey existing owner/branch rules, including root agents on
+  master. Administrative operations include paper lifecycle, collaborator access,
+  repository configuration, users and agent/credential management within the human
+  owner's rights. User endorses per-agent delegation; exact capability coverage
+  and default approval requirements still need agreement.
+- Service-managed SSH identities can be used for authorized repository actions
+  without exposing private keys to the model. An agent cannot increase its own
+  authority or approve a task explicitly requiring human review. Administrative
+  approvals govern account/repository operations, separately from content commits.
+
+- User requests authenticated MCP and every human task available to agents, plus
+  a website staging link when a user requests review before publishing. Discuss
+  the end-to-end experiment/section/manuscript workflow before writing code.
+- Existing foundation: scoped revocable agent API tokens, human-owner attribution,
+  branch restrictions, temporary LaTeX preview, diff, content conflict review and
+  independent DB comments. MCP, durable staging and general execution are absent.
+- Recommended unit: a saved task and one versioned proposal containing selected
+  experiment outputs, scripts/reproduction inputs, section membership and related
+  manuscript changes. Humans and agents use the same underlying operations.
+- Proposed modes: Review first and Direct publish, bounded by delegated rights.
+  For Review first, register the requirement on the server and use staging-only
+  task credentials; enforce the restriction through both MCP and existing API.
+  The agent cannot approve its own proposal or relax that task's requirement.
+  An account/agent default can require review even if a client omits the prompt flag.
+- Run heavy work near the TB-scale data on the user's existing machine/cluster.
+  Save job/run IDs, code/environment/parameters/input references, progress and
+  selected outputs. Compute access and limits remain separate from MCP login;
+  an authenticated connection alone does not provide datasets or CPUs.
+- Stage small display artifacts and reproduction inputs; retain large-data
+  references/checksums/access requirements. Keep incomplete/failed runs visible
+  as such. Draft staging saves do not advance the selected content branch.
+- Tools -> Staging should list human/agent tasks and states, with an authenticated
+  shareable review URL and author/owner/base/target. Suggested states: Draft,
+  Running, Ready for review, Changes requested, Needs update, Published, Closed.
+- Review: LaTeX/title diff, before/proposed PDFs, chart/table and experiment diffs,
+  section assignments, exact run evidence, and DB comments anchored to the proposal
+  revision. All paper participants can view/comment; authorized human branch owner
+  approves publication, root for master. Human edits create another proposal version.
+- Human can request revisions, edit, reject or approve and commit. Approval binds
+  the exact reviewed proposal and target head; changed content invalidates approval.
+  A changed branch requires recomputation and review of any updated result/conflicts.
+  Compile and evidence validation gate final publication; one content commit includes
+  consistent paper/experiment/section state, then normal push/warnings/retries.
+  User confirms atomic evidence+paper publication for review-first tasks,
+  superseding R09's earlier separate-publication sequence for this workflow.
+- Keep staging metadata/revisions/comments in private DB and retained files with
+  backups; no draft Git publication assumed. Published proposal links to its final
+  commit. Git alone must not be advertised as backup of unpublished staging.
+- Prefer review of a complete coherent package initially; split independent work
+  into separate proposals rather than accepting a paper claim without its evidence.
+- Authentication design remains to be agreed with intended clients: local process
+  adapter may use existing agent credentials from its environment; remote MCP should
+  implement standard OAuth-based authorization and client compatibility tests.
+  Official auth reference checked 2026-11-25:
+  https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization
+- Open decisions: precise Unassigned label/personal staging presentation; delegated
+  administrative capability coverage and defaults (currently human-only in code);
+  first client/transport and runner scope. Complete-package review is confirmed.
+  Earlier brainstorm is superseded by user authorization to implement the agreed
+  workflow. Source commit and research execution have not been requested.
+
 - Expose human workflows through the same permission-checked API and MCP tools.
   Equivalent workflows do not imply identical permissions for every identity.
 - An agent should discover project layout, branches, commands, comments, experiment

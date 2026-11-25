@@ -2,7 +2,11 @@ export type ConflictLink = { paper_id: string; id: string };
 
 export function readConflictLink(search: string): ConflictLink | null {
   const params = new URLSearchParams(search);
-  if (!params.has("conflict") && !params.has("paper")) return null;
+  if (
+    !params.has("conflict") &&
+    (!params.has("paper") || params.has("staging"))
+  )
+    return null;
   const uuid =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const paper = params.get("paper") || "",
@@ -24,9 +28,11 @@ export function conflictLocation(
   review: ConflictLink | null,
 ): string {
   const url = new URL(href);
-  url.searchParams.delete("paper");
+  if (!url.searchParams.has("staging") || review)
+    url.searchParams.delete("paper");
   url.searchParams.delete("conflict");
   if (review) {
+    url.searchParams.delete("staging");
     url.searchParams.set("paper", review.paper_id);
     url.searchParams.set("conflict", review.id);
   }

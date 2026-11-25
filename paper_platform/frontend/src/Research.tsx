@@ -27,7 +27,9 @@ export function ExperimentForm({
   save,
   close,
   paperId,
+  staging = false,
 }: {
+  staging?: boolean;
   experiment?: Experiment;
   tabs: SectionTab[];
   initialTab?: string;
@@ -300,19 +302,21 @@ export function ExperimentForm({
           }
         }}
       />
-      <label>
-        Commit comment
-        <input
-          name="note"
-          required
-          maxLength={1000}
-          defaultValue={
-            experiment
-              ? "Updated experiment evidence"
-              : "Added evidence for review"
-          }
-        />
-      </label>
+      {!staging && (
+        <label>
+          Commit comment
+          <input
+            name="note"
+            required
+            maxLength={1000}
+            defaultValue={
+              experiment
+                ? "Updated experiment evidence"
+                : "Added evidence for review"
+            }
+          />
+        </label>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -360,12 +364,15 @@ export function ExperimentForm({
             ? "Saving…"
             : readingFiles
               ? "Reading files…"
-              : "Save to workspace"}
+              : staging
+                ? "Save to proposal"
+                : "Save to workspace"}
         </button>
       </div>
       <small>
-        Save creates one commit containing all experiment edits, figures, tables
-        and reproduction files. Older commits retain previous figures.
+        {staging
+          ? "Save updates this proposal. Experiments, files and paper edits are committed together when the proposal is published."
+          : "Save creates one commit containing all experiment edits, figures, tables and reproduction files. Older commits retain previous figures."}
       </small>
       {diff && (
         <section
