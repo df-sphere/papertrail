@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.16.0",
+    "version": "0.17.0",
     "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
@@ -312,6 +312,28 @@
               "description": {
                 "type": "string",
                 "maxLength": 10000
+              },
+              "paper_link": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "description": "One-based PDF page containing the section. The website checks the actual page count."
+                      }
+                    },
+                    "required": [
+                      "page"
+                    ]
+                  }
+                ],
+                "description": "Omit to preserve the current link, null to clear, or supply page to bind to the manuscript at expected_head. The server supplies the retained commit and PDF fingerprint."
               }
             },
             "required": [
@@ -338,6 +360,47 @@
             "required": [
               "type",
               "ids"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_remove"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_experiments"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "experiment_ids": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "experiment_ids"
             ]
           }
         ]
@@ -970,7 +1033,7 @@
           "tabs": {
             "type": "object",
             "additionalProperties": {
-              "type": "object"
+              "$ref": "#/components/schemas/Section"
             }
           }
         },
@@ -1488,6 +1551,65 @@
           "status",
           "stale",
           "can_resolve"
+        ]
+      },
+      "Section": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "Hidden from active navigation; identity, experiment associations and discussions are retained."
+          },
+          "paper_link": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "manuscript_sha256": {
+                    "type": "string"
+                  },
+                  "commit_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "page",
+                  "manuscript_sha256",
+                  "commit_id"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "position"
         ]
       }
     }
@@ -2562,7 +2684,7 @@
     },
     "/papers/{paper_id}/changes/": {
       "post": {
-        "summary": "Publish one validated change against an expected head Legacy comment/resolve/delete-comment commands write to the discussion database and return DiscussionWrite; expected_head identifies the reviewed commit.",
+        "summary": "Publish one validated change against an expected head Legacy comment/resolve/delete-comment commands write to the discussion database and return DiscussionWrite; expected_head identifies the reviewed commit. Section commands: tab creates/edits manual titles and optional paper page links; tab_order lists every active section; tab_remove removes navigation without deleting experiments/comments; tab_experiments replaces membership in that section without duplicating experiments. Section updates obey ordinary branch ownership and preserve full commit snapshots. Up to 40 active and 400 retained sections.",
         "responses": {
           "200": {
             "description": "Accepted result",

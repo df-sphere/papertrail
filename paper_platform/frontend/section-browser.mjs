@@ -65,7 +65,7 @@ export async function sectionBrowserChecks({
   await page.getByLabel("Selected paper").selectOption(pid);
   await refresh();
   await page.getByLabel("Workspace branch").selectOption(branch);
-  await page.getByRole("button", { name: "Add tab", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Add section", exact: true }).waitFor();
 
   let methods, results, experimentId, snapshot, tabThread;
   await check(
@@ -73,18 +73,18 @@ export async function sectionBrowserChecks({
     async () => {
       for (const title of ["Methods section", "Results section"]) {
         await page
-          .getByRole("button", { name: "Add tab", exact: true })
+          .getByRole("button", { name: "Add section", exact: true })
           .click();
         const dialog = page.getByRole("dialog", {
-          name: "Add tab",
+          name: "Add section",
           exact: true,
         });
-        await dialog.getByLabel("Tab title", { exact: true }).fill(title);
+        await dialog.getByLabel("Section title", { exact: true }).fill(title);
         await dialog
           .getByLabel("Section description")
           .fill("Evidence for " + title);
         await dialog
-          .getByRole("button", { name: "Save tab", exact: true })
+          .getByRole("button", { name: "Save section", exact: true })
           .click();
         await dialog.waitFor({ state: "detached" });
       }
@@ -97,11 +97,11 @@ export async function sectionBrowserChecks({
       ).id;
       await chooseTab("Results section");
       await page
-        .getByRole("button", { name: "Move tab up", exact: true })
+        .getByRole("button", { name: "Move section up", exact: true })
         .click();
       await page.waitForFunction(
         () =>
-          document.querySelector('button[aria-label="Move tab up"]')
+          document.querySelector('button[aria-label="Move section up"]')
             ?.disabled === true &&
           document.querySelector('button[aria-label="Refresh workspace"]')
             ?.disabled === false,
@@ -252,16 +252,16 @@ export async function sectionBrowserChecks({
   await check(
     "later edits and discussion resolution do not rewrite older revisions",
     async () => {
-      await page.getByRole("button", { name: "Edit tab", exact: true }).click();
-      let dialog = page.getByRole("dialog", { name: "Edit tab", exact: true });
+      await page.getByRole("button", { name: "Edit section", exact: true }).click();
+      let dialog = page.getByRole("dialog", { name: "Edit section", exact: true });
       await dialog
-        .getByLabel("Tab title", { exact: true })
+        .getByLabel("Section title", { exact: true })
         .fill("Revised methods");
       await dialog
         .getByLabel("Section description")
         .fill("Later section explanation");
       await dialog
-        .getByRole("button", { name: "Save tab", exact: true })
+        .getByRole("button", { name: "Save section", exact: true })
         .click();
       await dialog.waitFor({ state: "detached" });
       await page
@@ -394,7 +394,7 @@ export async function sectionBrowserChecks({
             ?.value === "draft/restored-sections",
       );
       await page
-        .getByRole("button", { name: "Add tab", exact: true })
+        .getByRole("button", { name: "Add section", exact: true })
         .waitFor();
       const restored = await head("draft/restored-sections");
       assert.deepEqual(restored.state, snapshot.state);

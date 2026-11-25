@@ -154,8 +154,13 @@ def plan(base, current, incoming, resolutions=None):
         if t == s: return copy.deepcopy(t) if t is not MISSING else MISSING
         if t == b: return copy.deepcopy(s) if s is not MISSING else MISSING
         if s == b: return copy.deepcopy(t) if t is not MISSING else MISSING
+        if (len(path)==2 and path[0]=='tabs' and isinstance(t,dict) and isinstance(s,dict)
+                and bool(t.get('removed')) != bool(s.get('removed'))):
+            return choose(path,b,t,s,'section-removal')
         if t is MISSING or s is MISSING:
             return choose(path,b,t,s,'removal')
+        if path and path[-1]=='paper_link':
+            return choose(path,b,t,s,'paper-link')
         if path and path[-1] == 'actor':
             return copy.deepcopy(t)
         if path == ['artifacts']:

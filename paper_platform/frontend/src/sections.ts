@@ -3,6 +3,12 @@ export type SectionTab = {
   title: string;
   description: string;
   position: number;
+  removed?: boolean;
+  paper_link?: {
+    page: number;
+    manuscript_sha256: string;
+    commit_id: string;
+  } | null;
 };
 export type Target = { kind: string; id: string };
 export type Metric = {
@@ -30,9 +36,41 @@ export type Experiment = {
 };
 
 export function orderedTabs(tabs: Record<string, SectionTab> = {}) {
-  return Object.values(tabs).sort(
-    (a, b) => a.position - b.position || a.id.localeCompare(b.id),
+  return Object.values(tabs)
+    .filter((tab) => !tab.removed)
+    .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+}
+
+export function sectionExperiments(
+  experiments: Experiment[],
+  sectionId: string,
+) {
+  return experiments.filter(
+    (ex) => !ex.deleted && ex.tab_ids?.includes(sectionId),
   );
+}
+
+export function unassignedExperiments(
+  experiments: Experiment[],
+  tabs: SectionTab[],
+) {
+  const active = new Set(
+    tabs.filter((tab) => !tab.removed).map((tab) => tab.id),
+  );
+  return experiments.filter(
+    (ex) => !ex.deleted && !ex.tab_ids?.some((id) => active.has(id)),
+  );
+}
+
+export function paperDestination(
+  tab: SectionTab,
+  commit: string,
+  manuscript?: string,
+) {
+  const link = tab.paper_link;
+  if (!link) return null;
+  const stale = link.manuscript_sha256 !== manuscript;
+  return { page: link.page, commit: stale ? link.commit_id : commit, stale };
 }
 
 export function visibleTab(

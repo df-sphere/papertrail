@@ -1,5 +1,20 @@
 # Application versions
 
+Source milestone — 2026-11-25: user-requested 0.17.0 commit, titled
+Add paper-linked experiment section tree, records the completed implementation,
+tests, schema and documentation on top of eca44bc. Earlier uncommitted notes
+precede this milestone. No source remote push requested.
+
+0.17.0 — 2026-11-25: implemented experiment section tree, manual titles,
+shared experiment links, commit-bound paper page destinations and non-destructive
+section removal. Existing sections/experiments retain identities; historical
+snapshots retain their tree. Manuscript changes flag links for review. Section
+removal/edit conflicts and page/version choices use existing owner review.
+Full 214 backend tests, 29 final focused checks, 10 unit files, 62 existing and
+seven section browser scenarios pass. Activated on gnr-1:8766 after backup, with
+all 36 common files and existing database values preserved; no migration needed.
+Live checks pass. Baseline eca44bc; recorded in the requested milestone above.
+
 Source milestone — 2026-11-24: user-requested 0.16.0 commit, titled
 Add commit checkout and account token controls, records the completed
 implementation, migration, tests and documentation on top of e0bfc0b. Earlier

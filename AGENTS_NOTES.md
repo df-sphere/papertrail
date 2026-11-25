@@ -1,5 +1,46 @@
 # Continuation notes
 
+- 2026-11-25 SOURCE MILESTONE requested for 0.17: Add paper-linked experiment
+  section tree; parent eca44bc. Implementation/tests/schema/docs reviewed against
+  recorded214 backend +29 final,10 unit files,69 browser and live checks. User
+  understands Add section/paper link/Link experiments and approves the result.
+  Missing-examples follow-up closed through guidance; no additional seeding.
+  Commit-only work, preview unchanged. Exclude user's AGENTS.md/pending_paper.txt
+  and private runtime data. No source push requested; older uncommitted notes
+  precede this milestone. R04/R14 remain separate work.
+
+- 2026-11-25 missing-examples diagnosis: live gnr-1:8766 loads canopy paper for
+  Alice/root; master has1 experiment, demo/charts has4, all branches have0 section
+  nodes. Narrative demo intentionally removed (do not restore); root DFT Pade
+  master empty, testing hasPDF. Read-only browser login/reload/navigation pass;
+  test-results/examples-loading-0.17.json. Asked URL/account/empty-selector vs tree,
+  later resolved through UI guidance; user confirms understanding/satisfaction.
+  No app/content changes or additional example seeding needed.
+
+- 2026-11-25 COMPLETE 0.17 section tree: approved tree, manual titles and clickable
+  paper links. Sections.tsx reuses retained tabs/tab_ids; tab_remove marks inactive,
+  tab_experiments changes membership without copies. IDs, evidence, discussions,
+  old files preserved. Paper links bind page to starting PDF hash/commit, flag
+  changed PDFs and open original version; UI validates actual page count, API
+  validates bounds/reference. Removal-vs-edit and page/version conflict units use
+  existing human review; owner/root-agent permissions and sync unchanged.
+  Full 214 backend +29 final checks, 10 unit files/build, 62 existing/seven new
+  browser scenarios pass. Full browser got SIGTERM after58; focused preferences
+  finished all7 (four remaining unique checks), no reported assertion failure.
+  No migration. Activate .runtime/sections-017-dist on existing gnr-1:8766;
+  backup accounts-pre-0.17-20261125T171712Z.sqlite3 (0600). All36 common files and
+  prior DB values unchanged. Live Alice/root controls/assets/hashes verified,
+  no content writes/console errors. Reports test-results/validation-0.17.json,
+  live-sections-{preservation,0.17}.json; per-suite *-0.17.log and screenshots.
+  Ignored activation/live helpers in .runtime. Baseline eca44bc; no source commit
+  or push. Preserve user-owned AGENTS.md/pending_paper.txt. No scientific runs.
+
+- 2026-11-25 RECHECK: workspace advanced to eca44bc/0.16 while earlier conflict
+  validation resumed. Preserve current code/runtime; do not activate0.14 staging.
+  Current21 conflict backend tests pass; HTTPgnr-1:8766 matches current dist.
+  Existing9-scenario conflict browser report passes. Only documentation changed
+  in this recheck; no restart, migration, content/account writes or commit.
+
 - 2026-11-24 SOURCE MILESTONE requested for 0.16: Add commit checkout and account
   token controls; parent e0bfc0b. Feature/migration/tests/schema/docs reviewed with
   recorded 204 backend +11 final accounts,41 units,68 browser and live checks.

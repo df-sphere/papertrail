@@ -1,3 +1,115 @@
+2026-11-25 — Requested experiment section tree source milestone — 0.17.0
+User confirms the section/linking workflow looks good and requests a commit.
+Reread guidance/reference/history; review implementation, tests, schema and docs.
+Record Add paper-linked experiment section tree on top of eca44bc. Includes
+manual section titles, version-bound PDF destinations, shared experiment links,
+non-destructive removal, historical state and conflict/permission coverage.
+Close the missing-examples follow-up after explaining branch selection, section
+creation and Link experiments; user confirms understanding and satisfaction.
+Recorded validation: 214 backend tests plus29 final checks,10 unit files,69 browser
+scenarios, build/schema/migration checks and live preservation/UI verification.
+Commit-only work; no functional changes or repeated suites. Whitespace check
+passes. Exclude user-owned AGENTS.md/pending_paper.txt and private runtime files.
+Preview remains unchanged. No source push requested. Earlier uncommitted notes
+precede this milestone; no remaining approved work for this feature.
+
+2026-11-25 — Investigate reported missing examples — 0.17.0
+User reports no loaded papers/experiment examples. Reread AGENTS/AGENT and task
+references; ask URL, username and whether paper selector or section tree is empty.
+Read-only inventory finds existing canopy manuscript, one master experiment and
+four experiments (charts/table included) on demo/charts, with no section nodes.
+Narrative demo is marked removed; preserve that deletion. Root-only DFT Pade is
+empty on master and has a manuscript on testing; do not seed over user content.
+Only existing gnr-1:8766 is listening. Live UI login, manuscript rendering, branch
+selection and refresh succeed for Alice and root; four chart-branch experiments
+render, no console errors. Initial diagnostic script used a wrong DOM selector;
+corrected diagnostic passes without application changes. Report:
+paper_platform/test-results/examples-loading-0.17.json; corresponding screenshots.
+No content/account settings reseeding, runtime restart, source commit or push.
+Clarification remains pending; explain exact paper/branch to select and that the
+new section tree has not been populated with sample nodes. Existing feature work
+and user-owned files preserved. Next distinguish loading failure from requested
+section examples before changing saved content.
+
+2026-11-25 — Experiment section tree completed and live — 0.17.0
+Deliver approved expandable tree with manual titles, multiple/shared experiments,
+commit-bound PDF page links and non-destructive section removal. Section creation,
+rename/order, membership, page destinations and removal are ordinary branch content
+commits. Root/root agents retain master access; other owners/agents retain their
+branches. Comments remain independent DB events and survive section removal.
+Historical snapshots retain exact tree/evidence; stale manuscript links preserve
+original-version navigation. Removal/edit and page/version conflicts use review.
+Validation: full 214 backend tests plus29 final section/permission checks,10 unit
+files, build/schema/migration/whitespace checks pass. Long browser run received
+SIGTERM after58 passing cases; focused preferences passed7, completing all62 unique
+existing scenarios. Seven new section-tree cases pass, including desktop/mobile
+and dark layout. No unresolved assertion failures. Reports in paper_platform/
+test-results/validation-0.17.json and per-suite *-0.17.log.
+Back up accounts-pre-0.17-20261125T171712Z.sqlite3 (UTC,0600), activate tested assets
+and restart existing gnr-1:8766. No DB migration. All36 retained common files and
+existing database values unchanged before restart. Live Alice/root UI/API/assets
+and content hashes verified; no content writes or console errors. Reports
+live-sections-preservation.json and live-sections-0.17.json. Update README, schema,
+PLAN, VERSIONS, agent_pending and notes. User-owned AGENTS.md/pending_paper.txt
+untouched. Baseline eca44bc; no source commit/push. Next: user tests after refresh.
+
+2026-11-25 — Section tree implementation and focused validation — 0.17.0
+Implement expandable Experiments/section/experiments navigation, manual title and
+optional manuscript PDF page links, shared experiment assignment, reorder and
+non-destructive removal. Retain stable IDs, inactive associations, discussions,
+old snapshots and artifact bytes; show removed-section discussion access. Link
+binds server-side to starting PDF/commit, warns after PDF changes, opens retained
+version, and can be refreshed. UI validates actual PDF page count; API validates
+integer bounds and retained manuscript. New commands use normal content commit,
+branch/agent permissions, synchronization and collision review. Removal-versus-
+edit and page/version choices are atomic in same-branch/cross-branch conflicts.
+Full214 backend,29 final section/permission checks, frontend units/build and seven
+focused browser scenarios pass. Desktop/mobile dark screenshots reviewed; improve
+mobile tree ordering and leaf text sizing. No DB migration required. Existing
+browser regression running against .runtime/sections-017-dist. Live0.16 remains
+untouched; no source commit/push. Update schema/docs/tracker. Next finish broader
+regressions, back up and activate on existinggnr-1:8766 with preservation checks.
+
+2026-11-25 — Approved experiment section tree implementation started — 0.17.0
+User confirms tree navigation and manual section titles with a clickable paper
+section option. Reread guidance/reference/history. Proceed with existing stable
+section/experiment IDs; optional manually selected PDF-page links pinned to the
+starting manuscript/commit, stale-link warning and original-version navigation.
+Implement non-destructive section removal retaining comments/experiment history,
+active ordering and bulk experiment linking under existing branch permissions.
+Add conflict handling for removal versus section edits. Backend changes started;
+UI/tests/docs and isolated validation remain. Live0.16 untouched; no source commit
+or push. Next complete tree/forms/navigation and preservation/concurrency tests.
+
+2026-11-25 — Experiment section hierarchy proposal — proposed0.17.0
+User requests multiple titled paper-related section nodes, each with experiments,
+including create/remove within content commits/branches, and invites questions.
+Read AGENTS/AGENT/history and relevant PAPER_TASKS/R07 requirements. Existing
+state.tabs and experiment.tab_ids already preserve creation, rename, order and
+multi-section experiment links in commits. Proposed clearer expandable hierarchy,
+create/link experiments within a section, and removal without deleting evidence
+or comments; retain All experiments and current branch/agent permissions. Ask
+user to approve tree versus visual graph and choose manual title association or
+clickable manuscript heading/page. Scope approval/details pending per AGENTS.md.
+Update PLAN/VERSIONS/agent_pending/notes; no application/runtime changes or tests,
+source commit or push. Baselineeca44bc/0.16.0; preserve user-owned files. Next:
+implement agreed scope after response, with history/removal/concurrency/browser
+regressions and backed-up activation as needed.
+
+2026-11-25 — Sequential conflict workflow recheck against current checkout — 0.16.0
+Resumed validation after the environment advanced; current HEAD is eca44bc and
+canonical history records completed0.14 conflict review,0.15 global discovery and
+0.16 account/checkout updates. Preserve these newer changes; do not activate the
+older0.14 staged assets or rerun its migration. Current conflict test command
+passes21 tests, including real invalid-LaTeX correction and publication/DB retry
+recovery (.runtime test output: /tmp/paper-final-conflict-tests.log). Existing
+conflict browser report records9 passing scenarios without console errors.
+Read-only HTTP check ongnr-1:8766 serves the current dist assets exactly. No
+service restart, live content/account mutation or source commit during this
+recheck. Working tree before this log contains only user-owned AGENTS.md and
+pending_paper.txt. Sequential choice/resume/preview/confirmation is complete;
+final response explains the available workflow.
+
 2026-11-24 — Requested checkout and account controls source milestone — 0.16.0
 User requests a commit of the completed historical checkout, optional permanent
 agent tokens, last-three revoked-token display and root-only human creation.

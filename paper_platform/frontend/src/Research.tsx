@@ -19,91 +19,6 @@ type Save = (
   uploads?: EvidenceUpload[],
 ) => Promise<void>;
 
-export function TabForm({
-  tab,
-  base,
-  save,
-  close,
-}: {
-  tab?: SectionTab;
-  base: string;
-  save: Save;
-  close: () => void;
-}) {
-  const [pinnedBase] = useState(base);
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  return (
-    <form
-      className="editor-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        setBusy(true);
-        setError("");
-        try {
-          await save(
-            {
-              type: "tab",
-              ...(tab ? { id: tab.id } : {}),
-              title: form.get("title"),
-              description: form.get("description"),
-            },
-            String(form.get("note")),
-            pinnedBase,
-          );
-          close();
-        } catch (error) {
-          setError((error as Error).message);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <label>
-        Tab title
-        <input
-          name="title"
-          required
-          maxLength={80}
-          defaultValue={tab?.title}
-          placeholder="e.g. Methods or Results"
-        />
-      </label>
-      <label>
-        Section description
-        <textarea
-          name="description"
-          aria-label="Section description"
-          maxLength={10000}
-          defaultValue={tab?.description}
-          placeholder="Describe the questions and evidence organized here."
-        />
-      </label>
-      <label>
-        Commit comment
-        <input
-          name="note"
-          required
-          maxLength={1000}
-          defaultValue={tab ? "Updated section tab" : "Created section tab"}
-        />
-      </label>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button className="primary" disabled={busy}>
-        {busy ? "Saving…" : "Save tab"}
-      </button>
-      <small>
-        Tab details and order are part of the selected branch’s history.
-      </small>
-    </form>
-  );
-}
-
 export function ExperimentForm({
   experiment,
   tabs,
@@ -256,7 +171,7 @@ export function ExperimentForm({
       </label>
       {tabs.length > 0 && (
         <fieldset className="tab-choices">
-          <legend>Section tabs</legend>
+          <legend>Experiment sections</legend>
           <small>
             Link this experiment to one or more sections. It also appears in
             Experiments.
@@ -522,7 +437,11 @@ export function ExperimentCard({
     </section>
   );
   return (
-    <article className="experiment card" data-experiment-id={ex.id}>
+    <article
+      className="experiment card"
+      data-experiment-id={ex.id}
+      tabIndex={-1}
+    >
       <div className="section-heading">
         <div>
           <span className="experiment-number">

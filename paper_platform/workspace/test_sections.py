@@ -2,9 +2,11 @@ import copy
 import json
 import shutil
 import subprocess
+from unittest.mock import patch
 from pathlib import Path
 from uuid import uuid4
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from .archive import Archive, ArchiveError, Conflict, initial_state, immutable_write, fingerprint
@@ -208,8 +210,8 @@ class SectionAPITests(RuntimeMixin, TestCase):
         _, token = issue_agent(self.alice, 'SectionAgent', [self.pid])
         self.agent = APIClient(); self.agent.credentials(HTTP_AUTHORIZATION='Bearer ' + token)
 
-    def post(self, command, client=None, branch='draft'):
-        return (client or self.client).post(f'/api/papers/{self.pid}/changes/', {'branch': branch, 'expected_head': Archive(self.pid).head(branch)['id'], 'note': 'Review section', 'command': command}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+    def post(self, command, client=None, branch='draft', expected=None, key=None):
+        return (client or self.client).post(f'/api/papers/{self.pid}/changes/', {'branch': branch, 'expected_head': expected or Archive(self.pid).head(branch)['id'], 'note': 'Review section', 'command': command}, format='json', HTTP_IDEMPOTENCY_KEY=key or str(uuid4()))
 
     def test_agent_and_human_tab_comments_share_database_without_advancing_content(self):
         r = self.post({'type':'tab','title':'Methods'})
@@ -245,3 +247,154 @@ class SectionAPITests(RuntimeMixin, TestCase):
         foreign = str(uuid4())
         denied = self.agent.post(f'/api/papers/{foreign}/changes/', {'command': {'type': 'tab', 'title': 'No'}, 'note': 'No', 'branch': 'draft'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(denied.status_code, 404)
+
+
+    def test_section_removal_retains_experiments_discussions_and_old_snapshots(self):
+        section=self.post({'type':'tab','title':'Results'}).json();sid=next(iter(section['state']['tabs']))
+        before=self.post({'type':'experiment','title':'Result','question':'What changed?','tab_ids':[sid]}).json()
+        eid=next(iter(before['state']['experiments']))
+        posted=self.post({'type':'comment','target':{'kind':'tab','id':sid},'body':'Section comment'}).json()
+        thread=posted['event']['thread']['id'];archive=Archive(self.pid)
+        files={p:p.read_bytes() for p in archive.path.rglob('*') if p.is_file()}
+        key=str(uuid4());removed=self.post({'type':'tab_remove','id':sid},self.agent,key=key)
+        self.assertEqual(removed.status_code,200,removed.content);record=removed.json()
+        self.assertTrue(record['state']['tabs'][sid]['removed'])
+        self.assertEqual(record['state']['experiments'],before['state']['experiments'])
+        self.assertEqual(self.post({'type':'tab_remove','id':sid},self.agent,key=key).json()['id'],record['id'])
+        self.assertEqual(archive.head('draft')['id'],record['id'])
+        self.assertEqual(self.post({'type':'comment','thread_id':thread,'body':'Still available'}).status_code,200)
+        self.assertEqual(archive.head('draft')['id'],record['id'])
+        old=self.client.get(f'/api/papers/{self.pid}/?branch=draft&commit={before["id"]}').json()
+        self.assertNotIn('removed',old['state']['tabs'][sid]);self.assertIn(eid,old['state']['experiments'])
+        for path,data in files.items():self.assertEqual(path.read_bytes(),data)
+        actual=json.loads(subprocess.check_output(['git','--git-dir',str(archive.private/f'{self.pid}.git'),'show',record['git_commit']+':workspace.json']))
+        self.assertEqual(actual,record['state'])
+        self.assertEqual(self.post({'type':'tab','id':sid,'title':'Not silently restored'}).status_code,400)
+        self.assertEqual(self.post({'type':'experiment','id':eid,'tab_ids':[sid]}).status_code,400)
+        # A content-only edit may retain the older inactive association.
+        self.assertEqual(self.post({'type':'experiment','id':eid,'summary':'Further result'}).status_code,200)
+
+    def test_section_membership_links_multiple_experiments_without_copies(self):
+        first=self.post({'type':'tab','title':'Methods'}).json();a=next(iter(first['state']['tabs']))
+        second=self.post({'type':'tab','title':'Results'}).json();b=next(k for k in second['state']['tabs'] if k!=a)
+        for title in ('One','Two'):self.assertEqual(self.post({'type':'experiment','title':title,'question':'Example?','tab_ids':[a]}).status_code,200)
+        ids=list(Archive(self.pid).head('draft')['state']['experiments'])
+        response=self.post({'type':'tab_experiments','id':b,'experiment_ids':ids},self.agent)
+        self.assertEqual(response.status_code,200,response.content)
+        for ex in response.json()['state']['experiments'].values():self.assertEqual(ex['tab_ids'],[a,b])
+        changed=self.post({'type':'tab_experiments','id':a,'experiment_ids':[ids[0]]}).json()
+        self.assertEqual(set(changed['state']['experiments']),set(ids))
+        self.assertEqual(changed['state']['experiments'][ids[1]]['tab_ids'],[b])
+        self.assertEqual(response.json()['state']['experiments'][ids[1]]['tab_ids'],[a,b])
+        before=Archive(self.pid).export()
+        for wrong in ([str(uuid4())],[ids[0],ids[0]],[{}],None):
+            self.assertEqual(self.post({'type':'tab_experiments','id':a,'experiment_ids':wrong}).status_code,400)
+        self.assertEqual(Archive(self.pid).export(),before)
+
+    def manuscript(self, text):
+        from .editing import render_pdf
+        data=render_pdf({'format':'markdown','title':'Paper','body':text})
+        response=self.client.post(f'/api/papers/{self.pid}/manuscript/',
+            {'branch':'draft','expected_head':Archive(self.pid).head('draft')['id'],'note':'Uploaded manuscript',
+             'file':SimpleUploadedFile('paper.pdf',data,content_type='application/pdf')},format='multipart',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(response.status_code,200,response.content);return response.json()
+
+    def test_paper_links_are_pinned_preserved_refreshed_and_cleared_in_commits(self):
+        base=self.manuscript('Original text')
+        added=self.post({'type':'tab','title':'Results','paper_link':{'page':1}}).json();sid=next(iter(added['state']['tabs']))
+        link=added['state']['tabs'][sid]['paper_link']
+        self.assertEqual(link,{'page':1,'commit_id':base['id'],'manuscript_sha256':base['state']['manuscript']['sha256']})
+        revised=self.manuscript('Changed text')
+        renamed=self.post({'type':'tab','id':sid,'title':'New Results'}).json()
+        self.assertEqual(renamed['state']['tabs'][sid]['paper_link'],link)
+        key=str(uuid4());command={'type':'tab','id':sid,'title':'New Results','paper_link':{'page':1}}
+        updated=self.post(command,key=key).json()
+        self.assertEqual(updated['state']['tabs'][sid]['paper_link']['commit_id'],renamed['id'])
+        self.assertEqual(updated['state']['tabs'][sid]['paper_link']['manuscript_sha256'],revised['state']['manuscript']['sha256'])
+        self.assertEqual(self.post(command,key=key).json()['id'],updated['id'])
+        cleared=self.post({'type':'tab','id':sid,'title':'New Results','paper_link':None}).json()
+        self.assertIsNone(cleared['state']['tabs'][sid]['paper_link'])
+        self.assertEqual(next(r for r in Archive(self.pid).records() if r['id']==added['id'])['state']['tabs'][sid]['paper_link'],link)
+
+    def test_invalid_paper_links_publish_nothing_and_cannot_forge_version(self):
+        self.assertEqual(self.post({'type':'tab','title':'No paper','paper_link':{'page':1}}).status_code,400)
+        self.manuscript('Text');before=Archive(self.pid).export()
+        for link in ({'page':0},{'page':True},{'page':1.2},{'page':'1'},{'page':10001},[],{'page':1,'commit_id':'a'*64}):
+            result=self.post({'type':'tab','title':'Bad link','paper_link':link})
+            self.assertEqual(result.status_code,400,result.content)
+        self.assertEqual(Archive(self.pid).export(),before)
+
+    def test_removed_sections_release_active_capacity_and_order_skips_removed_ids(self):
+        with patch('workspace.sections.MAX_TABS',2),patch('workspace.sections.MAX_RETAINED_TABS',3):
+            a=next(iter(self.post({'type':'tab','title':'A'}).json()['state']['tabs']))
+            second=self.post({'type':'tab','title':'B'}).json();b=next(k for k in second['state']['tabs'] if k!=a)
+            self.assertEqual(self.post({'type':'tab','title':'Full'}).status_code,400)
+            self.assertEqual(self.post({'type':'tab_remove','id':a}).status_code,200)
+            c=next(k for k in self.post({'type':'tab','title':'C'}).json()['state']['tabs'] if k not in [a,b])
+            self.assertEqual(self.post({'type':'tab_order','ids':[c,b]}).status_code,200)
+            self.assertEqual(self.post({'type':'tab_order','ids':[a,c,b]}).status_code,400)
+            self.assertEqual(self.post({'type':'tab_remove','id':b}).status_code,200)
+            self.assertEqual(self.post({'type':'tab','title':'Retained limit'}).status_code,400)
+
+    def test_section_removal_versus_rename_requires_human_review(self):
+        added=self.post({'type':'tab','title':'Results'}).json();sid=next(iter(added['state']['tabs']))
+        removed=self.post({'type':'tab_remove','id':sid}).json()
+        pending=self.post({'type':'tab','id':sid,'title':'Agent results'},self.agent,expected=added['id'])
+        self.assertEqual(pending.status_code,409,pending.content)
+        url=f'/api/papers/{self.pid}/conflicts/{pending.json()["conflict_review"]}/'
+        detail=self.client.get(url).json();self.assertEqual(detail['remaining'],1)
+        self.assertEqual(detail['conflicts'][0]['kind'],'section-removal')
+        picked=self.client.post(url,{'action':'resolve','expected_revision':detail['revision'],'conflict_id':detail['conflicts'][0]['id'],'choice':'incoming'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(picked.status_code,200,picked.content)
+        final=self.client.post(url,{'action':'complete','expected_revision':picked.json()['revision'],'confirmed':True,'note':'Retain renamed section'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(final.status_code,200,final.content)
+        head=Archive(self.pid).head('draft');self.assertEqual(head['parent'],removed['id'])
+        self.assertEqual(head['state']['tabs'][sid]['title'],'Agent results');self.assertFalse(head['state']['tabs'][sid].get('removed'))
+
+    def test_concurrent_link_to_removed_section_preserves_experiment_for_all_experiments(self):
+        section=self.post({'type':'tab','title':'Results'}).json();sid=next(iter(section['state']['tabs']))
+        base=self.post({'type':'experiment','title':'Retained','question':'Independent?'}).json();eid=next(iter(base['state']['experiments']))
+        self.post({'type':'tab_remove','id':sid})
+        pending=self.post({'type':'tab_experiments','id':sid,'experiment_ids':[eid]},self.agent,expected=base['id'])
+        self.assertEqual(pending.status_code,409,pending.content)
+        url=f'/api/papers/{self.pid}/conflicts/{pending.json()["conflict_review"]}/';detail=self.client.get(url).json()
+        self.assertEqual(detail['remaining'],0)
+        result=self.client.post(url,{'action':'complete','expected_revision':detail['revision'],'confirmed':True,'note':'Preserve experiment with inactive section'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(result.status_code,200,result.content)
+        self.assertTrue(Archive(self.pid).head('draft')['state']['tabs'][sid]['removed'])
+        self.assertIn(eid,Archive(self.pid).head('draft')['state']['experiments'])
+
+    def test_new_section_actions_keep_branch_and_reviewer_permissions(self):
+        sid=next(iter(self.post({'type':'tab','title':'Results'}).json()['state']['tabs']))
+        reviewer=APIClient();reviewer.force_login(self.reviewer)
+        other=get_user_model().objects.create_user('other');Membership.objects.create(user=other,paper_id=self.pid,role='editor')
+        client=APIClient();client.force_login(other)
+        for caller in (reviewer,client):
+            for command in ({'type':'tab_remove','id':sid},{'type':'tab_experiments','id':sid,'experiment_ids':[]}):
+                self.assertEqual(self.post(command,caller).status_code,403)
+        self.assertEqual(self.post({'type':'tab_remove','id':sid},self.agent).status_code,200)
+        root=get_user_model().objects.create_superuser('root')
+        Membership.objects.create(user=root,paper_id=self.pid,role='owner')
+        _,token=issue_agent(root,'RootSections',[self.pid]);agent=APIClient();agent.credentials(HTTP_AUTHORIZATION='Bearer '+token)
+        result=self.post({'type':'tab','title':'Root section'},agent,branch='master')
+        self.assertEqual(result.status_code,200,result.content)
+        root_section=next(iter(result.json()['state']['tabs']))
+        self.assertEqual(self.post({'type':'tab_experiments','id':root_section,'experiment_ids':[]},agent,branch='master').status_code,200)
+        self.assertEqual(self.post({'type':'tab_remove','id':root_section},agent,branch='master').status_code,200)
+
+
+class SectionMergeTests(SimpleTestCase):
+    def test_section_removal_and_paper_links_are_consistent_conflict_units(self):
+        from .conflicts import plan
+        sid=str(uuid4());base={'tabs':{sid:{'id':sid,'title':'Results','paper_link':{'page':1,'commit_id':'a'*64,'manuscript_sha256':'b'*64}}}}
+        current=copy.deepcopy(base);incoming=copy.deepcopy(base)
+        current['tabs'][sid]['removed']=True;incoming['tabs'][sid]['title']='Agent results'
+        for merge in (plan,merge_states):
+            _,conflicts=merge(base,current,incoming)
+            self.assertEqual(len(conflicts),1);self.assertEqual(conflicts[0]['kind'],'section-removal')
+        current=copy.deepcopy(base);incoming=copy.deepcopy(base)
+        current['tabs'][sid]['paper_link']['page']=2
+        incoming['tabs'][sid]['paper_link'].update(commit_id='c'*64,manuscript_sha256='d'*64)
+        for merge in (plan,merge_states):
+            _,conflicts=merge(base,current,incoming)
+            self.assertEqual(len(conflicts),1);self.assertEqual(conflicts[0]['kind'],'paper-link')

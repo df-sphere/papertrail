@@ -1,5 +1,5 @@
 export type SourcePage = { line: number; page: number };
-export type PdfNavigation = { page: number; request: number };
+export type PdfNavigation = { page: number; request: number; exact?: boolean };
 export type DraftPreview = { pdf: Blob; sourceMap: SourcePage[] };
 
 export function sourceLine(text: string, offset: number): number {

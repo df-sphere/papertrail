@@ -47,7 +47,8 @@ import {
   type ConflictLink,
 } from "./conflictLinks";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
-import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
+import { ExperimentCard, ExperimentForm } from "./Research";
+import { ExperimentTree, SectionForm, SectionMembershipForm } from "./Sections";
 import type { EvidenceUpload } from "./evidence";
 import { useAccountPreferences } from "./useAccountPreferences";
 import { AddPaperForm, BranchSync, PaperManagement } from "./Repositories";
@@ -60,6 +61,7 @@ import {
 } from "./comments";
 import {
   orderedTabs,
+  paperDestination,
   visibleTab,
   tabTarget,
   discussionTab,
@@ -263,6 +265,11 @@ function Pdf({
         if (!live) return;
         const target = navigationRef.current;
         const follow = target && target.request !== appliedRequest.current;
+        if (follow && target.exact && target.page > d.numPages) {
+          setError(
+            `The linked page ${target.page} is not present in this PDF. Edit the section to correct its paper link.`,
+          );
+        }
         setPage(
           Math.min(
             d.numPages,
@@ -293,6 +300,12 @@ function Pdf({
     )
       return;
     appliedRequest.current = navigation.request;
+    if (navigation.exact && navigation.page > doc.numPages) {
+      setError(
+        `The linked page ${navigation.page} is not present in this PDF. Edit the section to correct its paper link.`,
+      );
+      return;
+    }
     setPage(Math.min(doc.numPages, Math.max(1, navigation.page)));
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [doc, url, navigation]);
@@ -792,6 +805,16 @@ function App() {
       : loadedRecord.id === loadedRecord.current_head)
       ? loadedRecord
       : null;
+  const [paperNavigation, setPaperNavigation] = useState<
+    | (PdfNavigation & { paperId: string; branch: string; commit: string })
+    | undefined
+  >();
+  const [focusedExperiment, setFocusedExperiment] = useState<{
+    id: string;
+    view: string;
+    request: number;
+  } | null>(null);
+  const navigationSequence = useRef(0);
   const generation = useRef(0),
     saving = useRef(false),
     retry = useRef<{ signature: string; key: string } | null>(null),
@@ -1175,6 +1198,7 @@ function App() {
           ).length
         : 0);
   function inspect(b: string, c: string) {
+    setPaperNavigation(undefined);
     setBranch(b);
     setSelected(c);
     setTab("Paper");
@@ -1209,9 +1233,51 @@ function App() {
     setModal("");
   }
   function navigateTab(next: string) {
+    setPaperNavigation(undefined);
+    setFocusedExperiment(null);
     setTab(next);
     setTarget(tabTarget(next));
   }
+  function openPaperSection(section: SectionTab) {
+    if (!record) return;
+    const destination = paperDestination(
+      section,
+      record.id,
+      state?.manuscript?.sha256,
+    );
+    if (!destination) return;
+    setPaperNavigation({
+      ...destination,
+      paperId,
+      branch,
+      exact: true,
+      request: ++navigationSequence.current,
+    });
+    if (destination.stale) setSelected(destination.commit);
+    setTab("Paper");
+    setTarget({ kind: "paper", id: "paper" });
+  }
+  function openExperiment(id: string, sectionId?: string) {
+    navigateTab(sectionId ? "section:" + sectionId : "Experiments");
+    setFocusedExperiment({
+      id,
+      view: paperRef.current,
+      request: ++navigationSequence.current,
+    });
+  }
+  useEffect(() => {
+    if (
+      !record ||
+      !focusedExperiment ||
+      focusedExperiment.view !== paperRef.current
+    )
+      return;
+    const element = document.querySelector<HTMLElement>(
+      `[data-experiment-id="${focusedExperiment.id}"]`,
+    );
+    element?.scrollIntoView({ behavior: "smooth", block: "start" });
+    element?.focus({ preventScroll: true });
+  }, [focusedExperiment, currentTab, record?.id]);
   function discussion(at: Target) {
     return (
       <Discussion
@@ -1417,42 +1483,54 @@ function App() {
           ].map(([Icon, label]) => {
             const I = Icon as typeof BookOpen;
             return (
-              <button
-                key={String(label)}
-                className={currentTab === label ? "active" : ""}
-                onClick={() => navigateTab(String(label))}
-              >
-                <I size={19} />
-                {String(label)}
-                {label === "Pending" && <span>{pending}</span>}
-              </button>
+              <React.Fragment key={String(label)}>
+                <button
+                  className={currentTab === label ? "active" : ""}
+                  onClick={() => navigateTab(String(label))}
+                >
+                  <I size={19} />
+                  {String(label)}
+                  {label === "Pending" && <span>{pending}</span>}
+                </button>
+                {label === "Experiments" && state && (
+                  <>
+                    <ExperimentTree
+                      key={
+                        paperId +
+                        "|" +
+                        branch +
+                        "|" +
+                        selected +
+                        "|" +
+                        session.user?.username
+                      }
+                      sections={sectionTabs}
+                      experiments={experiments}
+                      selected={section?.id}
+                      focused={
+                        focusedExperiment?.view === paperRef.current
+                          ? focusedExperiment.id
+                          : ""
+                      }
+                      openSection={(id) => navigateTab("section:" + id)}
+                      openExperiment={openExperiment}
+                      openAll={() => navigateTab("Experiments")}
+                    />
+                    {canWrite && !historical && (
+                      <button
+                        className="add-section"
+                        disabled={busy}
+                        onClick={() => setModal("Add section")}
+                      >
+                        <Plus size={17} />
+                        Add section
+                      </button>
+                    )}
+                  </>
+                )}
+              </React.Fragment>
             );
           })}
-          {!!sectionTabs.length && (
-            <div className="nav-section-label">PAPER SECTIONS</div>
-          )}
-          {sectionTabs.map((sectionTab) => (
-            <button
-              key={sectionTab.id}
-              className={
-                currentTab === "section:" + sectionTab.id ? "active" : ""
-              }
-              onClick={() => navigateTab("section:" + sectionTab.id)}
-            >
-              <BookOpen size={18} />
-              <span className="section-nav-title">{sectionTab.title}</span>
-            </button>
-          ))}
-          {state && canWrite && !historical && (
-            <button
-              className="add-section"
-              disabled={busy}
-              onClick={() => setModal("Add tab")}
-            >
-              <Plus size={17} />
-              Add tab
-            </button>
-          )}
         </nav>
         <div className="sidebar-note">
           <GitBranch size={16} />
@@ -1775,6 +1853,13 @@ function App() {
                   {state.manuscript ? (
                     <Pdf
                       url={`/api/papers/${paperId}/artifacts/${state.manuscript.sha256}/`}
+                      navigation={
+                        paperNavigation?.paperId === paperId &&
+                        paperNavigation.branch === branch &&
+                        paperNavigation.commit === record?.id
+                          ? paperNavigation
+                          : undefined
+                      }
                       darkMode={darkMode}
                       originalColors={originalPaperColors}
                       setOriginalColors={setOriginalPaperColors}
@@ -1805,21 +1890,57 @@ function App() {
                           ? "Organize supporting evidence and discussion for this section."
                           : "Recorded results with explicit units, references, and run identifiers.")}
                     </p>
+                    {section?.removed && (
+                      <p className="banner">
+                        This section was removed from navigation. Its
+                        experiments and discussion are retained.
+                      </p>
+                    )}
+                    {section?.paper_link && (
+                      <div className="section-paper-destination">
+                        <button onClick={() => openPaperSection(section)}>
+                          <BookOpen size={15} />
+                          {section.paper_link.manuscript_sha256 ===
+                          state.manuscript?.sha256
+                            ? "Go to paper section"
+                            : "View linked paper version"}
+                        </button>
+                        <small>
+                          PDF page {section.paper_link.page}
+                          {section.paper_link.manuscript_sha256 !==
+                          state.manuscript?.sha256
+                            ? " · Paper changed since this link was set. Edit the section to update it."
+                            : ""}
+                        </small>
+                      </div>
+                    )}
                     {commentVisibilityControl("showExperimentComments")}
                   </div>
-                  {canWrite && !historical && (
+                  {canWrite && !historical && !section?.removed && (
                     <div className="editor-actions">
                       {section && (
                         <>
                           <button
                             disabled={busy}
-                            onClick={() => setModal("Edit tab")}
+                            onClick={() => setModal("Link experiments")}
                           >
-                            <Pencil size={15} />
-                            Edit tab
+                            Link experiments
                           </button>
                           <button
-                            aria-label="Move tab up"
+                            disabled={busy}
+                            onClick={() => setModal("Remove section")}
+                          >
+                            Remove section
+                          </button>
+                          <button
+                            disabled={busy}
+                            onClick={() => setModal("Edit section")}
+                          >
+                            <Pencil size={15} />
+                            Edit section
+                          </button>
+                          <button
+                            aria-label="Move section up"
                             disabled={busy || sectionTabs[0]?.id === section.id}
                             onClick={() =>
                               void save(
@@ -1834,7 +1955,7 @@ function App() {
                             <ArrowUp size={16} />
                           </button>
                           <button
-                            aria-label="Move tab down"
+                            aria-label="Move section down"
                             disabled={
                               busy || sectionTabs.at(-1)?.id === section.id
                             }
@@ -1866,6 +1987,28 @@ function App() {
                     </div>
                   )}
                 </div>
+                {!section &&
+                  Object.values(state.tabs || {}).some(
+                    (item) => item.removed,
+                  ) && (
+                    <details className="removed-sections">
+                      <summary>Removed sections</summary>
+                      <p>
+                        Earlier section discussions and experiment associations
+                        remain available.
+                      </p>
+                      {Object.values(state.tabs || {})
+                        .filter((item) => item.removed)
+                        .map((item) => (
+                          <button
+                            key={item.id}
+                            onClick={() => navigateTab("section:" + item.id)}
+                          >
+                            {item.title}
+                          </button>
+                        ))}
+                    </details>
+                  )}
                 {!experiments.some(
                   (ex) => !section || ex.tab_ids?.includes(section.id),
                 ) ? (
@@ -2176,10 +2319,35 @@ function App() {
               }}
               onUpdated={sessionLoad}
             />
-          ) : (modal === "Add tab" || modal === "Edit tab") && record ? (
-            <TabForm
-              tab={modal === "Edit tab" ? section : undefined}
+          ) : (modal === "Remove section" || modal === "Link experiments") &&
+            record &&
+            section ? (
+            <SectionMembershipForm
+              section={section}
+              experiments={experiments}
               base={record.id}
+              save={save}
+              removing={modal === "Remove section"}
+              close={() => {
+                setModal("");
+                if (modal === "Remove section") navigateTab("Experiments");
+              }}
+            />
+          ) : (modal === "Add section" || modal === "Edit section") &&
+            record ? (
+            <SectionForm
+              tab={modal === "Edit section" ? section : undefined}
+              base={record.id}
+              paperId={paperId}
+              manuscript={state?.manuscript?.sha256}
+              pageCount={async (url) => {
+                const task = pdfjs.getDocument({ url });
+                try {
+                  return (await task.promise).numPages;
+                } finally {
+                  await task.destroy();
+                }
+              }}
               save={save}
               close={() => setModal("")}
             />

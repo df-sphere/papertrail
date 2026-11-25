@@ -87,6 +87,7 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         commands = [
             {'type': 'metadata', 'title': 'Forbidden'},
             {'type': 'tab', 'title': 'Forbidden'}, {'type': 'tab_order', 'ids': []},
+            {'type': 'tab_remove', 'id': str(uuid4())}, {'type': 'tab_experiments', 'id': str(uuid4()), 'experiment_ids': []},
             {'type': 'experiment', 'title': 'Forbidden', 'question': 'Why?'},
             {'type': 'task', 'title': 'Forbidden'},
             {'type': 'delete', 'kind': 'experiment', 'id': experiment['id'], 'reason': 'Forbidden'},

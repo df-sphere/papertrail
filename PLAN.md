@@ -1,5 +1,55 @@
 # Paper platform plan
 
+## 2026-11-25 — Requested section tree source milestone — 0.17.0
+
+Purpose: record the completed section tree after user review.
+
+- [x] Review feature scope and recorded backend/browser/live validation.
+- [x] Close the example-navigation follow-up with the user-confirmed UI workflow.
+- [x] Update history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime data.
+
+Title: Add paper-linked experiment section tree.
+Parent: eca44bc. No source push requested; preview remains unchanged.
+
+## 2026-11-25 — Reported missing examples — 0.17.0 resolved through guidance
+
+Purpose: identify why the user does not see the existing demonstration content.
+
+- [x] Inspect active runtime, memberships and retained branch content without edits.
+- [x] Verify live login, manuscript, example branch and reload for Alice/root.
+- [x] Explain the existing example branch, section creation and assigning an
+      unassigned experiment with Link experiments; user confirms understanding.
+
+The canopy demo loads on gnr-1:8766: master has one experiment, demo/charts has four
+with figures/table, but no sample section nodes exist yet. The removed narrative
+paper and user-owned DFT paper are preserved. No application/content changes.
+User subsequently confirms the section/linking workflow and requests a commit.
+
+## 2026-11-25 — Paper-linked experiment section nodes — 0.17.0 completed
+
+Purpose: organize multiple experiments under titled, paper-related sections,
+with section creation/removal and layout retained in content commits/branches.
+
+- [x] Read guidance/history and inspect existing versioned section tabs/links.
+- [x] Confirm expandable tree, manual titles and clickable paper-section destination.
+- [x] Approve scope: section CRUD/order, shared experiment links, non-destructive
+      section removal, branch ownership, history/diff/conflict integration.
+- [x] Implement using existing stable section and experiment identities.
+- [x] Test removal preservation, historical views, permissions and concurrent edits.
+- [x] Validate browser workflows, update documentation, back up and activate preview.
+
+Existing sections retain stable IDs and shared experiment links. Manual PDF page
+links bind to the starting manuscript/commit, flag changed manuscripts and retain
+original-version navigation. Removed sections preserve evidence and discussions.
+Full 214 backend tests, 29 final section/permission checks, 10 unit files and build
+pass. All 62 existing browser scenarios passed across interrupted full/focused
+runs; seven new section scenarios pass, including mobile/dark-mode review.
+Backed up and activated on gnr-1:8766 without migration; all 36 common files and
+existing database values preserved. Live Alice/root UI/API checks pass without
+content writes or console errors. Backup accounts-pre-0.17-20261125T171712Z.sqlite3.
+Baseline eca44bc; no source commit or push requested.
+
 ## 2026-11-24 — Requested checkout and account controls source milestone — 0.16.0
 
 Purpose: record the completed checkout, token and user administration features.

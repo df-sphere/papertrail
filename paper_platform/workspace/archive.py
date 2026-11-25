@@ -372,7 +372,8 @@ class Archive:
                     # Resolve only after the retry check, retaining the original request hash.
                     # A retry must still find the accepted commit after account names change.
                     recipient = (resolve_comment_recipient or general_recipient)(command.get('recipient'))
-                apply_change(state, command, actor, number, recipient)
+                from .sections import prepare_section_command
+                apply_change(state, prepare_section_command(state, command, parent['id']), actor, number, recipient)
             if review_needed:
                 from .conflicts import retain
                 retain(self, records, latest, parent, state, actor, note, request_id, command)
@@ -417,7 +418,7 @@ def apply_change(state, command, actor, experiment_number=1, comment_recipient=N
     if kind == 'metadata':
         state['title'] = text_value(command.get('title'), 240)
         state['description'] = str(command.get('description', state['description']))[:3000]
-    elif kind in ('tab', 'tab_order'):
+    elif kind in ('tab', 'tab_order', 'tab_remove', 'tab_experiments'):
         from .sections import apply_tab
         apply_tab(state, command, actor)
     elif kind == 'comment':

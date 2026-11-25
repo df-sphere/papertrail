@@ -1,4 +1,52 @@
-# Papertrail — local paper collaboration, 0.16.0
+# Papertrail — local paper collaboration, 0.17.0
+
+Version 0.17 adds the experiment section tree, manual section titles, saved paper
+page links, shared experiment assignments and section removal that preserves data.
+
+### Experiment sections
+
+On a branch you own (or master as root), use **Experiments → Add section**
+to create a manually titled section
+such as “3. Results.” Expand a section to see its experiments; click a child to
+open and focus that experiment. **All experiments** always includes every retained
+active experiment, and **Unassigned experiments** includes those without an active
+section. Existing section tabs retain their identities and appear in the tree.
+
+Within a section, **Add experiment** starts a new experiment linked to it.
+**Link experiments** selects existing experiments; one experiment can support
+several sections without copies of its charts, tables or scripts. **Edit section**
+changes its title/description, and arrows change its order. Every saved change
+creates a content commit on the selected branch, with author and comment, ordinary
+push status, ownership rules, history comparisons and collision review. Root and
+root's scoped agents may change master; other branch owners and their scoped
+agents may organize their own branches. Reviewers may comment on all branches.
+
+To connect a section to the manuscript, enable **Link to a page in the paper**
+and enter the PDF page containing the section (counting PDF pages from 1, not
+printed page labels). The form checks the actual PDF page count. The service binds
+this page to the starting manuscript fingerprint and commit; agents submit only
+`paper_link: {"page": 2}` in a `tab` command. Omit the field to preserve a link,
+or use `null` to clear it. The server validates integer range 1–10000 and the
+retained manuscript; API clients should check their chosen page exists.
+**Go to paper section** opens that page in the selected snapshot. If the manuscript
+changes, the link is marked for review and **View linked paper version** opens its
+original commit/page. **Use current paper** in the section editor updates the
+binding after checking its destination. Titles and section numbering remain manual.
+
+**Remove section** removes its navigation entry, with a commit comment. Its
+experiments, evidence and discussions survive; older associations remain recorded
+but do not count as active grouping. Newly unassigned experiments remain in All
+experiments. **Removed sections** on that page opens retained section discussions.
+Historical checkout restores the section tree and links of that exact commit.
+Removal versus rename/link edits uses the existing review workflow; a paper link
+is resolved as one unit so its page cannot silently acquire a different PDF.
+
+Section commands use the existing changes endpoint: `tab`, `tab_order` (all active
+section IDs), `tab_remove` (section ID) and `tab_experiments` (section ID plus
+`experiment_ids`). Limits are 40 active and 400 retained sections. No database
+migration or rewriting of old records is needed. Run
+`bash paper_platform/dev.sh browser-sections` for the isolated tree/navigation,
+page link, removal, history and mobile/dark-mode checks.
 
 Version 0.16 adds selected-commit checkout, optional non-expiring agent tokens,
 recent revocation history and root-only human account creation.
@@ -27,10 +75,11 @@ paper/experiment branches retain their content history. A failed backup leaves
 the database save intact, displays a warning and is retried by the service. Keep
 database backups: comments since the last successful Git backup exist only locally.
 
-Validation: 173 backend tests, 39 frontend units, 62 full browser scenarios,
-11 repository scenarios, 10 discussion scenarios and 4 focused comment scenarios
-pass. Migration preserves retained records/Git IDs and existing account settings.
-The production build passes with the existing frontend bundle-size warning.
+Validation for 0.17: 214 backend tests, 29 final section/permission checks,
+10 frontend unit files, 62 existing browser scenarios and seven new section-tree
+scenarios pass. The long browser run was interrupted after 58 passing checks;
+the focused preference runner completed the remaining coverage. No database
+migration is required. The build passes with the existing bundle-size warning.
 
 Local foundation and branch/merge milestone of `../PAPER_TASKS.txt`: a private
 paper workspace with a shared human/agent API, complete immutable snapshots,

@@ -64,6 +64,9 @@ def merge_states(base, target, source, resolutions=None):
         return sorted(result.values(), key=lambda item: (item['created_at'], item['id']))
 
     def visit(path, b, t, s):
+        if (len(path)==2 and path[0]=='tabs' and isinstance(t,dict) and isinstance(s,dict)
+                and t!=b and s!=b and bool(t.get('removed')) != bool(s.get('removed'))):
+            return conflict(path,b,t,s,'section-removal')
         is_entity = len(path) == 2 and path[0] in ('threads', 'experiments')
         if is_entity and t != s and any(isinstance(v, dict) and v.get('deleted') for v in (b, t, s)):
             return conflict(path, b, t, s, 'deletion', True)
@@ -77,7 +80,7 @@ def merge_states(base, target, source, resolutions=None):
             (t['resolved'] and s['comments'] != b['comments']) or
             (s['resolved'] and t['comments'] != b['comments']))
         experiment_evidence = len(path) == 3 and path[0] == 'experiments' and path[-1] == 'evidence'
-        atomic = path == ['manuscript'] or (path and path[-1] == 'actor') or experiment_evidence
+        atomic = path == ['manuscript'] or (path and path[-1] in ('actor', 'paper_link')) or experiment_evidence
         descend = isinstance(t, dict) and isinstance(s, dict) and not atomic
         if not resolution_conflict and not descend and t == b:
             return copy.deepcopy(s) if s is not MISSING else MISSING
@@ -87,6 +90,8 @@ def merge_states(base, target, source, resolutions=None):
             return conflict(path, b, t, s, 'record', path[0] in ('threads', 'experiments'))
         if path == ['manuscript']:
             return conflict(path, b, t, s, 'manuscript')
+        if path and path[-1] == 'paper_link':
+            return conflict(path, b, t, s, 'paper-link')
         if experiment_evidence:
             return conflict(path, b, t, s, 'experiment-evidence')
         if path and path[-1] == 'actor':

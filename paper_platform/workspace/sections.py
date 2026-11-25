@@ -10,6 +10,42 @@ from .archive import ArchiveError, text_value, uid
 
 BUILTIN_TABS = ('experiments', 'pending', 'history')
 MAX_TABS = 40
+MAX_RETAINED_TABS = 400
+
+
+def active_tabs(state):
+    return {key: tab for key, tab in state.get('tabs', {}).items() if not tab.get('removed')}
+
+
+def prepare_section_command(state, command, commit_id):
+    """Bind a manually selected PDF page to the manuscript actually being edited."""
+    if command.get('type') != 'tab' or 'paper_link' not in command or command['paper_link'] is None:
+        return command
+    link = command['paper_link']
+    if not isinstance(link, dict) or set(link) != {'page'}:
+        raise ArchiveError('Choose a paper page; its manuscript version is assigned by the server.')
+    page = link['page']
+    if type(page) is not int or not 1 <= page <= 10000:
+        raise ArchiveError('Paper page must be a whole number between 1 and 10000.')
+    manuscript = state.get('manuscript')
+    if not manuscript:
+        raise ArchiveError('Attach a manuscript before linking a section to a paper page.')
+    return {**command, 'paper_link': {'page': page, 'manuscript_sha256': manuscript['sha256'], 'commit_id': commit_id}}
+
+
+def validate_paper_link(state, link):
+    if link is None:
+        return
+    if not isinstance(link, dict) or set(link) != {'page', 'manuscript_sha256', 'commit_id'}:
+        raise ArchiveError('Invalid section paper link.')
+    if type(link['page']) is not int or not 1 <= link['page'] <= 10000:
+        raise ArchiveError('Invalid section paper page.')
+    for key in ('manuscript_sha256', 'commit_id'):
+        if not isinstance(link[key], str) or not re.fullmatch('[a-f0-9]{64}', link[key]):
+            raise ArchiveError('Invalid section paper version.')
+    artifact = state['artifacts'].get(link['manuscript_sha256'])
+    if not artifact or artifact.get('media_type') != 'application/pdf':
+        raise ArchiveError('Section paper link must refer to a retained manuscript PDF.')
 
 
 def optional_text(value, limit):
@@ -29,11 +65,12 @@ def tab_target(state, value):
 
 def apply_tab(state, command, actor):
     tabs = state.setdefault('tabs', {})
+    active = active_tabs(state)
     if command['type'] == 'tab_order':
         ids = command.get('ids')
         if (not isinstance(ids, list) or any(not isinstance(i, str) for i in ids)
-                or len(ids) != len(tabs) or len(set(ids)) != len(ids) or set(ids) != set(tabs)):
-            raise ArchiveError('Tab order must contain every current section tab exactly once')
+                or len(ids) != len(active) or len(set(ids)) != len(ids) or set(ids) != set(active)):
+            raise ArchiveError('Section order must contain every active section exactly once')
         for position, tab_id in enumerate(ids):
             tabs[tab_id]['position'] = position
         return
@@ -41,14 +78,42 @@ def apply_tab(state, command, actor):
     old = tabs.get(tab_id)
     if command.get('id') and not old:
         raise ArchiveError('Tab does not exist in this revision')
-    if not old and len(tabs) >= MAX_TABS:
-        raise ArchiveError(f'A paper can have at most {MAX_TABS} section tabs')
+    if old and old.get('removed'):
+        raise ArchiveError('This section was removed. Its experiments and discussion remain available.')
+    if command['type'] in ('tab_remove', 'tab_experiments'):
+        if not old:
+            raise ArchiveError('Choose an existing section.')
+        if command['type'] == 'tab_remove':
+            # Retain identity and links for comments/history and concurrent edits.
+            # Removed sections are excluded from active navigation/group membership.
+            tabs[tab_id] = {**old, 'removed': True}
+            return
+        ids = command.get('experiment_ids')
+        experiments = {key:item for key,item in state['experiments'].items() if not item.get('deleted')}
+        if (not isinstance(ids, list) or any(not isinstance(i, str) for i in ids)
+                or len(ids) != len(set(ids)) or any(i not in experiments for i in ids)):
+            raise ArchiveError('Choose distinct existing experiments for this section.')
+        for item_id, item in experiments.items():
+            links = [key for key in item.get('tab_ids', []) if key in active and key != tab_id]
+            if item_id in ids: links.append(tab_id)
+            if (item_id in ids) != (tab_id in item.get('tab_ids', [])):
+                item['tab_ids'] = links
+        return
+    if not old and len(active) >= MAX_TABS:
+        raise ArchiveError(f'A paper can have at most {MAX_TABS} active experiment sections')
+    if not old and len(tabs) >= MAX_RETAINED_TABS:
+        raise ArchiveError(f'A paper can retain at most {MAX_RETAINED_TABS} experiment sections')
+    link = command.get('paper_link', old.get('paper_link') if old else None)
+    validate_paper_link(state, link)
     tabs[tab_id] = {
+        **(old or {}),
         'id': tab_id, 'title': text_value(command.get('title'), 80),
         'description': optional_text(command.get('description', old.get('description', '') if old else ''), 10000),
-        'position': old['position'] if old else max((t['position'] for t in tabs.values()), default=-1) + 1,
+        'position': old['position'] if old else max((t['position'] for t in active.values()), default=-1) + 1,
         'actor': old['actor'] if old else actor,
     }
+    if 'paper_link' in command:
+        tabs[tab_id]['paper_link'] = link
 
 
 def clean_metrics(metrics):
@@ -113,6 +178,8 @@ def apply_experiment(state, command, actor, number):
     for tab_id in links:
         if uid(tab_id) not in state.get('tabs', {}):
             raise ArchiveError('Experiment refers to a missing section tab')
+        if 'tab_ids' in command and state['tabs'][tab_id].get('removed'):
+            raise ArchiveError('Choose active sections when updating experiment links.')
     state['experiments'][item_id] = {
         **old, 'id': item_id, 'number': old.get('number', number),
         'title': text_value(command.get('title', old.get('title')), 240),
@@ -131,7 +198,7 @@ def apply_experiment(state, command, actor, number):
 
 def validate_sections(state):
     tabs = state.get('tabs', {})
-    if not isinstance(tabs, dict) or len(tabs) > MAX_TABS:
+    if not isinstance(tabs, dict) or len(tabs) > MAX_RETAINED_TABS or len(active_tabs(state)) > MAX_TABS:
         raise ArchiveError('Invalid section tabs')
     for tab_id, tab in tabs.items():
         if uid(tab_id) != tab.get('id'):
@@ -140,6 +207,9 @@ def validate_sections(state):
         optional_text(tab.get('description', ''), 10000)
         if type(tab.get('position')) is not int or tab['position'] < 0:
             raise ArchiveError('Invalid tab position')
+        if 'removed' in tab and type(tab['removed']) is not bool:
+            raise ArchiveError('Invalid section removal state')
+        validate_paper_link(state, tab.get('paper_link'))
     for item in state['experiments'].values():
         for tab_id in item.get('tab_ids', []):
             if tab_id not in tabs:

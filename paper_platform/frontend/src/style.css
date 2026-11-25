@@ -2707,3 +2707,155 @@ a.reproduction-file {
     font-size: 12px;
   }
 }
+.experiment-tree {
+  margin: 0 0 12px 11px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line, #dbe5e3);
+  min-width: 0;
+}
+.experiment-tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.sidebar nav .experiment-tree button {
+  justify-content: flex-start;
+  width: 100%;
+  margin: 2px 0;
+  font-size: 12px;
+  min-width: 0;
+  padding: 8px 6px;
+  gap: 6px;
+  text-align: left;
+}
+.tree-node {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+}
+.sidebar nav .tree-node .tree-toggle {
+  flex: 0 0 24px;
+  width: 24px;
+  padding: 10px 3px;
+}
+.sidebar nav .tree-node .tree-title {
+  flex: 1;
+  width: calc(100% - 24px);
+}
+.experiment-tree .section-nav-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.experiment-tree .tree-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.75;
+}
+.experiment-tree .experiment-tree-leaves {
+  margin-left: 22px;
+  border-left: 1px solid var(--line, #dbe5e3);
+  padding-left: 5px;
+}
+.experiment-tree-leaves button span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.sidebar nav .experiment-tree-leaves button > span {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+}
+.experiment-tree svg {
+  flex-shrink: 0;
+}
+.tree-empty {
+  padding: 5px 8px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+.section-paper-destination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.section-paper-link {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line, #dbe5e3);
+  border-radius: 10px;
+  min-width: 0;
+}
+.section-paper-link legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.section-paper-link .checkbox-label {
+  display: flex;
+  align-items: center;
+}
+.section-link-warning {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.section-experiment-picker {
+  max-height: 320px;
+  overflow-y: auto;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line, #dbe5e3);
+  border-radius: 8px;
+}
+.section-experiment-picker .checkbox-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.section-experiment-picker input {
+  width: auto;
+  flex: 0 0 auto;
+}
+.section-experiment-picker span {
+  overflow-wrap: anywhere;
+}
+.removed-sections {
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--line, #dbe5e3);
+  border-radius: 10px;
+}
+.removed-sections summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.removed-sections button {
+  margin: 6px 8px 0 0;
+}
+.experiment:focus {
+  outline: 2px solid #78b49f;
+  outline-offset: 4px;
+}
+@media (max-width: 700px) {
+  .sidebar nav {
+    flex-wrap: wrap;
+  }
+  .sidebar nav .experiment-tree {
+    flex: 1 0 100%;
+    width: 100%;
+    order: 2;
+    margin: 8px 0;
+  }
+  .sidebar nav .add-section {
+    order: 3;
+  }
+}

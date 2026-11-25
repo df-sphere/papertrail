@@ -285,6 +285,22 @@ Remaining integration decisions, not a missing editor:
 - Initial empty repositories and old PDF-only imports need an explicit rule (D08).
 
 R07. Branch-specific tabs, experiments and discussions
+Approved follow-up, 2026-11-25 — implemented0.17.0 section tree:
+- User selects a tree, manual section titles and a clickable paper destination.
+- Expandable Experiments → section → experiments; title/description/order controls,
+  create within a section, or link existing experiments to several sections.
+- Optional PDF page links are bound to the starting manuscript and commit; changed
+  manuscripts flag links for review and preserve the original version destination.
+- Removing a section commits an inactive marker, retaining experiments, evidence,
+  comments and history. All experiments includes unassigned items; Removed sections
+  opens retained discussions. Earlier commits show their exact previous tree.
+- Existing human/agent branch permissions, pushes and conflict review apply. Paper
+  page/version choices are atomic; removal versus title/link edits requires review.
+- Full 214 backend tests, 29 final permission/section checks, 10 unit files and
+  69 browser scenarios pass. Activated on gnr-1:8766 after backup; all 36 common
+  files and existing database values unchanged. No migration required. User
+  confirms the section/linking workflow and requests its source commit, 2026-11-25.
+
 Current policy, 0.13.0: tabs, experiments, charts, tables and paper remain in content
 commits. Comments/replies/status history are separate database events anchored to
 the reviewed commit, allowed on every branch including master. Open discussions
