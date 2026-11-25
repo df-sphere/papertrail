@@ -1,5 +1,73 @@
 # Continuation notes
 
+- 2026-11-24 SOURCE MILESTONE requested for0.14: Share human-owned branches with
+  agents and add conflict resolution; parent14da681. User reconfirms ownership/
+  collision feature; explain per-conflict author-labelled choices, independent
+  changes preserved, human-owner decisions and successful-compile gate. Recorded
+  validation retained; commit-only, no app/runtime changes or new test runs.
+  Exclude user's AGENTS.md/pending_paper.txt; no source push requested. R04 MCP
+  remains proposed, not approved by the commit request. Older uncommitted notes
+  describe the state before this milestone.
+
+- 2026-11-24 continuation: current conflict work is complete; synchronized the
+  stale status summary in agent_pending with0.13/0.14. Next numbered section is
+  R04 MCP integration, proposed for user scope approval, not authorized to build
+  yet. R14 inbox remains separate. No source commit or runtime changes this turn.
+
+- 2026-11-24 COMPLETE0.14: shared human-owned branches, root-agent master writes,
+  durable competing drafts, sequential choices and human-owner confirmation.
+  Interrupted session resumed on gnr-2; audited full diff and all five new files.
+  Fixed insertion ordering, false same-PDF build conflicts, concurrent review-list
+  snapshot ordering, completion retry audit/recovery; restored explicit regression
+  forbidding root-agent cross-branch merge completion. Full188 backend +37 final
+  targeted checks (16 conflict cases), nine frontend unit files,62 existing/five
+  conflict browser scenarios pass. TypeScript/build/schema/migration checks pass.
+  Activated on EXISTING gnr-1:8766 over SSH, not gnr-2; backup
+  .runtime/preview/accounts-pre-0.14-20261125T013121Z.sqlite3. Migration0008 applied;
+  24 records/10 heads/36 common files/6 discussion events and existing DB values
+  preserved. Source remains uncommitted at14da681. Pending/discarded review state
+  and original incoming files need DB/common backup; not included in Git export.
+  Keep user's AGENTS.md and pending_paper.txt untouched. Older notes below are
+  historical. Reports in ignored test-results; activation scripts in .runtime.
+  Live0.14 API/browser smoke passes with no console errors/content writes; report
+  test-results/live-conflicts-0.14.json. SSH noninteractive PATH needs explicit
+  /home/hice1/dfranco32/.nvm/versions/node/v22.21.0/bin/node for browser checks;
+  set PLAYWRIGHT_BROWSERS_PATH before importing Playwright. Do not start a second
+  preview ongnr-2 against the same database; use existinggnr-1 service/tunnel.
+
+- 2026-11-24 IN PROGRESS0.14: user approved workflow and requests sequential
+  conflict guide. Shared permissions/root-agent master writes and ContentConflict
+  persistence/API implemented;10newbackend tests pass. UI Conflicts.tsx written;
+  broad backend/browser validation pending. Staged build .runtime/conflict-dist
+  via PAPER_FRONTEND_ROOT avoids replacing running0.13 frontend before migration.
+  Need update old exact-actor/master-agent-denial regressions, test uploaded files/
+  paper conflicts and visualUI, finish docs, backup/migrate0008/restart/verify.
+  Do not overlap full backend/full browser compilation (global LaTeX lock).
+  No source commit requested. Keep AGENTS.md/pending_paper.txt user-owned.
+
+- 2026-11-24 CORRECTION for proposed0.14: user explicitly wants master edited/
+  committed by root AND root-owned authorized agents. Prior proposal's human-only
+  master constraint is superseded. Request also asks esw; supplied concrete
+  C10/C11/C12 base/current/incoming and chosen-conclusion/independent-chart example.
+  No implementation yet; rest of workflow still awaiting approval. Implement
+  master-content authorization separately from deletion_admin/human-only account
+  actions. Existing branch_policy, views.protect_branch and editing.commit_edit
+  have distinct human-only master checks to change consistently later; do not
+  grant agents broad root privileges by changing attribution.deletion_admin.
+  Human-owner collision resolution remains proposed; master is resolved by root.
+
+- 2026-11-24 PROPOSAL0.14: user wants human+owned-agent editing on the same branch
+  and website choices for collisions; asks for recommendations. Current policy
+  compares creator['id']==actor['id']; shared ownership is not implemented.
+  Proposed human-account ownership for working branches, preserved actual actor
+  attribution, active paper-scoped agents allowed; master rule corrected above. Keep
+  stale submission/files durably for human-owner conflict review using base/current/
+  incoming content, preserve independent changes, offer each side or combined
+  edits, validate compile/current head before a new append-only commit. Both drafts
+  retained; further content changes require refreshed review. No code/runtime
+  edits or tests; approval pending under AGENTS.md's large-change rule. App0.13.0
+  source14da681. Preserve user AGENTS.md/pending_paper.txt. See PLAN/SUMMARY.
+
 - 2026-11-24 SOURCE MILESTONE requested for0.13: Store commit-linked comments in
   database and add resolved discussion controls; parent6a80f9a. Includes completed
   implementation/tests/docs; prior validation retained, no functional edit or

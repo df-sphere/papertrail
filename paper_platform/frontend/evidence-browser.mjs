@@ -471,9 +471,10 @@ export async function evidenceBrowserChecks({
       await dialog
         .getByRole("button", { name: "Save to workspace", exact: true })
         .click();
+      await page.getByRole("button", { name: "Close conflict review" }).click();
       await dialog
         .getByRole("alert")
-        .getByText(/paper changed/i)
+        .getByText(/branch changed/i)
         .waitFor();
       assert.equal(
         await dialog.getByLabel("Summary", { exact: true }).inputValue(),

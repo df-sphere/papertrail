@@ -181,21 +181,23 @@ class EvidenceTests(RuntimeMixin, TestCase):
         self.assertEqual(response.status_code, 200, response.content)
 
     def test_stale_save_preserves_history_and_files(self):
-        stale_head = self.archive.head('draft/charts')['id']
         saved = self.publish().json()
+        stale_head = saved['id']
+        current = copy.deepcopy(self.saved_experiment(saved)); current['title'] = 'Current edit'
+        self.assertEqual(self.publish(current, uploads=[]).status_code, 200)
         before = self.archive.export()
         changed = copy.deepcopy(self.saved_experiment(saved)); changed['title'] = 'Stale edit'
         response = self.publish(changed, uploads=[], expected=stale_head)
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self.archive.export(), before)
-        self.assertEqual(self.publish(self.saved_experiment(saved), uploads=[]).status_code, 400)
+        self.assertEqual(self.publish(current, uploads=[]).status_code, 400)
 
     def test_permissions_and_agent_attribution_cover_file_publication(self):
         self.assertEqual(self.publish(client=self.reviewer).status_code, 403)
         self.assertEqual(self.publish(branch='master').status_code, 403)
         _, token = issue_agent(self.root_user, 'RootAgent', [self.pid])
         agent = APIClient(); agent.credentials(HTTP_AUTHORIZATION='Bearer '+token)
-        self.assertEqual(self.publish(client=agent, branch='master').status_code, 403)
+        self.assertEqual(self.publish(client=agent, branch='master').status_code, 200)
         self.assertEqual(self.publish(client=agent).status_code, 403)
         head = self.archive.head('draft/charts')
         fork = agent.post(self.url+'branches/', {'name': 'draft/agent', 'from_branch': 'draft/charts', 'base_commit': head['id'], 'expected_head': head['id'], 'note': 'Agent-owned evidence'}, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))

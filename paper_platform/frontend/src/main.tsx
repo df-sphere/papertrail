@@ -38,6 +38,7 @@ import "./theme.css";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
+import { ConflictReviews } from "./Conflicts";
 import type { PdfNavigation, SourcePage } from "./previewNavigation";
 import { ExperimentCard, ExperimentForm, TabForm } from "./Research";
 import type { EvidenceUpload } from "./evidence";
@@ -154,6 +155,7 @@ async function api<T>(
   if (!response.ok)
     throw Object.assign(new Error(result.detail || JSON.stringify(result)), {
       status: response.status,
+      conflict_review: result.conflict_review,
     });
   return result;
 }
@@ -747,6 +749,7 @@ function App() {
     [experimentId, setExperimentId] = useState(""),
     [editing, setEditing] = useState(false),
     [comparing, setComparing] = useState(false),
+    [activeConflict, setActiveConflict] = useState(""),
     [target, setTarget] = useState<{ kind: string; id: string }>({
       kind: "paper",
       id: "paper",
@@ -786,6 +789,27 @@ function App() {
   const accountRef = useRef(session?.user?.username);
   accountRef.current = session?.user?.username;
   paperRef.current = paperId + "|" + branch + "|" + selected;
+  useEffect(
+    () => setActiveConflict(""),
+    [paperId, branch, session?.user?.username],
+  );
+  async function contentRequest<T>(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    key?: string,
+  ): Promise<T> {
+    const view = paperRef.current,
+      account = accountRef.current;
+    try {
+      return await api<T>(path, method, body, key);
+    } catch (problem) {
+      const review = (problem as { conflict_review?: string }).conflict_review;
+      if (review && view === paperRef.current && account === accountRef.current)
+        setActiveConflict(review);
+      throw problem;
+    }
+  }
   async function sessionLoad() {
     const s = await api<Session>("session/");
     csrf = s.csrf;
@@ -992,7 +1016,7 @@ function App() {
       });
       if (retry.current?.signature !== signature)
         retry.current = { signature, key: crypto.randomUUID() };
-      await api(
+      await contentRequest(
         `papers/${id}/${uploads ? "experiments" : "changes"}/`,
         "POST",
         {
@@ -1470,6 +1494,36 @@ function App() {
             discussion={discussionData?.backup}
           />
         )}
+        {record && session?.user && (
+          <ConflictReviews
+            key={paperId + "|" + session.user.username}
+            paperId={paperId}
+            branch={branch}
+            active={activeConflict}
+            select={setActiveConflict}
+            request={api}
+            completed={async (destination) => {
+              setActiveConflict("");
+              setEditing(false);
+              setModal("");
+              setError("");
+              setSelected("");
+              setBranch(destination);
+              await load(paperId, "", destination);
+              await list();
+            }}
+            renderPdf={(url) => (
+              <Pdf
+                url={url}
+                preservePage
+                darkMode={darkMode}
+                originalColors={originalPaperColors}
+                setOriginalColors={setOriginalPaperColors}
+                preferenceSaving={preferences.saving}
+              />
+            )}
+          />
+        )}
         {discussionError && (
           <div className="banner error" role="alert">
             {discussionError}
@@ -1513,8 +1567,9 @@ function App() {
           <div className="banner protected-master">
             <GitBranch size={17} />
             <span>
-              Root publishes content on master. Every paper participant can
-              comment here; use a working branch for your content edits.
+              Root and root's authorized agents publish content on master. Every
+              paper participant can comment here; use a working branch for your
+              content edits.
             </span>
             {canEdit && (
               <button onClick={() => setEditing(true)}>
@@ -1536,8 +1591,8 @@ function App() {
           !canWrite && (
             <div className="banner">
               <span>
-                Content changes belong to this branch's creator. You can add
-                comments and replies.
+                Content changes belong to this branch's human owner and their
+                authorized agents. You can add comments and replies.
               </span>
               {canEdit && (
                 <button onClick={() => setModal("Create branch")}>
@@ -1911,7 +1966,7 @@ function App() {
           }}
           preferenceSaving={preferences.saving}
           preferenceError={preferences.error}
-          request={api}
+          request={contentRequest}
           close={() => setEditing(false)}
           renderPdf={(url, navigation) => (
             <Pdf
@@ -2034,7 +2089,7 @@ function App() {
                   if (modal === "Upload manuscript") {
                     f.append("expected_head", record!.id);
                     f.append("branch", branch);
-                    await api(
+                    await contentRequest(
                       `papers/${paperId}/manuscript/`,
                       "POST",
                       f,

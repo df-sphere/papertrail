@@ -410,9 +410,10 @@ export async function tableBrowserChecks({
       await dialog
         .getByRole("button", { name: "Save to workspace", exact: true })
         .click();
+      await page.getByRole("button", { name: "Close conflict review" }).click();
       await dialog
         .getByRole("alert")
-        .filter({ hasText: /paper changed/i })
+        .filter({ hasText: /branch changed/i })
         .waitFor();
       assert.equal(
         await editor.getByLabel("Row 1 column 2", { exact: true }).inputValue(),

@@ -634,9 +634,9 @@ export function PaperEditor({
             <option value="existing" disabled={protectedBranch}>
               {branch}
               {protectedMaster
-                ? " (root only)"
+                ? " (root and root’s agents only)"
                 : protectedBranch
-                  ? " (creator only)"
+                  ? " (branch owner and their agents only)"
                   : ""}
             </option>
             <option value="new">Create a new branch</option>

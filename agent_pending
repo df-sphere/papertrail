@@ -158,6 +158,27 @@ scenarios pass. Real local SSH tests cover authorization, clone/push and failure
 Live migration/UI/API verified; existing history unchanged. No real remote supplied.
 
 R03. Owners, members and agent subaccounts
+Approved and implemented for 0.14.0, 2026-11-24 — shared human/agent branches:
+- User requests that a human and their agents can edit their owned branch and
+  asks for a website choice between competing changes when saves collide.
+- Supersedes0.13.0 exact-creator ownership with human-account ownership and separate
+  author attribution; active agents scoped to the paper may edit their human
+  owner's working branches.
+- Explicit user correction: master content may be edited/committed by root and
+  root's authorized agents. This supersedes the proposed human-only master rule;
+  implement content-write authorization separately from other root privileges.
+- Preserve stale incoming content/files as a durable conflict draft. Compare the
+  starting content, latest branch content and submitted changes. Human owner can
+  keep current, use incoming or combine each conflict, retaining independent
+  changes and recoverable originals. Revalidate head/compilation on final save;
+  publish a new commit without rewriting accepted history.
+- User approved the workflow and requests a sequential guide: resolve one conflict,
+  save the decision, advance to the next, then preview/confirm the final commit.
+  Implemented0.14.0: full188 backend plus37 final targeted checks and62 existing/
+  five conflict browser scenarios pass. Backed-up preview upgraded ongnr-1:8766;
+  all retained content and existing database values preserved. Pending drafts/files need
+  database/common backup; they do not sync as Git content until resolved.
+
 - A project may have multiple owners. Owners can merge to master and release/tag
   a version. Owners add other users to the project.
 - Other users work on branches; they do not acquire owner powers by contributing.
@@ -440,17 +461,23 @@ this personal inbox remains a later increment.
 2. WHAT EXISTS, AND WHAT CHANGES
 ==============================
 
-Implemented baseline, application 0.8.0; validation recorded in SUMMARY.txt:
+Implemented status through application 0.14.0; validation recorded in SUMMARY.txt:
 - Branches, history, discussions, API agent attribution, reviewed merges, export.
 - LaTeX editing, successful-compile commit gate, temporary PDF page following,
   continuous preview, arbitrary commit comparisons and corrected Done behavior.
 - Password changes and per-user agent credentials with paper-scoped access.
 - R07 custom tabs/order, richer editable experiment evidence and tab discussions;
-  selecting a revision restores its whole paper/tab/experiment/comment snapshot.
+  selecting a revision restores its paper/tab/experiment content. Since0.13.0,
+  discussions use an independent database event log anchored to commits; open
+  comments carry forward, and resolved comments have saved visibility controls.
+- R03 shared human/agent branch ownership and sequential competing-save review
+  are implemented in0.14.0. Root and root's authorized agents edit master; the
+  human branch owner resolves collisions. Human-only administration, deletion
+  and explicit cross-branch merge completion remain separate permissions.
 
 New work or changed policy:
-- Current master writes/final merges require human root. R03 instead introduces
-  project-owner authority; update every browser/API/merge authorization path.
+- R03's approved0.14.0 ownership/master policy is implemented. Earlier proposals
+  for broader project-owner merge/release authority are not the current policy.
 - R02 now authorizes root-only website registration of multiple independent SSH
   paper repositories, accepting only empty or existing Papertrail repositories.
 - Current agent creation checks the human's paper access but does not implement

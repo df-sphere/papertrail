@@ -61,7 +61,7 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         self.assertEqual(branch_creator(self.archive.records(), 'draft/charts'), creator)
         self.alice.username = 'renamed'; self.alice.save()
         self.assertEqual(self.change({'type': 'metadata', 'title': 'Still owned'}).status_code, 200)
-        for client, allowed in ((self.client, True), (self.reviewer, False), (self.root_client, False), (self.agent_client, False)):
+        for client, allowed in ((self.client, True), (self.reviewer, False), (self.root_client, False), (self.agent_client, True)):
             branches = {b['name']: b for b in client.get(self.url+'branches/').json()}
             self.assertEqual(branches['draft/charts']['creator'], creator)
             self.assertEqual(branches['draft/charts']['can_edit'], allowed)
@@ -75,7 +75,7 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
             self.assertEqual(branch_creator(self.archive.records(), name), fork['actor'])
             allowed = self.change({'type': 'metadata', 'title': name}, client, branch=name)
             self.assertEqual(allowed.status_code, 200, allowed.content)
-            self.assertEqual(self.change({'type': 'metadata', 'title': 'Original owner'}, branch=name).status_code, 403)
+            self.assertEqual(self.change({'type': 'metadata', 'title': 'Original owner'}, branch=name).status_code, 200 if name == 'agent' else 403)
             self.assertEqual(self.change({'type': 'comment', 'body': 'Original owner can review'}, branch=name).status_code, 200)
 
     def test_every_content_route_rejects_noncreators_without_publishing_files(self):
@@ -91,7 +91,7 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
             {'type': 'task', 'title': 'Forbidden'},
             {'type': 'delete', 'kind': 'experiment', 'id': experiment['id'], 'reason': 'Forbidden'},
         ]
-        for client in (self.reviewer, self.agent_client, self.root_client):
+        for client in (self.reviewer, self.root_client):
             with self.subTest(client=client):
                 for command in commands:
                     self.assertEqual(self.change(command, client).status_code, 403)

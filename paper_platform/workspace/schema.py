@@ -47,9 +47,9 @@ SCHEMA={
   'Export':obj({'schema':{'const':1},'paper_id':UUID,'records':{'type':'array','items':ref('Commit')},'artifacts':{'type':'object','additionalProperties':{'type':'string','contentEncoding':'base64'}}},['schema','paper_id','records','artifacts']),
  }},'paths':{}
 }
-SCHEMA['info']['version'] = '0.13.0'
-SCHEMA['info']['description'] = 'Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Content edits require the branch creator, and master content requires human root. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges.'
-SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and creator/root restrictions.'}},['name','head','sequence','review','creator','can_edit'])
+SCHEMA['info']['version'] = '0.14.0'
+SCHEMA['info']['description'] = 'Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges.'
+SCHEMA['components']['schemas']['Branch'] = obj({'name':S,'head':S,'sequence':{'type':'integer'},'review':{'type':'boolean'},'creator':ref('Actor'),'can_edit':{'type':'boolean','description':'Whether this caller may change branch content, including membership and human-owner/root-agent restrictions.'}},['name','head','sequence','review','creator','can_edit'])
 SCHEMA['components']['schemas']['Branch']['properties']['sync'] = obj({'state':{'enum':['local_only','pending','syncing','synchronized','failed']},'message':S,'checked_at':{'type':['string','null'],'format':'date-time'},'local_commit':S,'remote_commit':{'type':['string','null']}},['state','message','checked_at'])
 SCHEMA['info']['description'] += ' Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit.'
 for name in ('Change', 'PaperEdit', 'ExperimentEdit'):
@@ -109,7 +109,7 @@ paths['/papers/{paper_id}/export/']={'get':operation('Export retained history an
 upload=operation('Upload a versioned PDF up to 12 MB',result=ref('Commit'),write=True)
 upload['requestBody']={'required':True,'content':{'multipart/form-data':{'schema':obj({'file':{'type':'string','format':'binary'},'branch':{'type':'string','default':'master'},'expected_head':S,'note':S},['file','expected_head','note'])}}}
 paths['/papers/{paper_id}/manuscript/']={'post':upload}
-paths['/papers/{paper_id}/edit/']={'post':operation('Commit edited text, generated PDF and required comment atomically; only human root may target master',ref('PaperEdit'),ref('Commit'),True)}
+paths['/papers/{paper_id}/edit/']={'post':operation('Commit edited text, generated PDF and required comment atomically; root and root-owned authorized agents may target master',ref('PaperEdit'),ref('Commit'),True)}
 preview=operation('Render a private draft without publishing artifacts or history',obj({'branch':S,'expected_head':S,'document':ref('ManuscriptSource'),'include_source_map':{'type':'boolean','default':False,'description':'Return JSON with a base64 PDF and source-line/page associations instead of raw PDF bytes.'}},['branch','expected_head','document']))
 preview['responses']['200']={'description':'Temporary draft; no publication. JSON only when include_source_map is true; otherwise PDF bytes.','content':{'application/pdf':{'schema':{'type':'string','format':'binary'}},'application/json':{'schema':obj({'pdf_base64':{'type':'string','contentEncoding':'base64'},'pdf_sha256':{'type':'string','pattern':'^[a-f0-9]{64}$'},'source_map':{'type':'array','description':'Optional page map: one-based body source lines and PDF pages. Empty for Markdown or unavailable maps.','items':obj({'line':{'type':'integer','minimum':1},'page':{'type':'integer','minimum':1}},['line','page'])}},['pdf_base64','pdf_sha256','source_map'])}}}
 paths['/papers/{paper_id}/edit/']['post']['responses']['400']['description']='Invalid draft or failed compilation; no commit, branch or artifact is added. A successful earlier preview never authorizes changed source.'
@@ -139,3 +139,36 @@ paths['/papers/{paper_id}/changes/']['post']['summary'] += ' Legacy comment/reso
 paths['/papers/{paper_id}/changes/']['post']['responses']['200'] = response({'oneOf':[ref('Commit'),ref('DiscussionWrite')]})
 paths['/papers/{paper_id}/merges/{proposal_id}/']['post']['summary'] += ' Comment actions use the discussion database and leave review/content heads unchanged.'
 paths['/papers/{paper_id}/merges/{proposal_id}/']['post']['responses']['200'] = response({'oneOf':[ref('Commit'),ref('DiscussionWrite')]})
+
+
+# Same-branch competing content submissions, separate from explicit branch merges.
+SCHEMA['components']['schemas']['ContentConflict'] = obj({
+ 'id':UUID,'branch':S,'base_commit':S,'target_commit':S,'revision':{'type':'integer'},
+ 'status':{'enum':['pending','resolved','discarded']},'stale':{'type':'boolean'},
+ 'can_resolve':{'type':'boolean'},'incoming_actor':ref('Actor'),'current_actor':ref('Actor'),
+ 'note':S,'result_commit':S,'remaining':{'type':'integer'},'state':{'type':'object'},
+ 'conflicts':{'type':'array','items':obj({'id':S,'path':{'type':'array','items':S},'kind':S,
+    'base':{},'current':{},'incoming':{},'missing':{'type':'object'},'allow_custom':{'type':'boolean'},
+    'resolution':{'type':['object','null']}},['id','path','kind','base','current','incoming','missing','allow_custom','resolution'])},
+ 'incoming_files':{'type':'array','items':ref('EvidenceFile')},'audit':{'type':'array','items':{'type':'object'}}},
+ ['id','branch','base_commit','target_commit','revision','status','stale','can_resolve'])
+review_action=obj({'action':{'enum':['resolve','refresh','discard','complete']},'expected_revision':{'type':'integer'},
+ 'conflict_id':S,'choice':{'enum':['current','incoming','custom']},'value':S,'confirmed':{'type':'boolean'},'note':S},
+ ['action','expected_revision'])
+review_path='/papers/{paper_id}/conflicts/'
+paths[review_path]={'get':operation('List pending competing submissions; optional branch filter. Any paper participant can read. Summaries omit state/conflicts/files/audit.',result={'type':'array','items':ref('ContentConflict')})}
+paths[review_path]['get']['parameters']=[{'in':'query','name':'branch','schema':S}]
+paths[review_path+'{review_id}/']={
+ 'get':operation('Read saved base/current/incoming conflicts and decisions',result=ref('ContentConflict')),
+ 'post':operation('Human owner saves each conflict choice, refreshes a stale comparison, discards, or confirms completion. Complete requires all choices, confirmed=true, a commit note, current pinned head and successful final compilation. Refresh clears decisions. Request IDs support exact retries.',review_action,ref('ContentConflict'),True)}
+paths[review_path+'{review_id}/preview/']={'post':operation('Compile the selected result without advancing content. Requires matching revision and current target; all conflicts resolved.',obj({'expected_revision':{'type':'integer'}},['expected_revision']),obj({'pdf_base64':{'type':'string','contentEncoding':'base64'},'revision':{'type':'integer'}},['pdf_base64','revision']))}
+paths[review_path+'{review_id}/artifacts/{digest}/']={'get':{'summary':'Download a retained incoming file under current paper access; scripts/inputs download and never execute.','responses':{'200':{'description':'Verified file bytes'}}}}
+for path,methods in list(paths.items()):
+    if '/conflicts/' in path:
+        methods['parameters']=[{'in':'path','name':'paper_id','required':True,'schema':UUID}]
+        if '{review_id}' in path: methods['parameters'].append({'in':'path','name':'review_id','required':True,'schema':UUID})
+        if '{digest}' in path: methods['parameters'].append({'in':'path','name':'digest','required':True,'schema':S})
+for route in ('changes','edit','experiments','manuscript'):
+    paths[f'/papers/{{paper_id}}/{route}/']['post']['responses']['409']={
+     'description':'On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.',
+     'content':{'application/json':{'schema':obj({'detail':S,'conflict_review':UUID},['detail'])}}}

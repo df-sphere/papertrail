@@ -32,9 +32,11 @@ def issue_agent(owner, name, papers):
 
 class AttributedActor(dict):
     """Serializable author snapshot with request-local authorization context."""
-    def __init__(self, values, unclaimed_branches=()):
+    def __init__(self, values, unclaimed_branches=(), master_writer=False, content_editor=True):
         super().__init__(values)
         self.unclaimed_branches = frozenset(unclaimed_branches)
+        self.master_writer = master_writer
+        self.content_editor = content_editor
 
 
 def attribution(request):
@@ -46,4 +48,6 @@ def attribution(request):
         values = {'id': f'agent:{agent.id}', 'kind': 'agent', 'label': f'{agent.name} ({owner})', 'name': agent.name, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': False}
     else:
         values = {'id': f'human:{user.pk}', 'kind': 'human', 'label': owner, 'username': user.username, 'owner_username': user.username, 'owner_id': str(user.pk), 'owner_name': owner, 'deletion_admin': user.username == 'root' and user.is_superuser}
-    return AttributedActor(values, getattr(request, '_unclaimed_branches', ()))
+    return AttributedActor(values, getattr(request, '_unclaimed_branches', ()),
+                           master_writer=user.username == 'root' and user.is_superuser,
+                           content_editor=getattr(request, '_paper_editor', True))

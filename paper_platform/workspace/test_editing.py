@@ -46,9 +46,9 @@ class EditingTests(RuntimeMixin, TestCase):
     def edit(self,client=None,key=None,**changes):
         return (client or self.client).post(self.url+'edit/',self.envelope(**changes),format='json',HTTP_IDEMPOTENCY_KEY=key or str(uuid4()))
 
-    def test_only_human_root_can_write_master_through_every_public_route(self):
+    def test_only_root_and_its_agents_can_write_master_through_public_routes(self):
         count=len(self.archive.records())
-        for client in (self.client,*self.agents):
+        for client in (self.client,self.agents[0]):
             for command in ({'type':'metadata','title':'Blocked'},):
                 r=client.post(self.url+'changes/',{'expected_head':self.initial['id'],'note':'Forbidden master change','command':command},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
                 self.assertEqual(r.status_code,403,r.content)
@@ -60,6 +60,9 @@ class EditingTests(RuntimeMixin, TestCase):
         accepted=self.edit(self.root_client,new_branch=None)
         self.assertEqual(accepted.status_code,200,accepted.content)
         self.assertEqual(self.archive.head()['id'],accepted.json()['id'])
+        agent_edit = self.edit(self.agents[1],new_branch=None,expected_head=accepted.json()['id'],document={**self.source,'body':'Root agent revision'})
+        self.assertEqual(agent_edit.status_code,200,agent_edit.content)
+        self.assertEqual(agent_edit.json()['actor']['kind'],'agent')
 
     def test_new_branch_edit_is_one_atomic_commit_with_source_pdf_note_and_git_file(self):
         old={p:p.read_bytes() for p in (self.archive.path/'commits').glob('*.json')}

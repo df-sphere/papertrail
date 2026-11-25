@@ -344,15 +344,18 @@ class Archive:
             if old:
                 return old
             parent = branch_heads(records).get(branch)
+            review_needed = False
+            latest = parent
             if parent is None and records:
                 raise ArchiveError('Create the branch before publishing changes')
             if parent:
                 from .branch_policy import is_discussion_change, require_working_creator, require_compatible_head
                 if not is_discussion_change(command):
                     require_working_creator(records, branch, actor)
-                if command.get('type') in ('resolve', 'delete') and parent['id'] != expected:
+                if not self.database_discussions and command.get('type') in ('resolve', 'delete') and parent['id'] != expected:
                     raise Conflict('The paper changed. Refresh and review your draft before retrying.')
-                require_compatible_head(records, parent, expected)
+                from .conflicts import submission_base
+                parent, review_needed = submission_base(self, records, parent, expected, actor, note, request_id, command)
             elif expected is not None:
                 raise Conflict('The paper changed. Refresh and review your draft before retrying.')
             state = copy.deepcopy(parent['state'] if parent else initial)
@@ -370,6 +373,9 @@ class Archive:
                     # A retry must still find the accepted commit after account names change.
                     recipient = (resolve_comment_recipient or general_recipient)(command.get('recipient'))
                 apply_change(state, command, actor, number, recipient)
+            if review_needed:
+                from .conflicts import retain
+                retain(self, records, latest, parent, state, actor, note, request_id, command)
             return self.append(records, branch, [parent['id']] if parent else [], state, actor, note, request_id, command)
 
     def fork(self, name, base_commit, from_branch, expected, actor, note, request_id):

@@ -107,8 +107,9 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
     source = document(draft)
     if not isinstance(description, str) or len(description) > 3000:
         raise ArchiveError('Description must contain at most 3000 characters')
-    if target == 'master' and not (actor['kind'] == 'human' and actor.get('deletion_admin')):
-        raise ArchiveError('Only the human root account can commit to master')
+    from .branch_policy import can_write_master
+    if target == 'master' and not can_write_master(actor):
+        raise ArchiveError('Only root and root\'s authorized agents can commit to master')
     command = {'type': 'edit_paper', 'from_branch': branch, 'base_commit': expected, 'new_branch': new_branch, 'document': source, 'description': description}
     with archive.lock():
         records = archive.records()
@@ -116,6 +117,7 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
         if old:
             return old
         head, base = base_record(archive, records, branch, expected)
+        review_needed = False
         if new_branch is not None:
             if target in branch_heads(records):
                 raise Conflict('Branch name already exists; choose a new name')
@@ -123,8 +125,8 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
         else:
             from .branch_policy import require_working_creator, require_compatible_head
             require_working_creator(records, branch, actor)
-            require_compatible_head(records, head, expected)
-            parent = head
+            from .conflicts import submission_base
+            parent, review_needed = submission_base(archive, records, head, expected, actor, note, request_id, command)
         state = copy.deepcopy(parent['state'])
         if (state.get('manuscript') or {}).get('source') == source and state['title'] == source['title'] and state['description'] == description:
             raise ArchiveError('There are no paper changes to commit')
@@ -137,5 +139,8 @@ def commit_edit(archive, branch, expected, new_branch, draft, description, actor
         immutable_write(archive.path / 'artifacts' / digest, data)
         state['title'], state['description'], state['manuscript'] = source['title'], description, artifact
         state['artifacts'][digest] = artifact
+        if review_needed:
+            from .conflicts import retain
+            retain(archive, records, head, parent, state, actor, note, request_id, command)
         metadata = {'fork': {'base_commit': base['id'], 'from_branch': branch, 'source_head': head['id']}} if new_branch is not None else {}
         return archive.append(records, target, [parent['id']], state, actor, note, request_id, command, **metadata)

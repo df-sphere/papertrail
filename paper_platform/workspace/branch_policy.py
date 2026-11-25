@@ -17,15 +17,33 @@ def is_discussion_change(command):
         command.get('type') == 'delete' and command.get('kind') == 'comment')
 
 
+def owner_id(actor):
+    if actor.get('owner_id'):
+        return str(actor['owner_id'])
+    identity = actor.get('id', '')
+    return identity.removeprefix('human:') if actor.get('kind') == 'human' and identity.startswith('human:') else None
+
+
+def can_write_master(actor):
+    # Request-local capability: agent authors never acquire deletion/admin powers.
+    return bool(getattr(actor, 'master_writer', False) or
+                (actor.get('kind') == 'human' and actor.get('deletion_admin')))
+
+
+def same_owner(creator, actor):
+    return bool(creator and (creator['id'] == actor['id'] or
+                (owner_id(creator) is not None and owner_id(creator) == owner_id(actor))))
+
+
 def can_edit_branch(records, branch, actor):
     if branch == 'master':
-        return actor.get('kind') == 'human' and bool(actor.get('deletion_admin'))
+        return can_write_master(actor)
     if branch.startswith('review/'):
         return False
     if branch in getattr(actor, 'unclaimed_branches', ()):
         return False
     creator = branch_creator(records, branch)
-    return bool(creator and creator['id'] == actor['id'])
+    return same_owner(creator, actor)
 
 
 def require_working_creator(records, branch, actor):
@@ -36,8 +54,8 @@ def require_working_creator(records, branch, actor):
     if branch in getattr(actor, 'unclaimed_branches', ()):
         raise BranchPermissionDenied('This branch was imported from another installation. Create your own branch to edit; comments are still allowed.')
     creator = branch_creator(records, branch)
-    if creator and creator['id'] != actor['id']:
-        raise BranchPermissionDenied('Only this branch\'s creator can change its content. You can comment or create your own branch.')
+    if creator and not same_owner(creator, actor):
+        raise BranchPermissionDenied('Only this branch\'s human owner and their authorized agents can change its content. You can comment or create your own branch.')
 
 
 def content_state(state):

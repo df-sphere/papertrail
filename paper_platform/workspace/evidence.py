@@ -193,9 +193,11 @@ def commit_experiment(archive, branch, expected, actor, note, request_id, experi
         if retried:
             return retried
         parent = archive.head(branch, records)
+        latest = parent
         from .branch_policy import require_working_creator, require_compatible_head
         require_working_creator(records, branch, actor)
-        require_compatible_head(records, parent, expected)
+        from .conflicts import submission_base
+        parent, review_needed = submission_base(archive, records, parent, expected, actor, note, request_id, command)
         state = copy.deepcopy(parent['state'])
         for key, (_, metadata) in decoded.items():
             existing = state['artifacts'].get(key)
@@ -217,4 +219,7 @@ def commit_experiment(archive, branch, expected, actor, note, request_id, experi
         # unreferenced blobs; they are inaccessible and excluded from exports.
         for key, (data, _) in decoded.items():
             immutable_write(archive.path / 'artifacts' / key, data)
+        if review_needed:
+            from .conflicts import retain
+            retain(archive, records, latest, parent, state, actor, note, request_id, command)
         return archive.append(records, branch, [parent['id']], state, actor, note, request_id, command)

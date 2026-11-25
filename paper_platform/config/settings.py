@@ -2,6 +2,7 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_ROOT = os.environ.get('PAPER_FRONTEND_ROOT')  # Optional staged build for isolated browser validation.
 RUNTIME = Path(os.environ.get('PAPER_RUNTIME', BASE_DIR / '.runtime' / 'preview'))
 RUNTIME.mkdir(parents=True, exist_ok=True, mode=0o700)
 DEBUG = os.environ.get('PAPER_PRODUCTION') != '1'

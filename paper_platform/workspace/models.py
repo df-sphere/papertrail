@@ -96,3 +96,29 @@ class DiscussionEvent(models.Model):
             models.UniqueConstraint(fields=['paper', 'sequence'], name='discussion_sequence_unique'),
             models.UniqueConstraint(fields=['paper', 'request_id'], name='discussion_request_unique'),
         ]
+
+
+class ContentConflict(models.Model):
+    """Durable competing submission; publishing it never rewrites a content head."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    branch = models.CharField(max_length=200)
+    owner_id = models.CharField(max_length=100)
+    base_commit = models.CharField(max_length=64)
+    target_commit = models.CharField(max_length=64)
+    incoming_actor = models.JSONField()
+    incoming_state = models.JSONField()
+    note = models.CharField(max_length=1000)
+    request_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    resolutions = models.JSONField(default=dict)
+    audit = models.JSONField(default=list)
+    revision = models.PositiveIntegerField(default=1)
+    status = models.CharField(max_length=20, default='pending')
+    result_commit = models.CharField(max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['paper_id', 'request_id'], name='content_conflict_request_unique')]

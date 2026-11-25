@@ -1,5 +1,23 @@
 # Application versions
 
+Source milestone — 2026-11-24: user-requested0.14.0 commit, titled
+Share human-owned branches with agents and add conflict resolution, records the
+completed implementation, migration, tests and documentation on top of14da681.
+Earlier uncommitted notes describe the state before this requested milestone.
+No source remote push requested; R04 MCP integration remains proposed.
+
+- 0.14.0 — 2026-11-24: approved human-owned branches shared with
+active scoped agents, including root's agents on master. Durable competing drafts,
+sequential Git text/structured conflict choices, saved progress and human-owner
+confirmation with final compilation and current-head checks. Root-agent admin,
+deletion and explicit cross-branch merge completion remain forbidden. Full188
+backend tests plus37 final targeted tests, nine unit files,62 existing and five
+conflict browser scenarios pass. Built assets and migration0008 activated on
+gnr-1:8766; all24 records,10 heads,36 files and existing DB values preserved.
+Backup: accounts-pre-0.14-20261125T013121Z.sqlite3 (UTC date). Source remains
+uncommitted on14da681. Pending review state/files require database/common backup;
+only resolved content enters ordinary Git synchronization.
+
 Source milestone — 2026-11-24: user-requested 0.13.0 commit, titled
 Store commit-linked comments in database and add resolved discussion controls,
 records the completed implementation, tests and documentation on top of6a80f9a.

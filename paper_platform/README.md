@@ -1,6 +1,7 @@
-# Papertrail — local paper collaboration, 0.13.0
+# Papertrail — local paper collaboration, 0.14.0
 
-Version 0.13 moves discussions to the account database, anchored to the content
+Version 0.14 adds shared human/agent branches and sequential conflict review.
+Version 0.13 moved discussions to the account database, anchored to the content
 commit being reviewed. Any paper participant can comment on any branch, including
 master, without advancing its content head. Open discussions carry forward to
 descendant revisions until resolved. Resolved discussions are hidden by default;
@@ -499,9 +500,10 @@ viewing the original commit. Earlier legacy snapshots retain their imported
 discussion history until a new database event updates the thread. A tab absent
 from the chosen snapshot falls back to Paper. **Branch from this revision** restores
 that entire state into a new branch, preserving later work on the original branch.
-Normal content branch protection applies: human root publishes to master; others
-use working branches. Reviewers can discuss on every branch but cannot edit tabs
-or experiments. Stale saves are rejected and open forms keep their text.
+Normal content branch protection applies: root and root-owned authorized agents
+publish to master; others use working branches. Reviewers can discuss on every
+branch but cannot edit tabs or experiments. Competing valid saves are retained
+for conflict review, and open forms keep their text.
 
 Tabs are optional in older snapshots. Reading/exporting/rebuilding them does not
 rewrite their content or Git identifiers. Tab and experiment edits use the same
@@ -670,31 +672,64 @@ python paper_platform/agent_client.py diff PAPER_UUID FROM_RECORD_ID TO_RECORD_I
 
 ## Branch creators, centralized saves and root review
 
-Every working branch belongs to the human or agent that created it. Only that
-identity may change its paper, experiments, charts, tables, tabs, tasks or metadata.
-The branch creator appears beside the revision selector. Other members can add
-comments and replies; editors can use **Create your own branch** to propose content
-changes. **Edit paper** on someone else's branch defaults to saving a new branch.
-Agents have separate identities: an owner's agent creates its own working branch.
-Root does not override another creator's content permissions on working branches.
+Every working branch belongs to a human account: either its human creator or the
+human who owns the creating agent. That human and their active, paper-scoped
+agents may edit its paper, experiments, charts, tables, tabs, tasks and metadata.
+Actual authors remain individually named. Root does not override another human's
+working branch. Imported foreign branches still require a local fork; matching
+account identifiers do not grant ownership.
 
-The application server publishes content commits locally under one lock per paper.
-Discussions use a separate database transaction and lock. If Alice starts editing
-at commit A and Bob adds a comment about A, Alice's content save becomes B with A
-as its parent; Bob's comment remains visible at B. No rebase is needed. Concurrent
-content changes still require explicit conflict review, even if later reverted.
-Resolve/delete requests can include the thread's `expected_version` to detect
-intervening replies; merge/fork operations still validate content heads. Branch
-ownership derives from its first retained record on that named branch.
+Root and root's authorized agents may append content to `master`. Only human
+root retains deletion, account/repository/SSH-key administration and explicit
+cross-branch merge completion. All authorized paper participants can comment on
+any branch, including master, independently of these content permissions.
 
-Only the human application account **root** can append commits to `master` or
-complete a merge; its destination must be master or a root-created working branch.
-Master content protection applies to task/metadata changes,
-manuscript uploads and editor saves. Paper owners and agents, including agents
-owned by root, have no bypass. They work on non-master branches and submit merge
-reviews. Every authorized participant may comment on master. Existing histories
-are preserved, including commits created before this
-rule was introduced.
+The server serializes content publication under one lock per paper. Database
+comments have a separate transaction and lock: a comment never makes a content
+submission stale. If a human and their agent submit content from the same starting
+commit, the first valid save becomes a commit. The competing valid submission and
+its files are retained in a database review; its API response is HTTP 409 with a
+`conflict_review` identifier. Retrying the same request returns that same review.
+The website opens it automatically and also lists **Competing changes to review**
+on the selected branch.
+
+The human branch owner (root for master) resolves the review:
+
+1. Compare the starting, current and incoming values, one conflict at a time.
+2. Keep current, use incoming, or edit combined text where supported. Each choice
+   is saved immediately; the next unresolved conflict appears. Previous/next
+   controls and reloading allow resuming or revising decisions.
+3. Inspect the combined paper and experiment contents and compile a temporary PDF.
+   Independent edits combine automatically. Git identifies manuscript text regions;
+   stable experiment/chart/table identities guide structured comparisons. Coupled
+   changes to a chart and its reproduction inputs require a joint evidence choice
+   to avoid silently pairing a figure with the wrong recipe.
+4. Enter a commit comment and explicitly confirm the result. The server compiles
+   again, validates every evidence reference and checks the current branch head
+   before appending one commit. Failure retains the review and decisions.
+
+A further content commit makes the review stale: **Refresh comparison** compares
+against the new head and clears earlier choices for review. Closing the dialog
+keeps the draft and decisions. **Close without publishing** marks it discarded
+while retaining the original submission for recovery. Agents and other paper
+participants can inspect reviews; only the human owner makes final decisions.
+The accepted history is never rebased or replaced. The resolved commit records
+original incoming attribution, reviewer and decisions; its parent is the current
+branch head. It uses the ordinary outgoing Git synchronization queue.
+
+Pending/discarded submissions and decision history live in the account database;
+their files live in common immutable artifact storage. Back up **both** locations.
+Pending reviews are not included in a paper Git export or the separate discussion
+backup. Once resolved, selected content and its referenced artifacts are committed
+and synchronized normally. The original saved incoming state remains in the local
+database, including after completion. Migration `0008_shared_branch_conflicts`
+adds this storage without rewriting existing paper commits or comments.
+
+The API exposes `/papers/{paper_id}/conflicts/`, review detail/actions at
+`conflicts/{review_id}/`, `preview/`, and `artifacts/{digest}/`. Actions require an
+`expected_revision` and `Idempotency-Key`; complete additionally requires a note
+and `confirmed: true`. See `openapi.json` for the complete contract. Explicit
+cross-branch merge reviews below remain a separate root-confirmed workflow.
 
 Only root can add a paper. Creating one from an empty repository establishes its
 initial master snapshot; all subsequent commits to master are protected. Root is
@@ -1084,3 +1119,7 @@ There are no general-purpose execution or chatbot endpoints in this release.
 Neither an API token nor clicking a chart can run a scientific job. The approved
 real manuscript, common-folder destination, reviewers and compute allocations
 remain decisions for the next applicable stage.
+
+Run `bash paper_platform/dev.sh browser-conflicts` for the sequential conflict,
+resume, preview/commit, stale refresh, retry and mobile/dark-mode scenarios.
+`PAPER_FRONTEND_ROOT` may point the test server at an isolated build directory.

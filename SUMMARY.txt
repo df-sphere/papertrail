@@ -1,3 +1,137 @@
+2026-11-24 — Requested shared-branch conflict source milestone — 0.14.0
+User requests a commit and reconfirms shared human/agent ownership and website
+choices for simultaneous saves. Confirm implemented per-conflict author-labelled
+current/incoming/combined choices, automatic preservation of independent changes,
+durable submissions/decisions, human-owner confirmation and final compilation.
+Recording Share human-owned branches with agents and add conflict resolution
+on top of14da681. Includes implementation, migration0008, API/schema, sequential
+website guide, regression tests and updated requirements/history documentation.
+Prior full188 backend plus37 final targeted tests, nine unit files,62 existing and
+five conflict browser scenarios, build/schema/migration/live checks remain valid.
+Commit-only work: review scope and whitespace; no functional edits or repeated
+tests. Exclude user-owned AGENTS.md/pending_paper.txt and ignored private runtime
+data. No source push requested. Existing0.14 preview/data remain unchanged; R04
+MCP integration is only proposed and is not authorized by this commit request.
+
+2026-11-24 — Continuation checkpoint and current-status reconciliation — 0.14.0
+User asks to continue after the completed conflict workflow. Reread instructions,
+references, plan/history and remaining requirements; current implementation tasks
+are complete and source remains uncommitted. Correct stale agent_pending status
+summary to reflect0.13 DB discussions and0.14 shared-owner/root-agent master rules.
+Identify R04 Model Context Protocol agent integration as the next numbered section;
+propose agreeing its scope before implementation, per the user's section-by-section
+workflow and AGENTS.md. R14 personal inbox remains a separate unapproved increment.
+Documentation only; no app/runtime changes, repeated tests, commit or push. Next:
+user approval/direction for the next section; existing0.14 preview stays available.
+
+2026-11-24 — Shared-branch conflict workflow completed and interrupted diff audited — 0.14.0
+User requests continuation and consistency review of every change after interruption.
+Reread updated instructions/history and audit tracked diff plus five new files.
+Shared human ownership permits authorized owned agents on working branches and
+root-owned agents on master, without deletion/admin/cross-branch merge powers.
+Valid competing submissions/files stay in DB/common storage; the human owner
+resolves Git text regions or structured content one at a time, with saved choices,
+current/incoming/custom options, final PDF preview, required comment/confirmation,
+compile/head validation and one append-only commit through normal Git sync.
+Audit fixes preserve chart insertion positions, avoid conflicts for identical PDF
+bytes with different build metadata, snapshot review lists safely during new saves,
+and recover completion/audit exactly once after DB interruption. Restore explicit
+root-agent cross-branch merge denial regression. Real invalid combined LaTeX fails
+preview/commit without losing decisions and succeeds after correction. Comments
+remain independent DB events and do not stale content; pending originals remain
+local DB/common data until selected content is published (backup boundary documented).
+Validation: full188 backend tests,37 final targeted tests including16 conflict cases,
+nine frontend unit files,62 existing and five final conflict browser scenarios pass.
+TypeScript/build/schema/migration/whitespace checks pass; existing bundle-size warning.
+Resume occurred ongnr-2; existing service confirmed ongnr-1 overSSH. Back up before
+applying0008 and promoting validated assets; restart original gnr-1:8766 supervisor.
+Backup .runtime/preview/accounts-pre-0.14-20261125T013121Z.sqlite3 (UTC timestamp).
+All3papers/24records/10heads/36retainedfiles/6discussionevents and existing DB values
+preserved; no artificial live content/comments added. Live0.14 API/browser checks
+pass with no console errors; Alice's accessible paper/branches and comment/conflict
+endpoints verified. Reports in paper_platform/test-results (ignored). Updated
+PLAN/VERSIONS/agent_pending/notes/README/OpenAPI. User-owned AGENTS.md/pending_paper.txt
+and separate diagnostic history preserved. No source commit/push; baseline14da681.
+Next: user testing; collision guide appears automatically for a competing save.
+
+2026-11-24 — Codex conversation resume diagnostics — tooling, no app version change
+Investigated resume error for 01a1f0cb-eec3-7ff1-aa98-4956015af77a.
+Read-only thread inspection finds retained history, latest turn interrupted,
+and thread not loaded by the connected server. Installed CLI is0.172.0;
+running managed server is0.167.0. Server log confirms active-writer conflict.
+Target writer-lock file exists but lsof identifies no local holder (with a
+tracefs visibility warning); actual writer/possible stale ownership unresolved.
+Checked official OpenAI changelog for occupied-thread retry behavior. Advise
+closing the conversation in the owning app/terminal and retrying with R.
+No processes stopped, locks removed, settings changed, tests run or commit.
+Next if retry fails: identify owning host/process before targeted recovery.
+
+2026-11-24 — Conflict review validation — 0.14.0 in progress
+Full187 backend tests pass after updating shared-owner/root-agent expectations;
+14 new tests cover simultaneous submissions, sequential decisions, uploads and
+reproduction inputs, final preview/compilation failure, stale refresh, idempotency,
+and recovery after publication succeeds but DB status update fails. Nine frontend
+unit files, TypeScript/build/schema/migration consistency pass. Five isolated
+conflict browser scenarios pass: competing editor submission, resume, final PDF/
+confirmation, stale content versus independent comments, mobile/dark layout and
+failed-request retry. Desktop/mobile screenshots reviewed. Additional permission
+check covers editor membership removal. Existing full/evidence browser regressions
+are running against the staged build; live0.13.0 remains unchanged. Next finish
+regressions, backup/migrate0008, promote assets and verify retained live state.
+No source commit or push.
+
+2026-11-24 — Sequential shared-branch conflict implementation underway — 0.14.0
+User approves the shared-owner proposal and specifies one-conflict-at-a-time
+website choices. Implemented shared human/agent authorization including root
+agents on master without admin privileges; durable competing drafts/files;
+three-way text/structured comparisons, saved decisions and final compilation/
+head checks. Ten new backend tests pass. Full sandbox run exposes old policy
+expectations and blocked compiler/SSH subprocesses; updating tests and rerunning
+with required execution permissions. UI built separately in .runtime/conflict-dist;
+live0.13.0 remains untouched. Browser/regression/recovery checks and documentation
+remain before backed-up preview migration. No source commit or push.
+
+2026-11-24 — Root-agent master permission and conflict worked example — proposed 0.14.0
+User explicitly corrects the proposed master rule: root and root's authorized
+agents may edit/commit master, then requests esw for the conflict-flow bullets.
+Reread guidance/history and current permission/edit guards. Record this policy
+correction; existing0.13.0 still restricts master content to human root. Explain
+illustrative C10/C11/C12 commits with root and RootAgent starting from C10, human
+title/conclusion edit saving first, agent conclusion/chart submission retained
+for review, field-wise base/current/incoming comparison, independent title/chart
+changes retained and a human-selected conclusion published after compile/head
+checks. Explain opposite save order, further edits during review, and comments
+remaining independent. Shared ownership/conflict flow is still a proposal, not
+implemented or implicitly approved by a request for an example. Master-write
+permission must be separated from human-only deletion/account administration.
+Updated PLAN/VERSIONS/agent_pending/notes only; no runtime/code edits, tests,
+source commit or push. Next: settle/approve the complete implementation flow.
+
+2026-11-24 — Shared human/agent branch conflict proposal — proposed 0.14.0
+User requests a human and their agents sharing owned branches, with website
+choices when concurrent content submissions collide, and asks for a recommendation.
+Reread instructions/history and inspect branch authorization/publication guards.
+Current0.13.0 at14da681 uses exact actor identity, so human/agent shared ownership
+is not implemented. Content saves already validate the starting revision under
+the publication lock. Recommend human-account branch ownership, separately named
+human/agent authors, active paper-scoped agents sharing that owner's working
+branches, and existing human-root-only master protection. Preserve stale incoming
+content plus files as a durable conflict draft; compare its starting state,
+current content and incoming changes. Offer current/incoming/combined choices
+per conflict, preserve independent changes, retain both submissions for recovery,
+and require the human owner to confirm a new commit on the latest head. Recheck
+head and compilation before publishing. Proposal only; ask approval before this
+large change per AGENTS.md. No code/runtime changes, tests, new commit or push.
+Updated plan/version/requirements/continuation notes; next confirm the workflow.
+
+2026-11-24 — Confirm all-branch commenting — application 0.13.0
+User asks whether every user can already comment on any branch. Read current
+access/discussion handlers and role/branch regressions at14da681. Confirm every
+authorized paper participant, including reviewers and scoped agents, can comment
+on master and others' branches without advancing content heads; paper membership
+and agent scope remain required. Content permissions remain separate. Read-only
+code review; no functional changes, test rerun or source commit requested.
+
 2026-11-24 — Requested database-discussion source milestone — application 0.13.0
 User requested a commit of the completed database discussions and resolved-comment
 controls. Reread repository instructions, references and canonical history; review
@@ -1208,3 +1342,15 @@ No research data, scientific jobs, external sharing or source commits authorized
 Validation: initial git status clean; Python 3.13.5 and Node 22 available;
 Django/PostgreSQL/Docker not installed. Implementation and checks in progress.
 Next: build the foundation, demonstrate export/reconstruction and document limits.
+2026-11-24 — Sequential conflict review implementation started — planned 0.14.0
+User likes the proposed flow and specifies resolving one conflict at a time until
+complete. Proceed with approved shared human/agent ownership and root-agent master
+content permission. Reread instructions/history/reference requirements. Implement
+dedicated request-local master-write capability (no agent deletion/admin powers),
+human-owner working branch checks, durable ContentConflict submissions and APIs,
+Git text-region/structured-evidence three-way comparisons and append-only final
+publication. UI presents current/incoming/combined choices sequentially with saved
+progress, final preview and human-owner confirmation. Ten new backend tests pass,
+including concurrent writers, scope, retries, refreshed heads, compilation failure
+and independent changes. Full regression/UI validation underway. Live0.13 untouched;
+staged frontend build avoids exposing new UI before migration. No source commit.

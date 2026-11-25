@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.13.0",
-    "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Content edits require the branch creator, and master content requires human root. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
+    "version": "0.14.0",
+    "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
   },
   "servers": [
     {
@@ -1161,7 +1161,7 @@
           },
           "can_edit": {
             "type": "boolean",
-            "description": "Whether this caller may change branch content, including membership and creator/root restrictions."
+            "description": "Whether this caller may change branch content, including membership and human-owner/root-agent restrictions."
           },
           "sync": {
             "type": "object",
@@ -1350,6 +1350,126 @@
         "required": [
           "event",
           "discussion"
+        ]
+      },
+      "ContentConflict": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "base_commit": {
+            "type": "string"
+          },
+          "target_commit": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "resolved",
+              "discarded"
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "can_resolve": {
+            "type": "boolean"
+          },
+          "incoming_actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "current_actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "note": {
+            "type": "string"
+          },
+          "result_commit": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "object"
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "base": {},
+                "current": {},
+                "incoming": {},
+                "missing": {
+                  "type": "object"
+                },
+                "allow_custom": {
+                  "type": "boolean"
+                },
+                "resolution": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "path",
+                "kind",
+                "base",
+                "current",
+                "incoming",
+                "missing",
+                "allow_custom",
+                "resolution"
+              ]
+            }
+          },
+          "incoming_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EvidenceFile"
+            }
+          },
+          "audit": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "branch",
+          "base_commit",
+          "target_commit",
+          "revision",
+          "status",
+          "stale",
+          "can_resolve"
         ]
       }
     }
@@ -2295,7 +2415,26 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "Stale head or conflicting idempotency key"
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "conflict_review": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -2360,7 +2499,26 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "Stale head or conflicting idempotency key"
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "conflict_review": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -3146,7 +3304,26 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "Stale head or conflicting idempotency key"
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "conflict_review": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -3207,7 +3384,7 @@
     },
     "/papers/{paper_id}/edit/": {
       "post": {
-        "summary": "Commit edited text, generated PDF and required comment atomically; only human root may target master",
+        "summary": "Commit edited text, generated PDF and required comment atomically; root and root-owned authorized agents may target master",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -3232,7 +3409,26 @@
             "description": "Paper or record not accessible"
           },
           "409": {
-            "description": "Stale head or conflicting idempotency key"
+            "description": "On a valid competing content save, incoming state/files are retained and conflict_review identifies a durable review. No content head advance. Other stale/invalid-retry errors may omit conflict_review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    },
+                    "conflict_review": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ]
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -3622,6 +3818,322 @@
           }
         ]
       }
+    },
+    "/papers/{paper_id}/conflicts/": {
+      "get": {
+        "summary": "List pending competing submissions; optional branch filter. Any paper participant can read. Summaries omit state/conflicts/files/audit.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContentConflict"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "branch",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/conflicts/{review_id}/": {
+      "get": {
+        "summary": "Read saved base/current/incoming conflicts and decisions",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentConflict"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human owner saves each conflict choice, refreshes a stale comparison, discards, or confirms completion. Complete requires all choices, confirmed=true, a commit note, current pinned head and successful final compilation. Refresh clears decisions. Request IDs support exact retries.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentConflict"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "resolve",
+                      "refresh",
+                      "discard",
+                      "complete"
+                    ]
+                  },
+                  "expected_revision": {
+                    "type": "integer"
+                  },
+                  "conflict_id": {
+                    "type": "string"
+                  },
+                  "choice": {
+                    "enum": [
+                      "current",
+                      "incoming",
+                      "custom"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action",
+                  "expected_revision"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "review_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/conflicts/{review_id}/preview/": {
+      "post": {
+        "summary": "Compile the selected result without advancing content. Requires matching revision and current target; all conflicts resolved.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pdf_base64": {
+                      "type": "string",
+                      "contentEncoding": "base64"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "pdf_base64",
+                    "revision"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_revision"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "review_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/conflicts/{review_id}/artifacts/{digest}/": {
+      "get": {
+        "summary": "Download a retained incoming file under current paper access; scripts/inputs download and never execute.",
+        "responses": {
+          "200": {
+            "description": "Verified file bytes"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "review_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "digest",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
     }
   }
 }

@@ -1496,6 +1496,7 @@ Keep original evidence and record the review decision.
       await editor
         .getByRole("button", { name: "Commit changes", exact: true })
         .click();
+      await page.getByRole("button", { name: "Close conflict review" }).click();
       await editor
         .getByText("Your draft has been kept.", { exact: true })
         .waitFor();

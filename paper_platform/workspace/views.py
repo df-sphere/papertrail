@@ -30,6 +30,9 @@ logger = logging.getLogger(__name__)
 
 
 def exception_handler(error, context):
+    from .conflicts import PendingConflict
+    if isinstance(error, PendingConflict):
+        return Response({'detail': str(error), 'conflict_review': error.review_id}, status=409)
     if isinstance(error, ArchiveError):
         return Response({'detail': str(error)}, status=error.status)
     if isinstance(error, ValidationError):
@@ -50,7 +53,9 @@ def require_root(request):
 def protect_branch(request, branch, archive=None, content=True):
     branch = branch_name(branch)
     if branch == 'master':
-        require_root(request)
+        from .branch_policy import can_write_master
+        if not can_write_master(attribution(request)):
+            raise PermissionDenied('Only root and root\'s authorized agents can publish content on master.')
     elif archive is not None and content:
         from .branch_policy import require_working_creator
         require_working_creator(archive.records(), branch, attribution(request))
@@ -66,6 +71,7 @@ def access(request, paper_id, edit=False, owner=False):
     membership = Membership.objects.filter(paper_id=paper_id, user=request.user).first()
     if not membership:
         raise NotFound('Paper not found')
+    request._paper_editor = membership.role in ('owner', 'editor')
     if isinstance(request.auth, Agent) and paper_id not in request.auth.paper_ids:
         raise NotFound('Paper not found')
     if edit and membership.role not in ('owner', 'editor'):
@@ -416,6 +422,64 @@ def discussions_view(request, paper_id):
     return Response(result, headers={'Cache-Control': 'private, no-store'})
 
 
+@api_view(['GET'])
+def conflicts_view(request, paper_id):
+    from .conflicts import describe
+    from .models import ContentConflict
+    archive=access(request,paper_id)
+    rows=ContentConflict.objects.filter(paper_id=paper_id,status='pending')
+    branch=request.query_params.get('branch')
+    if branch: rows=rows.filter(branch=branch_name(branch, internal=True))
+    # Every returned review must refer to already-published content. Snapshot
+    # reviews first so a concurrent new review cannot reference a newer commit
+    # missing from an earlier archive snapshot.
+    rows=list(rows)
+    records=archive.records()
+    return Response([describe(archive,row,attribution(request),detail=False,records=records) for row in rows],
+                    headers={'Cache-Control':'private, no-store'})
+
+
+@api_view(['GET','POST'])
+def conflict_view(request,paper_id,review_id):
+    from .conflicts import describe,get_review,update
+    archive=access(request,paper_id,edit=request.method=='POST')
+    if request.method=='GET':
+        return Response(describe(archive,get_review(archive,review_id),attribution(request)),headers={'Cache-Control':'private, no-store'})
+    result,record=update(archive,review_id,attribution(request),request.data,request.headers.get('Idempotency-Key',''))
+    if record: accept_record(record)
+    return Response(result)
+
+
+@api_view(['POST'])
+def conflict_preview_view(request,paper_id,review_id):
+    from .conflicts import describe,get_review,assembled
+    archive=access(request,paper_id)
+    detail=describe(archive,get_review(archive,review_id),attribution(request))
+    if detail['revision']!=request.data.get('expected_revision') or detail['stale']:
+        raise Conflict('The review changed. Reload its latest comparison before previewing.')
+    if detail['remaining']: raise ArchiveError('Resolve every conflict before compiling the final preview.')
+    _,pdf=assembled(archive,detail['state'],detail['target_commit'])
+    if pdf is None: raise ArchiveError('This paper has no manuscript to preview.')
+    return Response({'pdf_base64':base64.b64encode(pdf).decode(),'revision':detail['revision']},headers={'Cache-Control':'private, no-store'})
+
+
+@api_view(['GET'])
+def conflict_artifact_view(request,paper_id,review_id,digest):
+    from .conflicts import get_review,file_name
+    from django.utils.http import content_disposition_header
+    archive=access(request,paper_id)
+    review=get_review(archive,review_id)
+    artifact=review.incoming_state['artifacts'].get(digest)
+    if not artifact: raise NotFound('File is not part of this saved submission.')
+    from .evidence import FIGURE_TYPES
+    response=HttpResponse(archive.artifact(digest,artifact['size']),content_type=artifact['media_type'])
+    disposition='inline' if artifact['media_type'] in FIGURE_TYPES else 'attachment'
+    response['Content-Disposition']=content_disposition_header(disposition=='attachment', file_name(review.incoming_state,digest))
+    response['X-Content-Type-Options']='nosniff'
+    response['Cache-Control']='private, no-store'
+    return response
+
+
 @api_view(['POST'])
 def manuscript_view(request, paper_id):
     archive = access(request, paper_id, edit=True)
@@ -490,7 +554,7 @@ def edit_paper_view(request, paper_id):
     if new_branch is None:
         protect_branch(request, branch, archive)
     elif branch_name(new_branch) == 'master':
-        require_root(request)
+        protect_branch(request, new_branch, archive)
     expected, key, note = envelope(request)
     result = commit_edit(archive, branch, expected, new_branch, request.data.get('document'), request.data.get('description', ''), attribution(request), note, key)
     return Response(accept_record(result))
@@ -538,7 +602,7 @@ def schema_view(request):
 
 
 def frontend(request):
-    dist = (settings.BASE_DIR / 'frontend' / 'dist').resolve()
+    dist = Path(settings.FRONTEND_ROOT or settings.BASE_DIR / 'frontend' / 'dist').resolve()
     name = request.path.lstrip('/')
     target = (dist / name).resolve()
     if not target.is_relative_to(dist):

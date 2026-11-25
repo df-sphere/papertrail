@@ -1,5 +1,50 @@
 # Paper platform plan
 
+## 2026-11-24 — Requested shared-branch conflict source milestone — 0.14.0
+
+Purpose: record the completed human/agent ownership and collision-review workflow.
+
+- [x] Review feature scope and recorded backend/browser/live validation.
+- [x] Reconfirm per-conflict user/agent choices and preserved independent changes.
+- [x] Update history and prepare the explicitly requested source commit.
+- [x] Exclude user-owned AGENTS.md/pending_paper.txt and private runtime data.
+
+Title: Share human-owned branches with agents and add conflict resolution.
+Parent:14da681. No source remote push requested. R04 remains a separate proposal.
+
+## 2026-11-24 — Shared human/agent branches and conflict review — 0.14.0
+
+Purpose: let a human and their authorized agents edit the same owned working
+branch while preserving competing submissions and offering a website decision.
+User correction: master must also allow root's authorized agents to edit/commit,
+alongside root. This changes the proposed master rule, not other admin privileges.
+
+- [x] Inspect current exact-actor ownership and stale-content rejection.
+- [x] Confirm the proposed shared-owner and conflict-resolution workflow.
+- [x] Authorize working branches by human owner while retaining
+      actual author attribution and agent scope/revocation; permit root and root's
+      authorized agents on master with a dedicated content-write permission.
+- [x] Preserve competing submissions/files as durable conflict drafts and expose
+      starting/current/incoming comparisons with per-conflict choices.
+- [x] Let the human owner confirm a compiled, current-head-checked new commit;
+      preserve independent changes and both original submissions.
+- [x] Test ownership/access, simultaneous saves, retry, recovery, preview,
+      resolution and a further content advance during review; update docs.
+
+User approved the proposal and specified a sequential website conflict guide.
+Implemented shared permissions, root-agent master writes, durable submissions,
+Git text-region comparison and structured evidence merging. Full188 backend,
+37 final targeted tests, nine frontend unit files,62 existing and five new browser
+scenarios pass. Final audit fixes chart insertion order, false PDF build conflicts,
+concurrent review listing and interrupted completion recovery; explicit root-agent
+merge denial remains tested. Pending drafts need database/common backup until
+resolved. Migration0008 and release assets activated on gnr-1:8766 after backup;
+all24 records,10 heads,36 files and existing DB values preserved. No source commit.
+Worked example supplied at user's request: root saves C11 from C10 while its
+agent's competing conclusion/chart draft is preserved; review keeps independent
+title/chart changes and a selected conclusion in C12. These labels/values are
+illustrative. Human-owner conflict confirmation is implemented.
+
 ## 2026-11-24 — Requested discussion source milestone — 0.13.0
 
 Purpose: record the completed database discussion and resolved-comment features.
