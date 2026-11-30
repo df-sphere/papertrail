@@ -14,7 +14,8 @@ from .models import Agent, StagingComment, StagingProposal, StagingRevision
 from .agent_permissions import level, require
 
 OPEN = ('draft', 'ready', 'changes_requested')
-SNAPSHOT_FIELDS = ('title', 'base_commit', 'target_commit', 'state', 'runs', 'resolutions', 'review_required', 'status', 'result_commit')
+SNAPSHOT_FIELDS = ('title', 'base_commit', 'target_commit', 'merge_source_branch', 'merge_source_commit', 'merge_paper', 'state', 'runs', 'resolutions', 'review_required', 'status', 'result_commit')
+PAPER_REPAIR = 'paper-repair:'
 
 
 def review_url(proposal):
@@ -42,6 +43,9 @@ def get_proposal(archive, identity):
 
 
 def can_edit(archive, records, proposal, actor):
+    if proposal.merge_source_branch:
+        from .merge_tasks import can_edit as can_edit_merge
+        return can_edit_merge(records, proposal, actor)
     return (getattr(actor, 'content_editor', True) and owner_id(actor) == str(proposal.owner_id)
             and can_edit_branch(records, proposal.branch, actor))
 
@@ -54,7 +58,7 @@ def create(archive, request, actor, body, key):
         records = archive.records()
         branch = body.get('branch', 'master')
         head = archive.head(branch, records)
-        if not can_edit_branch(records, branch, actor):
+        if not body.get('merge_source_branch') and not can_edit_branch(records, branch, actor):
             raise PermissionDenied('Create a proposal on a branch you or your agents own.')
         old = StagingProposal.objects.filter(paper_id=archive.paper_id, request_id=key).first()
         if old:
@@ -69,22 +73,55 @@ def create(archive, request, actor, body, key):
         review = review or level(request, 'publish') != 'allowed' or level(request, 'content') == 'approval'
         state = copy.deepcopy(head['state'])
         state['threads'] = {}
+        values = dict(owner=request.user, base_commit=head['id'], state=state)
+        if body.get('merge_source_branch'):
+            from .merge_tasks import prepare
+            values = prepare(archive, records, actor, request, body, head)
+            review = review or any(level(request, cap) == 'approval' for cap in ('merges', 'branches', 'conflicts'))
         with transaction.atomic():
             row = StagingProposal.objects.create(paper_id=archive.paper_id, branch=branch,
-                owner=request.user, actor=dict(actor), title=text_value(body.get('title'), 240),
-                base_commit=head['id'], target_commit=head['id'], state=state, review_required=review,
-                request_id=key, request_hash=digest)
+                actor=dict(actor), title=text_value(body.get('title'), 240),
+                target_commit=head['id'], review_required=review,
+                request_id=key, request_hash=digest, **values)
             remember(row, actor, 'create', key, digest)
         return row
 
 
-def comparison(archive, proposal, records):
+def branch_comparison(proposal, records):
     by_id = {r['id']: r for r in records}
     return plan(by_id[proposal.base_commit]['state'], by_id[proposal.target_commit]['state'],
-                proposal.state, proposal.resolutions)
+                proposal.state, proposal.resolutions, review_deletions=bool(proposal.merge_source_branch))
+
+
+def paper_state(state):
+    """Unwrap normalized PDFs before another three-way comparison."""
+    manuscript = copy.deepcopy(state.get('manuscript'))
+    if manuscript and 'retained_pdf' in manuscript:
+        manuscript = manuscript['retained_pdf']
+    return {'title': state['title'], 'manuscript': manuscript}
+
+
+def comparison(archive, proposal, records):
+    state, conflicts = branch_comparison(proposal, records)
+    if proposal.merge_source_branch and proposal.merge_paper:
+        repair = proposal.merge_paper
+        decisions = {key[len(PAPER_REPAIR):]: value for key, value in proposal.resolutions.items()
+                     if key.startswith(PAPER_REPAIR)}
+        corrected, changes = plan(repair['base'], paper_state(state),
+            {'title': repair['document']['title'], 'manuscript': {'source': repair['document']}}, decisions)
+        for item in changes:
+            item['id'] = PAPER_REPAIR + item['id']
+            item['path'] = ['Merged-paper corrections'] + item['path']
+            item['paper_repair'] = True
+        state.update(title=corrected['title'], manuscript=corrected.get('manuscript'))
+        conflicts += changes
+    return state, conflicts
 
 
 def diff(before, after):
+    # Compiled PDF metadata and historical discussions are not draft edits.
+    from .conflicts import normalized
+    before, after = normalized(before), normalized(after)
     result = []
     for path, old, new in (
         ('workspace.json', json.dumps(before, indent=2, sort_keys=True, ensure_ascii=False),
@@ -105,24 +142,55 @@ def diff(before, after):
     return result
 
 
+def workspace_changes(before, after):
+    """Describe the proposed result relative to its pinned destination snapshot."""
+    from .conflicts import normalized
+    before, after = normalized(before), normalized(after)
+    result = {'paper': any(before.get(key) != after.get(key)
+                          for key in ('title', 'description', 'manuscript'))}
+    for collection, flag in (('experiments', 'deleted'), ('tabs', 'removed')):
+        changes = {}
+        old, new = before.get(collection, {}), after.get(collection, {})
+        for key in sorted(old.keys() | new.keys()):
+            previous, current = old.get(key), new.get(key)
+            if previous == current:
+                continue
+            if current is None or current.get(flag):
+                kind = 'removed'
+            elif previous is None:
+                kind = 'added'
+            elif previous.get(flag):
+                kind = 'restored'
+            else:
+                kind = 'updated'
+            changes[key] = {'kind': kind, 'title': (current or previous)['title']}
+        result[collection] = changes
+    return result
+
+
 def describe(archive, row, actor, *, detail=True, records=None):
     records = archive.records() if records is None else records
     head = archive.head(row.branch, records)
     editable = can_edit(archive, records, row, actor)
-    result = {key: getattr(row, key) for key in ('title', 'branch', 'base_commit', 'target_commit',
+    from . import merge_tasks
+    result = {key: getattr(row, key) for key in ('title', 'branch', 'base_commit', 'target_commit', 'merge_source_branch', 'merge_source_commit',
               'revision', 'status', 'review_required', 'result_commit')}
     result.update(id=str(row.pk), paper_id=str(row.paper_id), owner_id=str(row.owner_id), actor=row.actor,
         review_url=review_url(row), created_at=row.created_at.isoformat(), updated_at=row.updated_at.isoformat(),
-        stale=row.status in OPEN and head['id'] != row.target_commit,
-        can_edit=editable, can_approve=editable and actor.get('kind') == 'human')
+        stale=row.status in OPEN and (head['id'] != row.target_commit or merge_tasks.stale(archive, row, records)),
+        can_edit=editable, can_approve=(merge_tasks.can_publish(records, row, actor) if row.merge_source_branch else editable) and actor.get('kind') == 'human')
     if detail:
         state, conflicts = comparison(archive, row, records)
+        if row.merge_source_branch:
+            for item in conflicts:
+                item['can_resolve'] = merge_tasks.can_choose(records, row, actor, item)
         # Convert the normalized retained PDF back for the ordinary evidence viewer.
         if state.get('manuscript') and 'retained_pdf' in state['manuscript']:
             state['manuscript'] = state['manuscript']['retained_pdf']
         base = next(r for r in records if r['id'] == row.target_commit)
         result.update(state=state, draft_state=row.state, runs=row.runs, conflicts=conflicts,
             remaining=sum(c['resolution'] is None for c in conflicts), diff=diff(base['state'], state),
+            changes=workspace_changes(base['state'], state),
             before_manuscript=base['state'].get('manuscript'),
             base_manuscript=next(r for r in records if r['id'] == row.base_commit)['state'].get('manuscript'),
             comments=[{'id': str(c.pk), 'revision': c.revision, 'actor': c.actor, 'body': c.body,
@@ -235,7 +303,14 @@ def update(archive, request, actor, identity, body, key):
     with archive.lock():
         records = archive.records()
         row = get_proposal(archive, identity)
-        if not can_edit(archive, records, row, actor):
+        from . import merge_tasks
+        action = body.get('action')
+        root_decision = False
+        if row.merge_source_branch and action == 'resolve':
+            _, choices = comparison(archive, row, records)
+            item = next((c for c in choices if c['id'] == body.get('conflict_id')), None)
+            root_decision = bool(item and item.get('root_required') and merge_tasks.can_choose(records, row, actor, item))
+        if not can_edit(archive, records, row, actor) and not root_decision:
             raise PermissionDenied('Only this branch owner and their authorized agents can edit its proposals.')
         previous = StagingRevision.objects.filter(proposal=row, request_id=key).first()
         if previous:
@@ -259,12 +334,32 @@ def update(archive, request, actor, identity, body, key):
             raise Conflict('This proposal is already closed.')
         if type(body.get('expected_revision')) is not int or body['expected_revision'] != row.revision:
             raise Conflict('The proposal changed. Reload it before saving; your draft has not been published.')
-        action = body.get('action')
         head = archive.head(row.branch, records)
+        if row.merge_source_branch and action in ('save', 'run'):
+            raise ArchiveError('Resolve the branch comparison here. Use a content proposal for additional paper or experiment edits.')
+        if row.merge_source_branch and action in ('edit_paper', 'resolve', 'submit', 'publish') and merge_tasks.stale(archive, row, records):
+            raise Conflict('The source branch changed. Refresh the comparison and review the updated result.')
         if action == 'save':
             apply_commands(archive, row, actor, body, records, request)
             if 'title' in body:
                 row.title = text_value(body['title'], 240)
+        elif action == 'edit_paper':
+            if not row.merge_source_branch:
+                raise ArchiveError('Edit merged paper is only available for branch merge reviews.')
+            require(request, 'conflicts', staging=True)
+            if head['id'] != row.target_commit:
+                raise Conflict('The branch changed. Refresh the comparison before editing the merged paper.')
+            _, conflicts = comparison(archive, row, records)
+            if any(c['resolution'] is None for c in conflicts):
+                raise Conflict('Resolve every conflict before editing the combined paper.')
+            from .editing import document
+            source = document(body.get('document'))
+            state, _ = branch_comparison(row, records)
+            row.merge_paper = {'base': paper_state(state), 'document': source}
+            row.resolutions = {key: value for key, value in row.resolutions.items() if not key.startswith(PAPER_REPAIR)}
+            row.status = 'draft'
+            if level(request, 'conflicts') == 'approval':
+                row.review_required = True
         elif action == 'run':
             require(request, 'runs', staging=True)
             if level(request, 'runs') == 'approval':
@@ -275,6 +370,8 @@ def update(archive, request, actor, identity, body, key):
                 raise ArchiveError('Use at most 100 run reports per proposal.')
             row.status = 'draft'
         elif action == 'refresh':
+            if row.merge_source_branch:
+                merge_tasks.refresh(archive, records, row, head)
             row.target_commit, row.resolutions, row.status = head['id'], {}, 'draft'
         elif action == 'resolve':
             if head['id'] != row.target_commit:
@@ -283,7 +380,21 @@ def update(archive, request, actor, identity, body, key):
             item = next((c for c in conflicts if c['id'] == body.get('conflict_id')), None)
             if not item:
                 raise ArchiveError('Conflict is not part of this comparison.')
-            row.resolutions = {**row.resolutions, item['id']: {'choice': body.get('choice'), 'value': body.get('value')}}
+            decision = {'choice': body.get('choice'), 'value': body.get('value'), 'actor': dict(actor)}
+            if row.merge_source_branch:
+                require(request, 'conflicts', staging=True)
+                if not merge_tasks.can_choose(records, row, actor, item):
+                    raise PermissionDenied('This conflict requires an authorized reviewer.')
+                if item.get('root_required'):
+                    require(request, 'deletions', staging=True)
+                    from .auth import attribution, root_authorized
+                    actor = attribution(request)
+                    if not root_authorized(actor):
+                        raise PermissionDenied('Only root or its authorized agents may review removals or restorations.')
+                    decision['root_authorized'] = True
+                if any(level(request, cap) == 'approval' for cap in ('conflicts', 'deletions') if cap == 'conflicts' or item.get('root_required')):
+                    row.review_required = True
+            row.resolutions = {**row.resolutions, item['id']: decision}
             comparison(archive, row, records)
             row.status = 'draft'
         elif action == 'submit':
@@ -297,8 +408,19 @@ def update(archive, request, actor, identity, body, key):
         elif action in ('request_changes', 'reject'):
             if actor.get('kind') != 'human':
                 raise PermissionDenied('Only the human owner can request changes or reject a proposal.')
+            if row.merge_source_branch and action == 'request_changes' and not merge_tasks.can_publish(records, row, actor):
+                raise PermissionDenied('Only the destination owner may request changes for this merge.')
             row.status = 'changes_requested' if action == 'request_changes' else 'closed'
         elif action == 'publish':
+            if row.merge_source_branch:
+                if not merge_tasks.can_publish(records, row, actor):
+                    raise PermissionDenied('Only the destination branch owner and their authorized agents may merge into it.')
+                if body.get('expected_source') != row.merge_source_commit:
+                    raise Conflict('Confirm the exact source version being merged.')
+                if isinstance(request.auth, Agent):
+                    if level(request, 'merges') == 'approval':
+                        raise PermissionDenied('This merge requires human review and publication.')
+                    require(request, 'merges')
             if isinstance(request.auth, Agent):
                 require(request, 'publish')
                 if row.review_required or level(request, 'content') == 'approval':
@@ -312,7 +434,9 @@ def update(archive, request, actor, identity, body, key):
             state, conflicts = comparison(archive, row, records)
             if any(c['resolution'] is None for c in conflicts):
                 raise Conflict('Resolve every conflict before publishing.')
-            if isinstance(request.auth, Agent):
+            if row.merge_source_branch:
+                merge_tasks.validate_decisions(request, actor, row, conflicts)
+            elif isinstance(request.auth, Agent):
                 prior = head['state'].get('experiments', {})
                 removes = any(item.get('deleted') != prior.get(identity, {}).get('deleted')
                               for identity, item in state.get('experiments', {}).items())
@@ -321,7 +445,7 @@ def update(archive, request, actor, identity, body, key):
                         raise PermissionDenied('Publishing experiment removal requires current deletion permission or human review.')
                     require(request, 'deletions')
             state, pdf = assembled(archive, state, row.target_commit)
-            if normalized(state) == normalized(head['state']):
+            if not row.merge_source_branch and normalized(state) == normalized(head['state']):
                 raise ArchiveError('There are no content changes to publish.')
             from .sections import experiment_numbers
             numbers = experiment_numbers(records)
@@ -332,10 +456,17 @@ def update(archive, request, actor, identity, body, key):
             if pdf:
                 immutable_write(archive.path / 'artifacts' / fingerprint(pdf), pdf)
             command = {'type': 'publish_staging', 'proposal_id': str(row.pk), 'revision': row.revision}
-            completed = archive.append(records, row.branch, [head['id']], state, actor,
+            parents, metadata = [head['id']], {}
+            if row.merge_source_branch:
+                parents.append(row.merge_source_commit)
+                command['type'] = 'merge'
+                metadata['merge'] = {'proposal_id': str(row.pk), 'base': row.base_commit,
+                    'source_branch': row.merge_source_branch, 'target_branch': row.branch,
+                    'reviewed_by': dict(actor), 'resolutions': row.resolutions, 'staging_revision': row.revision}
+            completed = archive.append(records, row.branch, parents, state, actor,
                 text_value(body.get('note'), 1000), key, command,
                 staging={'id': str(row.pk), 'revision': row.revision, 'proposed_by': row.actor,
-                         'review_required': row.review_required, 'request_hash': digest})
+                         'review_required': row.review_required, 'request_hash': digest}, **metadata)
             row.status, row.result_commit = 'published', completed['id']
         else:
             raise ArchiveError('Unsupported staging action.')

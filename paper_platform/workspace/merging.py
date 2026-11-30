@@ -253,9 +253,9 @@ class MergeReview:
                 if not conflict:
                     raise ArchiveError('Conflict does not exist')
                 from .auth import root_authorized
-                if conflict['root_required'] and not root_authorized(actor, 'merges'):
-                    raise ArchiveError('Only human root can resolve deletion or resurrection conflicts')
-                p['resolutions'][conflict['id']] = {'choice': payload.get('choice'), 'value': payload.get('value'), 'reason': text_value(payload.get('reason'), 1000), 'actor': actor, 'at': timestamp(), 'root_delegated': bool(root_authorized(actor, 'merges'))}
+                if conflict['root_required'] and not root_authorized(actor, 'deletions'):
+                    raise ArchiveError('Root authority is required for deletion or restoration decisions')
+                p['resolutions'][conflict['id']] = {'choice': payload.get('choice'), 'value': payload.get('value'), 'reason': text_value(payload.get('reason'), 1000), 'actor': actor, 'at': timestamp(), 'root_delegated': bool(root_authorized(actor, 'deletions'))}
             else:
                 raise ArchiveError('Unsupported merge review action')
             state, _ = self.plan(records, p)
@@ -272,9 +272,11 @@ class MergeReview:
             old = self.archive.retry(records, request_id, actor, note, command, p['target_branch'])
             if old:
                 return old
-            from .auth import root_authorized
-            if not root_authorized(actor, 'merges') or confirmed is not True:
-                raise ArchiveError('The human root account must explicitly confirm content review')
+            from .branch_policy import can_edit_branch, BranchPermissionDenied
+            if not can_edit_branch(records, p['target_branch'], actor):
+                raise BranchPermissionDenied('Only the destination owner and authorized agents may complete this merge.')
+            if confirmed is not True:
+                raise ArchiveError('Explicitly confirm the reviewed merge result.')
             if review['id'] != expected_review or p['source_head'] != expected_source or p['target_head'] != expected_target:
                 raise Conflict('The reviewed revision changed. Refresh the merge review.')
             status = next(q for q in self.list(records) if q['id'] == proposal_id)['status']
@@ -284,4 +286,11 @@ class MergeReview:
             if any(c['resolution'] is None for c in conflicts):
                 raise Conflict('Resolve every conflict before merging')
             validate_state(state)
+            from .conflicts import assembled, normalized
+            from .archive import immutable_write
+            threads = state['threads']
+            state, pdf = assembled(self.archive, normalized(state), expected_target)
+            state['threads'] = threads
+            if pdf:
+                immutable_write(self.archive.path / 'artifacts' / fingerprint(pdf), pdf)
             return self.archive.append(records, p['target_branch'], [expected_target, expected_source, expected_review], state, actor, note, request_id, command, merge={'proposal_id': proposal_id, 'review_head': expected_review, 'base': p['base'], 'source_branch': p['source_branch'], 'target_branch': p['target_branch'], 'reviewed_by': actor, 'resolutions': p['resolutions']})

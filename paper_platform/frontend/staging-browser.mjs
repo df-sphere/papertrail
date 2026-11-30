@@ -127,21 +127,167 @@ try {
   const draftURL = () => path + "staging/" + proposal.id + "/";
   const dialog = () =>
     page.getByRole("dialog", { name: "Staging workspace", exact: true });
+  await check("opening Staging recovers a stalled list without locking the creation form", async () => {
+    await page.goto(base);
+    let calls=0, release;
+    const paused=new Promise(resolve=>{release=resolve;});
+    const target=base+"/api/staging/?mine=1&closed=0&kind=content";
+    await page.route(target,async route=>{
+      if (++calls!==1) return route.continue();
+      await paused;
+      await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({items:[]})}).catch(()=>{});
+    });
+    try {
+      await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+      await dialog().getByText("Loading drafts…",{exact:true}).waitFor();
+      assert.equal(await dialog().getByRole("button",{name:"Close staging",exact:true}).isEnabled(),true);
+      assert.equal(await dialog().getByRole("button",{name:"New draft",exact:true}).isEnabled(),true);
+      await until(()=>calls===1);
+      await dialog().getByText("Loading drafts…",{exact:true}).waitFor({state:"hidden",timeout:25000});
+      await dialog().getByText("Loading is taking longer than usual. Retrying…",{exact:true}).waitFor({state:"hidden",timeout:25000});
+      assert.equal(calls,2);
+      assert.equal(await dialog().locator('.banner.error').count(),0);
+      await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+    } finally {release();await page.unroute(target);}
+  });
+  await check("a pending staging list can be closed and reopened without stale responses", async () => {
+    let calls=0, release;
+    const paused=new Promise(resolve=>{release=resolve;});
+    const target=base+"/api/staging/?mine=1&closed=0&kind=content";
+    await page.route(target,async route=>{
+      if (++calls!==1) return route.continue();
+      await paused;
+      await route.abort().catch(()=>{});
+    });
+    try {
+      await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+      await until(()=>calls===1);
+      await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+      await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+      await until(()=>calls===2);
+      await dialog().getByText("Loading drafts…",{exact:true}).waitFor({state:"hidden"});
+      assert.equal(await dialog().locator('.banner.error').count(),0);
+      await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+    } finally {release();await page.unroute(target);}
+  });
+  await check("list failures offer a safe loading retry and do not claim the list is empty", async () => {
+    let calls=0;
+    const target=base+"/api/staging/?mine=1&closed=0&kind=content";
+    await page.route(target,route=>++calls<=2
+      ? route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({detail:"Temporary list failure"})})
+      : route.continue());
+    try {
+      await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+      await dialog().getByRole("alert").filter({hasText:/draft list could not be loaded after retrying/}).waitFor();
+      assert.equal(calls,2);
+      assert.equal(await dialog().getByText("No drafts in this view.",{exact:true}).count(),0);
+      assert.equal(await dialog().getByRole("button",{name:"New draft",exact:true}).isEnabled(),true);
+      await dialog().getByRole("button",{name:"Retry loading",exact:true}).click();
+      await until(()=>calls===3);
+      await dialog().getByText("Loading drafts…",{exact:true}).waitFor({state:"hidden"});
+      await dialog().getByRole("alert").waitFor({state:"hidden"});
+      assert.equal(await dialog().getByRole("alert").count(),0);
+      await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+    } finally {await page.unroute(target);}
+  });
+  await check("creating a proposal succeeds while the unrelated list request is stalled", async () => {
+    let release;
+    const paused=new Promise(resolve=>{release=resolve;});
+    const target=base+"/api/staging/?mine=1&closed=0&kind=content";
+    await page.route(target,async route=>{
+      await paused;
+      await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({items:[]})}).catch(()=>{});
+    });
+    try {
+      await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+      await dialog().getByText("Loading drafts…",{exact:true}).waitFor();
+      await dialog().getByLabel("Draft title",{exact:true}).fill("Create during slow list");
+      await dialog().getByRole("button",{name:"New draft",exact:true}).click();
+      await dialog().getByRole("heading",{name:"Create during slow list",exact:true}).waitFor();
+      release();
+      await dialog().getByRole("button",{name:"Edit staged paper",exact:true}).waitFor();
+      assert.equal(await dialog().getByRole("alert").count(),0);
+      await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+    } finally {release();await page.unroute(target);}
+  });
   await check("non-root human creates a proposal using an owned branch from the toolbar", async () => {
     await page.goto(base);
     await page.getByRole("button", {name: "Tools · Agent staging", exact: true}).click();
-    await dialog().getByLabel("Proposal title", {exact: true}).fill("Human unpublished controls");
+    await dialog().getByLabel("Draft title", {exact: true}).fill("Human unpublished controls");
     const selected = await dialog().getByLabel("Branch", {exact: true}).inputValue();
     assert.notEqual(selected, "master");
     const head = (await api(context, path + "?branch=" + encodeURIComponent(selected))).id;
-    await dialog().getByRole("button", {name: "New proposal", exact: true}).click();
+    await dialog().getByRole("button", {name: "New draft", exact: true}).click();
     await dialog().getByRole("heading", {name: "Human unpublished controls", exact: true}).waitFor();
     assert.equal((await api(context, path + "?branch=" + encodeURIComponent(selected))).id, head);
     await dialog().getByRole("button", {name: "Close staging", exact: true}).click();
   });
+  await check("draft starts with changes only, previews existing content and resumes saved edits before one commit", async () => {
+    const baseline = await api(context, path + "?branch=demo/charts");
+    const draft = await api(context, path + "staging/", "POST", {
+      title: "Focused draft workflow", branch: "demo/charts", expected_head: baseline.id, review_first: true,
+    });
+    const existing = Object.values(draft.state.experiments).find(item => !item.deleted);
+    const count = Object.values(draft.state.experiments).filter(item => !item.deleted).length;
+    await page.goto(base + draft.review_url);
+    await dialog().getByText("No changes in this draft yet. Add an experiment or edit existing content to begin.", {exact:true}).waitFor();
+    assert.equal(await dialog().locator(".experiment.card").count(), 0);
+    assert.equal(await dialog().getByRole("button", {name:"Compile proposed paper",exact:true}).count(),0);
+    await dialog().getByRole("button", {name:"Full workspace preview",exact:true}).click();
+    await dialog().getByRole("heading", {name:existing.title,exact:true}).waitFor();
+    assert.equal(await dialog().locator(".experiment.card").count(), count);
+    await dialog().getByRole("button", {name:"Compile proposed paper",exact:true}).waitFor();
+    await page.setViewportSize({width:420,height:900});
+    assert.ok(await dialog().evaluate(el => el.scrollWidth <= el.clientWidth + 2));
+    await page.screenshot({path:resolve(output,"draft-full-preview-mobile.png"),fullPage:true});
+    await page.setViewportSize({width:1440,height:1050});
+    await dialog().getByRole("button", {name:"Changes in this draft",exact:true}).click();
+    assert.equal(await dialog().locator(".experiment.card").count(),0);
+    await dialog().getByRole("button", {name:"Edit existing experiment",exact:true}).click();
+    await dialog().getByLabel("Existing experiment",{exact:true}).selectOption(existing.id);
+    await dialog().getByRole("button", {name:"Edit selected experiment",exact:true}).click();
+    await dialog().getByLabel("Title",{exact:true}).fill("Reviewed existing experiment");
+    await dialog().getByRole("button", {name:"Save draft",exact:true}).click();
+    await dialog().getByRole("heading",{name:"Reviewed existing experiment",exact:true}).waitFor();
+    assert.equal(await dialog().locator(".experiment.card").count(),1);
+    await dialog().getByRole("button",{name:"Add experiment",exact:true}).click();
+    await dialog().getByLabel("Title",{exact:true}).fill("Draft unassigned experiment");
+    await dialog().getByLabel("Research question or narrative evidence",{exact:true}).fill("Illustrative draft creation test.");
+    await dialog().getByRole("button",{name:"Save draft",exact:true}).click();
+    await dialog().getByRole("heading",{name:"Draft unassigned experiment",exact:true}).waitFor();
+    assert.equal((await api(context,path+"?branch=demo/charts")).id,baseline.id);
+    await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+    await page.getByRole("button",{name:"Tools · Agent staging",exact:true}).click();
+    const card = dialog().locator("article.staging-item").filter({hasText:"Focused draft workflow"});
+    await card.getByRole("button",{name:"Open draft",exact:true}).click();
+    await dialog().getByRole("heading",{name:"Draft unassigned experiment",exact:true}).waitFor();
+    await dialog().getByLabel("Draft revision",{exact:true}).selectOption("1");
+    await dialog().getByText("No changes in this draft yet. Add an experiment or edit existing content to begin.",{exact:true}).waitFor();
+    assert.equal(await dialog().locator(".experiment.card").count(),0);
+    await dialog().getByLabel("Draft revision",{exact:true}).selectOption("latest");
+    await dialog().getByRole("heading",{name:"Draft unassigned experiment",exact:true}).waitFor();
+    await page.screenshot({path:resolve(output,"draft-changes-desktop.png"),fullPage:true});
+    await dialog().getByRole("button",{name:"Validate for review",exact:true}).click();
+    await dialog().getByRole("status").filter({hasText:"Validation passed"}).waitFor();
+    await dialog().getByLabel("Commit message",{exact:true}).fill("Reviewed focused draft");
+    await dialog().getByRole("checkbox",{name:/I reviewed revision/}).check();
+    await dialog().getByRole("button",{name:"Approve and commit",exact:true}).click();
+    await dialog().getByText(/Published in commit/).waitFor();
+    const after = await api(context,path+"?branch=demo/charts");
+    assert.equal(after.parent,baseline.id);
+    assert.equal(Object.keys(after.state.experiments).length,Object.keys(baseline.state.experiments).length+1);
+    assert.deepEqual(after.state.experiments[existing.id].tab_ids,baseline.state.experiments[existing.id].tab_ids);
+    for(const [id,item] of Object.entries(baseline.state.experiments)) {
+      if(id!==existing.id) assert.deepEqual(after.state.experiments[id],item);
+    }
+    assert.deepEqual(Object.values(after.state.experiments).find(item=>item.title==="Draft unassigned experiment").tab_ids,[]);
+    assert.deepEqual(after.state.tabs,baseline.state.tabs);
+    assert.deepEqual(after.state.manuscript.source,baseline.state.manuscript.source);
+    await dialog().getByRole("button",{name:"Close staging",exact:true}).click();
+  });
   await check("a delayed creation response times out, unlocks the dialog and retries without duplicating the saved proposal", async () => {
     await page.getByRole("button", {name: "Tools · Agent staging", exact: true}).click();
-    await dialog().getByLabel("Proposal title", {exact: true}).fill("Delayed response recovery");
+    await dialog().getByLabel("Draft title", {exact: true}).fill("Delayed response recovery");
     let accepted, release;
     const paused = new Promise(resolve => { release = resolve; });
     const keys = [];
@@ -156,12 +302,12 @@ try {
       await route.fulfill({response}).catch(() => {});
     });
     try {
-      await dialog().getByRole("button", {name: "New proposal", exact: true}).click();
+      await dialog().getByRole("button", {name: "New draft", exact: true}).click();
       await until(() => !!accepted);
       await dialog().getByRole("alert").filter({hasText: /taking too long/}).waitFor({timeout: 30000});
       assert.equal(await dialog().getByText("Working…", {exact: true}).count(), 0);
       assert.equal(await dialog().getByRole("button", {name: "Close staging", exact: true}).isEnabled(), true);
-      await dialog().getByRole("button", {name: "New proposal", exact: true}).click();
+      await dialog().getByRole("button", {name: "New draft", exact: true}).click();
       await dialog().getByRole("heading", {name: "Delayed response recovery", exact: true}).waitFor();
       assert.equal(new URL(page.url()).searchParams.get("staging"), accepted.id);
       assert.equal(keys.length, 2);
@@ -259,7 +405,7 @@ try {
       await dialog().getByLabel("Title", {exact: true}).fill("Human control experiment");
       await dialog().getByLabel("Research question or narrative evidence", {exact: true}).fill("Synthetic control for the staged comparison.");
       await dialog().getByRole("checkbox", {name: "Human control results", exact: true}).check();
-      await dialog().getByRole("button", {name: "Save to proposal", exact: true}).click();
+      await dialog().getByRole("button", {name: "Save draft", exact: true}).click();
       await dialog().getByRole("heading", {name: "Human control experiment", exact: true}).waitFor();
       const row = await api(context, draftURL());
       const section = Object.values(row.state.tabs).find(s => s.title === "Human control results");

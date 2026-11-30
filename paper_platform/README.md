@@ -1,15 +1,33 @@
-# Papertrail — local paper collaboration, 0.18.0
+# Papertrail — local paper collaboration, 0.19.0
 
-Version 0.18 adds authenticated agent tools, per-agent permissions and shared
-staging for unpublished experiments, sections and manuscript changes.
+Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
+share a saved Staging review, resolve conflicts one at a time, preview the combined
+results and publish with the destination owner’s approval. Authenticated agent tools
+and unpublished paper/experiment staging remain available.
 
 ### Agents and staging
 
-Open **Staging** in the top toolbar. **My staging** filters proposals owned by your
-account; turn it off to see proposals on papers you can access. A proposal belongs
-to one paper, branch and starting commit. Humans and their authorized agents can
-edit the same proposal. Other paper participants can view its evidence and leave
-comments attached to a retained proposal revision.
+Open **Staging** in the top toolbar for **Saved drafts**. Give a **New draft** a
+title and branch; save changes and reopen it with **Open draft** whenever needed.
+**My drafts** filters drafts owned by or created by your account; turn it off to
+see drafts on papers you can access. Each draft belongs to one paper, branch and
+starting commit. Humans and their authorized agents can edit the same draft.
+Other paper participants can view it and comment on a retained revision.
+
+New drafts start with an empty **Changes in this draft** view. Existing content
+is preserved in the underlying workspace. Use **Add experiment**, **Edit existing
+experiment**, **Add section**, **Edit existing section**, or **Edit staged paper**.
+Only changed experiments and sections appear by default, with added/updated/removed/
+restored labels. **Full workspace preview** includes unchanged content for context.
+Saving creates a draft revision; **Approve and commit** creates the branch commit.
+
+**Merge branches**, beside the branch selector, opens a separate view with source
+and destination choices and **Saved merge reviews**. **Start merge review** compares
+committed branch content; unpublished drafts are excluded. **Open merge review**
+resumes a saved comparison. Resolve conflicts, validate, then **Approve and merge**.
+Drafts and merge reviews retain the same authenticated review URLs and agent APIs.
+List endpoints accept `kind=content` or `kind=merge`; omitting it retains the combined
+API listing. Filtering occurs before the list limit and preserves access controls.
 
 The review page shows proposed experiment charts/tables and reproduction files,
 section assignments, a source/workspace diff, compiled paper previews, reported
@@ -19,11 +37,33 @@ it does not change the content branch. Invalid LaTeX can be saved as a draft, bu
 **Validate for review** and **Approve and commit** require successful compilation.
 A PDF without saved source needs its LaTeX source pasted into the staging editor.
 
-Creating a proposal opens the saved draft immediately. Loading and creation requests
-time out after 20 seconds if the connection stalls. Retrying creation in the same
-form uses the original request identifier, so a lost response does not duplicate
-a saved proposal. After reloading the page, check the staging list for the saved
-proposal before creating another.
+In a branch merge review, use **Edit merged paper** beside **Validate for review**
+to fix the complete combined manuscript, including LaTeX errors outside conflict
+regions. Resolve branch conflicts first, then edit, **Compile preview**, and
+**Save merged paper**. Saving retains a review revision without changing either
+branch; validate again before final approval. Refreshing an advanced branch keeps
+these corrections and asks you to resolve any conflict with the updated paper.
+Agents use `papertrail_task_action(action="edit_paper", details={"document":
+{"title": "...", "format": "latex", "body": "..."}})` with the current review
+revision and conflicts permission. Read the combined `state.manuscript.source`
+first. Required human review and destination ownership still apply.
+
+The isolated LaTeX compiler uses the host's public certificate bundle mounted
+read-only with `SSL_CERT_FILE`. This supports compiler initialization even in
+cached-only mode; compilation remains offline with no general host-file access.
+
+Opening Staging loads the draft list separately from creation and saving. You
+can close the dialog or create a draft while that list loads. List/detail reads
+retry a transient failure once, with a 20-second limit per attempt; closing or
+switching views cancels the old read. If both attempts fail, **Retry loading**
+reloads the list without changing saved work. An unavailable list is not shown as
+an empty list. The list query fetches proposal metadata without large draft payloads.
+
+Creating a proposal opens the saved draft immediately. Creation requests time out
+after 20 seconds if the connection stalls and are not automatically repeated.
+Retrying creation in the same form uses the original request identifier, so a lost
+response does not duplicate a saved proposal. After reloading the page, check the
+staging list for the saved proposal before creating another.
 
 The human branch owner approves the exact proposal revision and current target
 head. Root approves master proposals. An edit invalidates readiness; an advanced
@@ -106,6 +146,7 @@ Available tools:
 - `papertrail_api_schema`: operation bodies, validation rules and API routes.
 - `papertrail_request`: any documented API operation, with normal server permissions.
 - `papertrail_start_task`: a new proposal and authenticated website review link.
+- `papertrail_start_merge`: compare pinned source/destination heads in a shared merge review.
 - `papertrail_resume_task`: resume a retained task, or release a completed task context.
 - `papertrail_stage`: batch paper, experiment, section and task changes into a draft.
 - `papertrail_task_action`: report runs, submit, refresh, resolve or publish when allowed.
@@ -232,6 +273,7 @@ session manager). For the existing setup, run from the parent `paper_rnd` direct
 
 `-start` runs the preview in the background on **http://127.0.0.1:8766**, checks
 that it responds, and prints the SSH forwarding command for the current host.
+It allows about 30 seconds for startup before cleaning up a new unready session.
 Both `-start` and `-stop` begin with `Host: <actual hostname>` so the selected
 cluster machine is explicit. Use that same host for the SSH tunnel.
 Repeated starts reuse the running `papertrail-preview` session. `-stop` stops
@@ -947,33 +989,60 @@ to its ancestry remain available through the database. Later
 work on the source branch remains available. The **Workspace branch** and revision
 selectors apply to every tab; historical content is read-only, with live discussions.
 
-1. Make changes on a working branch, then open **History → Review a merge**.
-   Choose the source and target branches and explain the purpose.
-2. Inspect the source, target and **Preview merged draft**. The review saves the
-   exact source, target and common ancestor used for comparison.
-3. Resolve each conflict by choosing a retained value, or write a combined text
-   value where supported. Record a reason. Choices and review comments persist
-   across reloads and are visible to authorized humans and agents.
-4. Human root confirms the review and completes the merge. If either
-   branch changed, **Recompute review** clears old choices and compares the new
-   heads. Review those changes before completing it. Cancelling keeps the audit.
+1. Click **Merge branches** beside the branch selector (also available through
+   **History → Review a merge** or **Staging → Proposal type → Branch merge**).
+   Choose source and destination. Opening a review leaves both branches unchanged.
+2. Follow the saved review link to see the compared versions, common ancestor,
+   paper/workspace diff and combined experiment results. **Compile proposed paper**
+   displays the combined manuscript beside the current PDF.
+3. Resolve conflicts using **Keep destination**, **Use source**, or **Combined text**
+   where supported. Saving a choice advances to the next unresolved conflict;
+   **Previous conflict** and **Next conflict** let reviewers revisit saved choices.
+   Comments are stored in the database against the review revision.
+4. **Validate for review** checks evidence and compiles the selected manuscript.
+   The destination owner confirms the exact revision and enters a commit message.
+   **Approve and merge** makes one merge commit and attempts the ordinary upstream
+   push. Only root/root agents can publish master; other branch owners can publish
+   into their own branches. A failed push leaves a local commit with a sync warning.
+5. If either branch advances, **Refresh comparison** pins the new heads and clears
+   old choices. Recheck and validate the new revision before publishing.
 
-Independent edits to different fields combine automatically. Database discussions
-are excluded from content merging. Concurrent PDF changes and changes
-to measurement arrays require selecting one complete version; the merge does not
-synthesize PDF bytes or numerical results. Content deletion or resurrection
-differences require root authority, including one-sided deletion. Root agents need
-explicit merge and deletion authority. Discussion
-replies and status changes retain their independent database history.
+Validation alone does not merge branches. The page displays its result and the
+next step. For example, Alice validating a merge into master sees **Validation
+passed — awaiting root approval**. Use **Copy review link** to share that saved
+review with root, or root can find it in **Staging**. Root enters a commit message,
+confirms the review and clicks **Approve and merge**. **View next step** jumps to
+these controls when reopening a review; creating another proposal is unnecessary.
+If validation fails, the error details appear beside **Validate for review** as well
+as at the top. The page keeps the button and error visible; correcting the issue
+and retrying clears the old error without losing the saved proposal.
 
-Merge proposals live on managed `review/` branches. They are provisional and can
-only be updated through review actions. Editors and agents can prepare reviews;
-reviewers can discuss them; final completion requires root or an explicitly
-authorized root agent with current merge/content/publication grants. Completed
-merges retain three parents: the previous target, the source, and the saved review.
-The graph shows these connections, and **Pending** includes open or stale reviews
-targeting the selected branch. Experimental results still require scientific
-validation; clicking the review confirmation does not certify their correctness.
+Independent text regions and stable experiment/section identities combine
+when compatible. Conflicting figure or generated-table changes stay coupled to
+scripts and reproduction inputs. Numerical results and PDF bytes are never
+synthesized. Experiment removal/restoration choices explicitly require root or
+an authorized root agent, even when only one branch made the deletion. Invalid
+LaTeX, unresolved conflicts, stale heads or insufficient permissions block publication.
+
+Agents call **papertrail_start_merge** with source/target branch names and their
+current heads, then **papertrail_task_action** to resolve, refresh, submit or publish.
+`current` means destination; `incoming` means source. Publication includes
+`expected_revision`, `expected_head` and `expected_source`. The **Resolve merge
+conflicts and competing edits** permission is separate from **Complete branch merges**.
+Direct agent publication requires current content/publication/merge grants,
+destination ownership and a task that permits it. A requested or policy-required
+human review cannot be bypassed. The same website link lets a human finish the
+agent's review; no terminal merge is required.
+
+New reviews are database Staging proposals. **My staging** includes proposals you
+created and merges targeting your branches; turn it off to inspect other accessible
+reviews. Completed merges retain the destination and source as two parents, with
+review identity, revision and choices in commit metadata. Keeping all destination
+values still records source ancestry. Back up the database to retain review history
+and comments. Existing managed `review/` branch reviews remain available under
+History/Pending, preserve their three-parent history, and now enforce destination
+ownership plus final compilation. New shared reviews are listed in Staging.
+Scientific interpretation remains the reviewer's responsibility.
 
 The prototype requires a unique common ancestor. Ambiguous histories with multiple
 lowest common ancestors are rejected. Branch deletion, automatic conflict advice
@@ -1304,7 +1373,7 @@ chunk as larger than its default warning limit. Run the focused text-loading uni
 tests with `bash paper_platform/dev.sh unit`; `test` and `check` also include them.
 The added checks cover PDF preview/publication identity, required commit comments,
 atomic new-branch editing, source/Git recovery, stale draft recovery, root-only
-master writes through every endpoint, root-only merges, cancelled drafts and the
+master writes through every endpoint, destination-owned merges, cancelled drafts and the
 editor at desktop and mobile widths.
 LaTeX checks also cover failed commits after successful previews on existing/new
 branches, root and agent calls, real three-page source maps, preserved blank lines,

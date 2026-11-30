@@ -89,7 +89,7 @@ def evidence_units(evidence):
     return units
 
 
-def plan(base, current, incoming, resolutions=None):
+def plan(base, current, incoming, resolutions=None, *, review_deletions=False):
     """Three-way fields, stable-ID evidence lists and Git text conflict regions."""
     resolutions = resolutions or {}
     conflicts = []
@@ -103,7 +103,7 @@ def plan(base, current, incoming, resolutions=None):
         decision = resolutions.get(key)
         conflicts.append({'id': key, 'path': path, 'kind': kind, 'base': values[0], 'current': values[1],
                           'incoming': values[2], 'missing': dict(zip(('base', 'current', 'incoming'), missing)),
-                          'allow_custom': custom, 'resolution': decision})
+                          'allow_custom': custom, 'root_required': kind == 'deletion', 'resolution': decision})
         if decision is None:
             return copy.deepcopy(t) if t is not MISSING else MISSING
         selection = decision.get('choice')
@@ -151,9 +151,15 @@ def plan(base, current, incoming, resolutions=None):
         return ''.join(output)
 
     def visit(path, b, t, s):
+        if (review_deletions and len(path) == 2 and path[0] == 'experiments' and t != s
+                and any(isinstance(v, dict) and v.get('deleted') for v in (b, t, s))):
+            return choose(path, b, t, s, 'deletion')
         if t == s: return copy.deepcopy(t) if t is not MISSING else MISSING
-        if t == b: return copy.deepcopy(s) if s is not MISSING else MISSING
-        if s == b: return copy.deepcopy(t) if t is not MISSING else MISSING
+        # Even a wholly unchanged destination can receive a protected deletion.
+        # Descend through these containers before accepting a one-sided change.
+        protected_container = review_deletions and path in ([], ['experiments'])
+        if not protected_container and t == b: return copy.deepcopy(s) if s is not MISSING else MISSING
+        if not protected_container and s == b: return copy.deepcopy(t) if t is not MISSING else MISSING
         if (len(path)==2 and path[0]=='tabs' and isinstance(t,dict) and isinstance(s,dict)
                 and bool(t.get('removed')) != bool(s.get('removed'))):
             return choose(path,b,t,s,'section-removal')

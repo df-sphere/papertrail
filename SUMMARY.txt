@@ -1,3 +1,333 @@
+2026-11-30 — Requested source milestone — 0.19.0
+User approves the live interface and requests committing the completed application
+work. Commit title: Add branch merge reviews and separate staging drafts.
+Parent64b1d6a. Scope includes shared website/agent merge reviews, retained merged-paper
+corrections, isolated compiler certificates, validation/loading feedback, launcher
+startup recovery, separate draft/merge lists, changes-only draft previews, migrations,
+tests and documentation. Latest validation remains32 focused backend/54 frontend
+unit/28 browser workflows plus live Alice/root checks; earlier compiler/MCP/launcher
+validation is detailed below. Commit-time diff checks pass; no implementation changes
+or test reruns needed. Exclude user AGENTS.md, pending_paper.txt and run-meeting.sh;
+ignored runtime, credentials, databases and test artifacts are not source inputs.
+No source push or live data changes requested. Preview remainsgnr-1:8766.
+
+2026-11-30 — Draft/merge interface separation completed and live — 0.19.0
+Staging now lists saved content drafts; Merge branches opens its own saved merge
+reviews with source/destination choices. Optional kind filters apply before API list
+limits, preserve membership/agent/mine/closed checks and default combined API behavior.
+Direct review URLs retain the correct view. New draft shows Changes in this draft,
+initially empty, with full workspace preview and existing experiment/section pickers.
+Added/updated/removed/restored markers explain proposed content. Save retains draft
+revisions; approval commits full workspace, preserving existing evidence/section links.
+Normalized diff/change summary compares pinned destination to combined result, omits
+compiled PDF metadata and historical discussion noise; historical revisions supported.
+Validation:32 focused backend tests,54 frontend units,16 staging+12 merge browser
+workflows/build/diff checks pass. New cases cover filters before200 cap, permissions,
+empty draft/full preview, edits/reopen/history, unchanged content/assignments at commit,
+new Unassigned experiment, direct merge links and separated lists. Initial outer/nested
+sandbox compiler failures did not reproduce in final outside-sandbox run; standalone
+compile and isolated failing case also pass. No compiler code changed. Browser setup
+needed project browser cache; initial picker-label/test-locator failures corrected.
+Both preview hosts were stopped; activated tested assets index-FQMf_Kht.js and
+index-DwEeFd6R.css, startedgnr-1:8766 only. SQLite backup accounts-pre-draft-views-
+20261130T154904Z.sqlite3 under .runtime/preview; previous index retained as
+.runtime/draft-views-index-before-20261130T154904Z.html. All prior DB values and40
+common files preserved before start; no migration/live content writes/source commit.
+Live sequential Alice/root browser/API checks pass, asset bytes match, saved revisions
+unchanged, no page errors. Alice2 drafts/7 merges; root0 drafts/5 merges. Reports:
+paper_platform/test-results/live-draft-views-preservation.json and
+live-draft-views-login-ice-gnr-1.pace.gatech.edu.json; list/layout screenshots alongside.
+README/API schema/PLAN/VERSIONS/agent_pending/notes updated. User can refresh through
+theirgnr-1 tunnel. Preserve earlier uncommitted work and user files; task complete.
+
+2026-11-30 — Resume draft/merge interface separation; validation underway — 0.19.0
+User resumes discussed improvements. Read instructions/history/reference docs.
+Implemented separate filtered saved-draft/merge lists and entry labels, changed-only
+draft preview with existing-item editors/full preview, and normalized change summary
+against pinned destination. Full snapshot publication and section links retained.
+Added API/filter/preservation tests and browser flows;54 frontend units/build pass.
+Focused32 backend run initially has2 LaTeX cache failures; outside-sandbox standalone
+compile and isolated failing case pass. Browser setup needed existing project browser
+path and outside-sandbox child-process permissions; final workflows still running.
+No activation, live content edits, migration or source commit yet. Preserve existing
+uncommitted0.19 work and user files. Next finish tests, activate and verify previews.
+
+2026-11-27 — Explain shared merge/proposal list — 0.19.0
+Inspected main.tsx and Staging.tsx: Merge branches opens the shared staging dialog
+in merge mode, but the inbox request/list is not filtered by proposal kind. This
+mixes saved content drafts with branch merge reviews. Recommend distinct Drafts
+and Merge branches views, with the latter showing source/destination selection
+and saved merge reviews only. User asked for explanation; no application changes,
+tests, live mutations or commit. Interface separation remains a recommendation.
+
+2026-11-27 — Clarify staging inheritance and experiment assignments — 0.19.0
+Read repository instructions/references and inspected staging.create, section-link
+handling, README and the existing publication regression. New content proposals
+copy the selected branch snapshot; publication retains experiment section links.
+Unassigned means no active section link, not a mandatory post-staging step.
+Recommend an initially empty Changes in this draft view, with a full workspace
+preview and a way to select existing experiments for editing. Recommendation only;
+no application changes, tests run, live data edits or commit this turn. Await user
+direction on presentation before implementing a new staging view.
+
+2026-11-27 — Staging loading recovery and launcher fixes verified/live — 0.19.0
+User identifies opening Staging as the failing action. Original browser/network
+stall remains unreproduced in normal local checks. Fixed verified UI weaknesses:
+separate cancellable read state from mutations, one retry for transient GET errors,
+specific Retry loading action, no false empty-list message, stale-response guards,
+and usable creation/close controls during list loading. Writes are not automatically
+replayed; existing explicit idempotent creation retries remain. Inbox defers large
+draft/repair/run/resolution columns. Detail editing/choices wait for fresh reads.
+Validation:54 frontend units,28 backend staging/merge tests,15 staging+11 merge
+browser workflows and build/diff checks pass. New browser cases inject a stalled
+read, repeated503s, cancellation/reopening and creation during a stalled list;
+ordinary/MCP review, compile/error recovery and publication remain covered.
+First repeated-failure browser check observed a transient DOM state; changed its
+wait to require error removal and reran both browser suites successfully.
+Activated index-DuRskDpa.js/index-zhXj-qlh.css from .runtime/staging-loading-dist.
+Backup .runtime/preview/accounts-pre-staging-loading-20261127T222900Z.sqlite3;
+previous index .runtime/staging-loading-index-before-20261127T222900Z.html.
+Pre-existing DB values/common files verified unchanged before restart; no migration.
+Activation initially failed because run.sh killed still-starting previews at its
+short polling deadline. Reproduced on both hosts. Extended readiness to30s with
+wall-time/attempt bounds; both previews then started.9 isolated launcher tests and
+bash syntax pass. First iteration-only extension exceeded a test timeout; wall-time
+bound fixes this and test helpers omit unnecessary Python site initialization.
+Live sequential Alice/root checks ongnr-2 andgnr-1 pass with served assets matching;
+list/details roughly0.13–1.36s, dialog1.19–1.62s, no UI/console errors. No live
+proposal/paper writes, validation or merge. Reports/screenshots:
+paper_platform/test-results/staging-timeout-{host}.* (screenshots includeusername).
+Runtime activation helper stopped before its final report on the initial startup
+failure; previews were restored manually with the corrected launcher and verified.
+Source uncommitted on64b1d6a; preserve user files/prior changes. User should reload
+the page. Recovery fix complete; do not claim the original network stall was traced.
+
+2026-11-27 — Harden Staging opening after user clarification; testing — 0.19.0
+User confirms timeout occurs opening Staging. Original server/network stall remains
+unreproduced, but UI read uses mutation busy state and locks close/creation until
+deadline, gives creation-specific error for list reads, and leaves abandoned reads
+running. Implemented separate read loading/error state, cancellation on close/filter/
+navigation, one bounded automatic retry of transient GET failures, manual Retry
+loading and no misleading empty list. Creation remains usable during list loading;
+write retries retain their explicit request identifiers, never auto-replayed.
+Inbox defers large state/repair/run/resolution fields. Added timeout/cancellation/
+permission/retry units, query payload regression and isolated stalled-list browser
+cases. Testing/build in progress; not yet activated. No live proposals changed.
+
+2026-11-27 — Investigate reported staging timeout; exact action needed — 0.19.0
+Read instructions/history, staging timeout wrapper/UI effects, endpoints, permissions
+and archive locking. Message is the client-side20s deadline shared by list/detail/
+creation requests; source alone does not identify which operation stalled.
+Existing proposal40ff3493 opens in~1.15s ongnr-1 andgnr-2 without changes. Sequential
+Alice/root diagnostics on both hosts: inbox and first5 proposal reads each HTTP200,
+roughly89–251ms; toolbar Staging opens successfully (0.3–1.2s), no console/UI errors.
+Logs contain successful staging responses and no matched traceback/database-lock
+failure. No recent creation POST found beyond prior successful15:20:50 request;
+shared log cannot prove what happened in the user's browser/tunnel.
+Asked which action times out: opening Staging, New proposal, or existing proposal;
+answer pending. Cause remains unresolved, not a claimed fix. No application edits,
+live content writes, service restarts, database changes or source commit. Diagnostic
+helper .runtime/diagnose_staging_timeout.mjs and reports/screenshots under
+paper_platform/test-results/staging-timeout-* retained (ignored runtime artifacts).
+Next reproduce exact action and client/host path before changing timeout or behavior.
+
+2026-11-27 — Explain creating a proposal — 0.19.0
+Verified current UI labels: Staging in toolbar, Proposal type, Proposal title,
+owned Branch and New proposal. Content edits happen inside that new draft via
+Edit staged paper/Add experiment/Add section; validation precedes approval/commit.
+Branch merge proposals use Merge branches, source/destination and Open merge review.
+Provided navigation steps; no application or policy change performed.
+
+2026-11-27 — Clarify proposal scope — 0.19.0
+Read current branch policy, staging/merge publication, agent grants and UI defaults.
+Ordinary edits on owned branches can commit directly after validation. Staging
+supports review-first content changes on any owned branch and merge proposals to
+any destination; the website currently opens a review for every branch merge.
+Destination owners authorize publication; master belongs to root/root agents.
+Agent direct publication requires permissions and no mandatory human review.
+Explained current behavior; no policy or code change authorized/performed.
+
+2026-11-27 — Check reported launcher failure — 0.19.0
+User reports ./run --start cannot run. Repository launcher is run.sh and accepts
+-start/-stop; no ./run alias or --start option exists. gnr-2 had no listener on8766.
+Ran ./run.sh -start successfully; launcher readiness check returned HTTP200 and
+printed the exact gnr-2 SSH tunnel. Read-only check finds gnr-1 also listening on8766.
+No application code, database migration, paper edits, tests added or source commit;
+correct invocation supplied. Existing data and uncommitted changes preserved.
+
+2026-11-27 — Compiler and merged-paper repair verified and live — 0.19.0
+Fixed Tectonic's missing CA certificate initialization: resolve the host's public
+bundle, mount only that file read-only, set SSL_CERT_FILE. Offline/untrusted limits
+and host-file isolation remain; missing bundle gives a server-setup diagnostic.
+Edit merged paper beside validation opens combined source, previews and saves a
+review revision. It requires resolved conflicts/fresh heads, pins editor revision,
+retains invalid drafts for correction and resets readiness. Migration0015 stores
+corrections separately from source branch state; refresh preserves independent
+repairs and exposes overlapping updates as explicit correction conflicts. Earlier
+snapshots without the field remain correct. Agent edit_paper uses the conflicts
+grant; destination ownership, mandatory human review and root deletion choices
+remain. Neither branch changes until a compiled final merge is approved.
+Validation:254 backend tests,50 frontend units,6 MCP checks,11 merge and11 staging
+browser workflows, build/migration/diff checks pass. Compiler/editing24 and focused
+merge/staging27 checks also passed. Unlabeled backend invocation from repo root
+found0 tests; rerun with explicit workspace label ran all254. New browser coverage
+uses real invalid TeX then full-source repair/preview/publication, including mobile.
+Activated .runtime/merge-repair-dist: index-DO5hm8hP.js/index-zhXj-qlh.css.
+Both existing previews stopped for backup/migration and restarted at8766 ongnr-1
+andgnr-2. Backup .runtime/preview/accounts-pre-merge-repair-20261127T210632Z.sqlite3;
+old index .runtime/merge-repair-index-before-20261127T210632Z.html. All pre-existing
+DB values and39 retained paper files preserved; integrity check passes.
+Sequential Alice/root live checks pass on both hosts, including unique real LaTeX
+previews and combined-source editor. Existing ready review42adfee7 revision/state
+unchanged; no live save/validation/merge submitted. Reports/screenshots under
+paper_platform/test-results/live-merge-repair-*. Source remains uncommitted on
+64b1d6a; preserve user's AGENTS.md, pending_paper.txt and run-meeting.sh. Completed.
+
+2026-11-27 — Compiler certificate repair and merge editor in progress — 0.19.0
+User reports Tectonic panic because isolated process sees no public CA bundle.
+Added single read-only system bundle with SSL_CERT_FILE; network isolation,
+cached-only/untrusted compilation and resource limits remain.24 real compiler/
+editing checks pass. Added merged-paper source editor/preview and edit_paper API/MCP
+action. Corrections are retained separately from source branch state with revision
+history; refresh compares them against newly combined content and surfaces conflicts.
+Migration0015 adds merge_paper. Saves invalidate readiness; existing grants, root
+deletion decisions and destination-owner final approval remain. Tests in progress;
+not yet activated. Preserve live proposals/data and all earlier uncommitted work.
+
+2026-11-27 — Inline validation failures verified and activated — 0.19.0
+Errors from Validate for review now remain at the top and also appear directly
+below its controls. Keyboard focus stays at the local error; scroll keeps error
+and button visible on desktop/mobile. Details preserve line breaks with bounded
+scrolling for long logs. Retry clears prior errors and retains the saved proposal.
+Only the local copy announces the validation error to assistive technology.
+50 frontend units,10 merge browser workflows and build/diff checks pass. Added
+synthetic HTTP400 failures on desktop/mobile with checks for both visible copies,
+local focus/viewport, unchanged review/head, enabled retry and real successful
+retry clearing the messages. No compiler/backend/permission changes; the separately
+recorded Tectonic certificate issue remains open and was not retested here.
+Activated assets index-BJZLvyFx.js/index-zhXj-qlh.css from .runtime/merge-feedback-dist.
+Prior index retained at .runtime/validation-errors-index-before-20261127.html.
+Live Alice/root asset and unchanged-review checks pass ongnr-1 andgnr-2. Concurrent
+verification initially hit a transient database-is-locked login500 ongnr-2; the
+sequential retry passed. Prefer serial live logins against the shared SQLite DB.
+No live validation/merge, database migration, service restart or source commit.
+Screenshots: paper_platform/test-results/validation-error-{1440,420}.png.
+Preserve user-owned files and earlier uncommitted0.19 implementation. Work complete.
+
+2026-11-27 — Inline validation errors implemented, testing pending — 0.19.0
+User requests validation failure details beside Validate for review as well as at
+the top. Added local error area, focus/scroll that keeps the action and error visible,
+and clearing on retry. Other action errors retain their existing top feedback.
+Added isolated browser failure-response checks for desktop/mobile, preservation of
+the saved draft/head, retry availability and real successful retry. No live validation
+or merge, backend/compiler change, restart or source commit. Build/activation follow.
+
+2026-11-27 — Clarify validation result and root handoff; frontend activated — 0.19.0
+Diagnosed Alice's saved testing→master review3d79f4f1-0f99-4463-bf23-3826b99db26f
+as ready revision2, awaiting root approval. Validation was succeeding; UI omitted
+the reason the final form was hidden. Added explicit progress/success/next-step
+guidance, focused feedback/errors, View next step, Copy review link, and disabled
+redundant validation of an already-ready review. Stale/conflicted/historical states
+never claim readiness. Existing owner/master policies and backend are unchanged.
+Validation:50 frontend unit tests (four new guidance tests),9 merge browser workflows
+(including Alice validation/reload/link sharing and root approval) and build/diff
+checks pass. Broader staging suite passes first6 scenarios but cannot complete its
+LaTeX error/recovery case on either gnr-2 or gnr-1: isolated Tectonic panics with
+"No CA certificates were loaded from the system" instead of the expected TeX error.
+This compiler environment issue is unresolved and outside the frontend fix; do not
+claim the full staging suite passed in this follow-up. No compiler changes made.
+Activated static assets index-BDtw-Te3.js and index-D-2oT3zZ.css from
+.runtime/merge-feedback-dist; old index retained at
+.runtime/merge-feedback-index-before-20261127.html. No restart or migration.
+Read-only live Alice/root checks on both running hosts pass; served bytes match,
+saved review/revision/heads unchanged and no validation/merge submitted. Reports:
+paper_platform/test-results/live-merge-feedback-login-ice-gnr-{1,2}.pace.gatech.edu.json.
+Existing reviews preserved; no source commit. Next investigate compiler certificates
+separately. Preserve user's AGENTS.md/pending_paper.txt and temporary run-meeting.sh.
+
+2026-11-27 — Diagnose apparently inactive merge validation — 0.19.0 follow-up
+Read current instructions/history/reference. Read-only DB inspection finds Alice's
+testing→master reviews saved ready, including3d79f4f1 revision2; root is approver.
+Validation works but UI hides final approval without explaining the handoff. Add
+frontend guidance for current status/permissions, visible success/progress, focus
+on next step and copy review link. Preserve explicit root approval and live reviews.
+Unit/browser coverage being added; activation pending. Running fromgnr-2; preview
+was activated ongnr-1:8766. No backend/data changes, source commit or merge requested.
+
+2026-11-25 — Branch merging and shared conflict review activated — 0.19.0
+Approved workflow implemented on64b1d6a, uncommitted. Merge branches beside branch
+selection and History opens a pinned source/destination Staging review. Humans and
+agents save sequential destination/source/combined-text decisions, revisit choices,
+review evidence/diffs/PDFs and comments, validate, then approve one two-parent merge.
+Source ancestry is recorded even when destination content is retained. Destination
+owners and authorized agents publish their branches; master remains root/root agents.
+Conflicts and final-merge grants are separate. Required human review/task credentials
+remain enforced. Root reviews experiment deletion/restoration; revoked or approval-
+restricted root-agent decisions cannot be published solely by another branch owner.
+Both heads/revision, evidence coupling and final compilation are checked. Legacy
+reviews retain three-parent history with destination ownership/final compilation.
+Added MCP start_merge, migration0014, backend/browser/protocol tests, documentation,
+and regenerated stale0.17 exported API schema to match current0.19 routes.
+Validation:247 full backend +22 final merge/grant tests,5 MCP checks,11 frontend
+unit files,7 new merge browser workflows and11 existing staging workflows pass;
+build, migration consistency, Django and diff checks pass. Initial browser failures
+were missing browser-path configuration, combined-text accessible label (fixed),
+and one unexpected browser shutdown (isolated rerun passed).
+Activated root checkout ongnr-1:8766; assets index-BSfkceWr.js. Applied0014 after
+backup .runtime/preview/accounts-pre-0.19-20261125T203559Z.sqlite3. All pre-existing DB
+values and39 common files preserved. Read-only live Alice/root checks pass, no content
+mutations. Rollback snapshot .runtime/rollback-0.18 pins64b1d6a and old served assets.
+Reports: paper_platform/test-results/live-merge-preservation.json and live-merge-0.19.json;
+browser screenshots merge-review-{desktop,mobile}.png. No source commit/push requested.
+Preserve user's AGENTS.md, pending_paper.txt and temporary run-meeting.sh. Work complete.
+
+2026-11-25 — Shared branch review implemented; validation in progress — 0.19.0
+New merge proposals pin source/destination/common base in Staging; shared conflict
+planner resolves text regions and evidence identities, preserves coupled reproduction
+inputs and enforces explicit root deletion/restoration decisions. Publication checks
+destination ownership, separate agent conflict/merge grants, requested human review,
+both heads/revision, final evidence and compilation; two-parent merge preserves
+ancestry even when all destination values are retained. Legacy reviews remain usable
+with final compilation and destination-owner completion. Added visible action,
+sequential saved decisions and MCP start_merge. 31 merge/conflict tests pass, including
+stale heads, root/master rules, invalid LaTeX recovery and deletion review. Browser/
+MCP/full regressions and backed-up activation remain pending. Migration0014 staged;
+live service remains0.18. No source commit; preserve user-owned files.
+
+2026-11-25 — Begin approved branch merge workflow — 0.19.0 in progress
+User approves the audited scope and destination-owner completion rule. Implement
+new merges as shared DB staging reviews, reusing source/evidence conflict planning,
+revision comments/approval, exact heads and compilation. Retain legacy merge records
+and routes; align legacy completion with destination ownership and validation.
+Add visible branch action, sequential review/navigation and authenticated MCP helpers.
+Baseline64b1d6a; no source commit requested. Tests and backed-up activation follow.
+
+2026-11-25 — Audit branch merging and propose shared resolution — proposed0.19.0
+User asks to add a branch merge option, human conflict view and agent resolution,
+and first check existing components. Read instructions/reference/history; baseline
+64b1d6a (completed0.18). No application code or live data changed in this audit.
+Existing: Review.tsx MergePanel under History/Pending (Review a merge), source/
+target selection, base/target/source values, saved decisions/comments and preview.
+MergeReview service pins heads, detects stale reviews, preserves merge parents and
+uses ordinary push; MCP generic API already supports it with delegated grants.
+Current cross-branch merge resolution treats manuscript and experiment evidence as
+whole units, lists conflicts together, and lacks the newer final source compile
+workflow. conflicts.py/Conflicts.tsx already provide text-region/stable-identity
+comparison, coupled figure/reproduction decisions, sequential UI and compiled
+assembled results for competing saves; staging also reuses that engine.
+Agent merges capability currently covers both cross-branch resolution and completion;
+conflicts capability is separate for competing saves. Final cross-branch completion
+is root/root-agent only and destination ownership still applies. UI has stale human-
+only wording. No merge-review deep link equivalent to staging/conflict links.
+46 existing branch/conflict/delegation tests pass. Recommend visible Merge branches,
+shared sequential review/deep links, safe common resolution engine with final compile,
+MCP human/agent handoff, separate resolution/publication grants and target-owner
+completion (root/root agents on master). Preserve required human review, pinned heads,
+DB discussions, evidence integrity and history/push semantics. Large-change approval
+and proposed non-root target-owner completion policy remain pending per AGENTS.md.
+No implementation, source commit/push or service restart. Next obtain approval,
+then implement and test compatibility with existing merge review/history records.
+
 2026-11-25 — Requested source milestone — 0.18.0
 User reviews staging/loading fix, says it looks great, and explicitly requests a
 commit. Record authenticated MCP tools, per-agent delegation and exact approvals,

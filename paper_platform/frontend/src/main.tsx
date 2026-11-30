@@ -14,6 +14,7 @@ import {
   Plus,
   ArrowUpRight,
   GitBranch,
+  GitMerge,
   MessageSquare,
   Check,
   Download,
@@ -785,6 +786,7 @@ function App() {
       id: "paper",
     }),
     [newer, setNewer] = useState(false);
+  const [mergeRequested, setMergeRequested] = useState(0);
   const preferences = useAccountPreferences(session?.user?.username || "", api);
   const {
     darkMode,
@@ -1216,9 +1218,10 @@ function App() {
       branches={branches}
       proposals={proposals}
       request={api}
-      owner={!!session?.user?.root && canEdit}
+      owner={canEdit}
       editor={canEdit}
       root={!!session?.user?.root}
+      openMerge={() => setMergeRequested(value => value + 1)}
       refresh={() => load()}
       inspect={inspect}
       merged={(b) => {
@@ -1576,6 +1579,7 @@ function App() {
               paperId={paperId}
               branch={branch}
               branches={branches}
+              mergeRequested={mergeRequested}
               blocked={
                 busy || !!modal || editing || comparing || !!activeConflict
               }
@@ -1700,6 +1704,12 @@ function App() {
             {record && (
               <button onClick={() => setComparing(true)} disabled={busy}>
                 <FileDiff size={15} /> Git diff
+              </button>
+            )}
+            {record && canEdit && branches.filter(item => !item.review).length > 1 && (
+              <button disabled={busy || editing || comparing || !!modal || !!activeConflict}
+                onClick={() => setMergeRequested(value => value + 1)}>
+                <GitMerge size={15} /> Merge branches
               </button>
             )}
             {record && canEdit && !reviewDraft && (

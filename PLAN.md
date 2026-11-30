@@ -1,5 +1,110 @@
 # Paper platform plan
 
+## 2026-11-30 — Requested application source milestone — 0.19.0
+
+Purpose: record the approved merge and draft workflow implementation.
+
+- [x] Review application changes and retained validation results.
+- [x] Record implementation, tests, migrations and documentation in the requested commit.
+
+Title: Add branch merge reviews and separate staging drafts. Parent64b1d6a.
+User instruction/scratch files remain excluded; no source push requested.
+
+## 2026-11-30 — Separate drafts from branch merge reviews — 0.19.0 follow-up
+
+Purpose: make saved unpublished work, branch merging and final commits distinct.
+User resumed the discussed staging improvements after the pause.
+
+- [x] Inspect shared dialog, list loading and full snapshot publication.
+- [x] Separate draft/merge lists, labels and entry points; preserve review links.
+- [x] Show only draft changes initially, with existing-item editors and full preview.
+- [x] Verify filtering, publication preservation, saved drafts and merge workflows:32 backend/54 unit/28 browser workflows pass.
+- [x] Update documentation, activate preview and verify the served interface with Alice/root on gnr-1:8766.
+
+Backed up database; all previous DB values and40 retained paper files preserved.
+Both previews were stopped before activation; started gnr-1 only. No migration or
+live content writes. Included in the requested source milestone above. See SUMMARY for validation and paths.
+
+## 2026-11-27 — Diagnose staging timeout — 0.19.0, recovery fix live
+
+Purpose: identify the request that exceeds the browser's20s deadline.
+
+- [x] Inspect logs and staging loading/creation code.
+- [x] Measure live inbox/detail and browser opening on both hosts with Alice/root; all succeed.
+- [x] User confirms opening Staging; normal reads still succeed locally.
+- [x] Separate cancellable list loading from mutations, retry transient reads once, defer large draft fields.
+- [x] Verify stalled-list recovery, cancellation, creation during slow loading and permissions:54 units/28 backend/26 browser workflows pass.
+- [x] Activate on both hosts and verify Alice/root list/details/UI and served assets.
+- [x] Resolve reproduced startup deadline failures;30s bound,9 launcher tests and successful restarts.
+
+Original server/network stall not established; identified UI locking and recovery weaknesses fixed and live. No live content changes or migration; user should reload the page.
+
+## 2026-11-27 — Check launcher invocation — 0.19.0
+
+Purpose: diagnose reported ./run --start failure.
+
+- [x] Confirm launcher filename/options: ./run.sh -start or -stop.
+- [x] Start gnr-2 preview and verify readiness; confirm gnr-1 listener also exists.
+
+No application changes required; existing papers/accounts retained.
+
+## 2026-11-27 — Repair compiler setup and merged manuscript — 0.19.0 follow-up
+
+Purpose: restore isolated LaTeX compilation and allow source corrections directly in merge review.
+
+- [x] Mount only the public system certificate bundle read-only; preserve offline isolation.
+- [x] Add retained merged-paper corrections, combined-source editor/preview and agent action.
+- [x] Preserve repairs across refresh using three-way conflicts; keep destination-owner approval.
+- [x] Complete backend/browser/agent regressions; back up/migrate preview and restart both hosts.
+- [x] Finish sequential live verification on both hosts: Alice/root editor, permissions, compiled preview and unchanged saved review.
+
+254 backend tests,50 frontend units,6 MCP checks and11 merge/11 staging browser
+workflows pass. Migration0015 preserves all prior DB values and39 paper files.
+No source commit requested.
+
+## 2026-11-27 — Show validation errors beside the action — 0.19.0 follow-up
+
+Purpose: failed validation must be visible beside its button and at the top.
+
+- [x] Add local error details and keep focus/scroll by validation controls.
+- [x] Check desktop/mobile visibility, safe retry and clearing after success:50 units/10 browser workflows pass.
+- [x] Activate the frontend and verify the served build; preserve live proposals.
+
+No backend/permission changes or source commit requested.
+
+## 2026-11-27 — Explain merge validation and approval handoff — 0.19.0 follow-up
+
+Purpose: validation succeeds for Alice merging testing into master, but the page
+does not explain that root must complete approval. Live reviews are saved and ready.
+
+- [x] Inspect saved status and verify current destination-owner policy.
+- [x] Add visible validation outcome, next-step guidance, review-link sharing and focus.
+- [x] Test root handoff, owner approval and stale/historical views:50 units/9 browser workflows pass.
+- [x] Activate frontend only and verify existing ready reviews without modifying them.
+
+No permission, backend or database changes. Both live hosts verified; saved review
+unchanged. No source commit requested. Broader ordinary staging check passes6 cases
+then encounters an existing compiler environment failure on both hosts (Tectonic:
+No CA certificates were loaded). Compiler investigation remains a separate follow-up.
+
+## 2026-11-25 — Discoverable branch merging and shared conflict review — 0.19.0 completed
+
+Purpose: expose merging clearly and let humans/authorized agents resolve the same review.
+
+- [x] Inventory existing MergePanel, MergeReview, competing-edit resolver and MCP grants.
+- [x] Verify46 existing merge/conflict/agent tests.
+- [x] User approves implementation scope and target-owner final-merge policy.
+- [x] Add visible merge action, shareable review, sequential choices and result previews.
+- [x] Reuse safe source/evidence resolution with mandatory final compilation/validation.
+- [x] Align agent resolution/publication permissions, preserve exact-review approval and history.
+- [x] Test browser/API/MCP, legacy review compatibility and competing human/agent actions.
+- [x] Back up and migrate preview; preserve all existing data and verify live controls.
+
+Complete on64b1d6a, uncommitted.247 backend +22 final permission/merge tests,
+5 MCP checks,11 frontend unit files and18 browser workflows pass. Migration0014
+and staged assets activated ongnr-1:8766 after backup. All existing DB values and
+39 common files preserved; live Alice/root checks pass. No source commit requested.
+
 ## 2026-11-25 — Requested MCP/staging source milestone — 0.18.0
 
 Purpose: record the completed, user-reviewed agent integration and loading fix.

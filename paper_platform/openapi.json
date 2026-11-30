@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.17.0",
-    "description": "Private Papertrail service. Sessions require CSRF headers; agents use scoped Bearer tokens. Working branches belong to the human creator or the human owner of their creating agent; that human and their active scoped agents may edit. Master content permits root and root-owned authorized agents. Only the human branch owner resolves competing submissions; only human root retains administration, deletion and explicit cross-branch merge completion. All authorized participants, including reviewers and agents, can comment on every branch including master and historical commits. Comments live in an independent database event log, retain commit references, and never advance content heads. Open ancestor comments remain visible until resolved. Only human root deletes discussions; all participants can reply, resolve and reopen. Discussion backup on papertrail/discussions is separate from content branches; no force push or automatic incoming merge. Imported attribution does not grant local privileges. Human root adds/removes papers through SSH repository registration. Saves enqueue outgoing pushes; a separate worker checks all configured branches every 60 seconds by default. Push failures retain accepted commits and appear in branch sync status. No automatic pull, merge, rebase or force push occurs. Imported working branches cannot inherit ownership through coincident local user IDs; fork them to edit."
+    "version": "0.19.0",
+    "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights."
   },
   "servers": [
     {
@@ -1611,6 +1611,321 @@
           "title",
           "position"
         ]
+      },
+      "StagingCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "metadata"
+              },
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "task"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "owner": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "open",
+                  "in_progress",
+                  "done"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "experiment"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "conclusions": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "tab_ids": {
+                "type": "array",
+                "maxItems": 40,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "scripts": {
+                "type": "array",
+                "maxItems": 10,
+                "description": "Retained text; never executed. Combined UTF-8 content limit 200 KB.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,119}$"
+                    },
+                    "content": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100000
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "content"
+                  ]
+                }
+              },
+              "metrics": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "$ref": "#/components/schemas/Metric"
+                }
+              },
+              "evidence": {
+                "$ref": "#/components/schemas/Evidence"
+              },
+              "uploads": {
+                "type": "array",
+                "maxItems": 40,
+                "description": "At most 4 MB per decoded file and 8 MB combined; at most 40 distinct evidence files per experiment. All new files are validated before one commit is accepted.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "content_base64": {
+                      "type": "string",
+                      "contentEncoding": "base64"
+                    }
+                  },
+                  "required": [
+                    "sha256",
+                    "content_base64"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "delete"
+              },
+              "kind": {
+                "enum": [
+                  "comment",
+                  "experiment"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "kind",
+              "id",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 10000
+              },
+              "paper_link": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "page": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000,
+                        "description": "One-based PDF page containing the section. The website checks the actual page count."
+                      }
+                    },
+                    "required": [
+                      "page"
+                    ]
+                  }
+                ],
+                "description": "Omit to preserve the current link, null to clear, or supply page to bind to the manuscript at expected_head. The server supplies the retained commit and PDF fingerprint."
+              }
+            },
+            "required": [
+              "type",
+              "title"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_order"
+              },
+              "ids": {
+                "type": "array",
+                "maxItems": 40,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "ids"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_remove"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "type",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "tab_experiments"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "experiment_ids": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "experiment_ids"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "paper"
+              },
+              "document": {
+                "$ref": "#/components/schemas/ManuscriptSource"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "document"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "manuscript"
+              },
+              "pdf_base64": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "pdf_base64"
+            ]
+          }
+        ]
       }
     }
   },
@@ -1700,7 +2015,19 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     },
     "/logout/": {
@@ -1744,7 +2071,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     },
     "/account/": {
@@ -1800,7 +2139,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     },
     "/account/preferences/": {
@@ -1832,12 +2183,7 @@
           "409": {
             "description": "Stale head or conflicting idempotency key"
           }
-        },
-        "security": [
-          {
-            "sessionCookie": []
-          }
-        ]
+        }
       },
       "patch": {
         "summary": "Save only supplied preferences for the signed-in human. Independent of paper commits; no password required.",
@@ -1904,9 +2250,16 @@
             }
           }
         },
-        "security": [
+        "parameters": [
           {
-            "sessionCookie": []
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -1975,16 +2328,23 @@
             }
           }
         },
-        "security": [
+        "parameters": [
           {
-            "sessionCookie": []
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       }
     },
     "/account/ssh-keys/": {
       "get": {
-        "summary": "Human root lists public repository key metadata. Private keys and paths are never returned.",
+        "summary": "Root or a root agent granted repositories lists public repository key metadata. Private keys and paths are never returned.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -2022,7 +2382,7 @@
         ]
       },
       "post": {
-        "summary": "Human root generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.",
+        "summary": "Root or a root agent granted repositories generates one dedicated server key per repository URL; repeated requests reuse the same key. Does not contact the Git host.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -2073,12 +2433,24 @@
           {
             "sessionCookie": []
           }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
         ]
       }
     },
     "/account/repository-connection/": {
       "post": {
-        "summary": "Human root tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.",
+        "summary": "Root or a root agent granted repositories tests read access with ls-remote and strict host verification for managed keys. No remote writes. Successful read access does not prove write permission.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -2152,6 +2524,18 @@
         "security": [
           {
             "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       }
@@ -2234,7 +2618,7 @@
         }
       },
       "post": {
-        "summary": "Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. Agents cannot create other agents.",
+        "summary": "Each human can create agents for their own account within accessible papers; token returned once. Default 30-day expiry; never_expires=true selects no expiry. An agent granted agents may create a child bounded by its current permissions, scope and expiration; child delegation starts disabled.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -2318,12 +2702,24 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     },
     "/users/": {
       "post": {
-        "summary": "Only the human root account creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents, including root-owned agents, are denied.",
+        "summary": "Root or a root agent granted users creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents without that delegated root authority are denied.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -2402,6 +2798,18 @@
           {
             "sessionCookie": []
           }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
         ]
       }
     },
@@ -2457,7 +2865,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     },
     "/papers/": {
@@ -2492,7 +2912,7 @@
         }
       },
       "post": {
-        "summary": "Human root clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.",
+        "summary": "Root or a root agent granted papers clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.",
         "responses": {
           "400": {
             "description": "Invalid data"
@@ -2563,6 +2983,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       }
@@ -2617,15 +3047,27 @@
         ]
       },
       "delete": {
-        "summary": "Human root removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.",
+        "summary": "Root or a root agent granted papers removes this paper from the website and stops synchronization. Upstream and retained local history remain intact.",
         "responses": {
           "204": {
             "description": "Paper removed"
           },
           "403": {
-            "description": "Human root required"
+            "description": "Root authority and delegated capability required"
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       },
       "parameters": [
         {
@@ -2641,7 +3083,7 @@
     },
     "/papers/{paper_id}/upstream/": {
       "get": {
-        "summary": "Human root reads the paper repository URL and periodic synchronization interval",
+        "summary": "Root or a root agent granted repositories reads the paper repository URL and periodic synchronization interval",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -2761,6 +3203,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -2848,6 +3300,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -3096,6 +3558,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -3215,6 +3687,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -3262,7 +3744,7 @@
         }
       },
       "post": {
-        "summary": "Save a review action; complete requires human root and current pinned heads Comment actions use the discussion database and leave review/content heads unchanged.",
+        "summary": "Save a review action; legacy completion requires destination ownership, delegated merges/content/publish for agents, final compilation and current pinned heads; master requires root authority Comment actions use the discussion database and leave review/content heads unchanged.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -3373,6 +3855,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -3481,7 +3973,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       },
       "parameters": [
         {
@@ -3646,6 +4150,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ],
         "requestBody": {
@@ -3674,6 +4188,33 @@
                   "file",
                   "expected_head",
                   "note"
+                ]
+              }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "pdf_base64": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expected_head",
+                  "note",
+                  "pdf_base64"
                 ]
               }
             }
@@ -3764,6 +4305,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -3881,7 +4432,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       },
       "parameters": [
         {
@@ -4064,7 +4627,7 @@
         ]
       },
       "post": {
-        "summary": "Any paper participant may comment/reply/resolve on any branch including master; only human root deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.",
+        "summary": "Any paper participant may comment/reply/resolve on any branch including master; only root or a root agent granted deletions deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -4128,6 +4691,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       }
@@ -4303,6 +4876,16 @@
               "format": "uuid"
             },
             "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
           }
         ]
       },
@@ -4387,7 +4970,19 @@
               }
             }
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       },
       "parameters": [
         {
@@ -4450,7 +5045,7 @@
     },
     "/conflicts/": {
       "get": {
-        "summary": "Human owner inbox across all accessible papers/branches. Only pending reviews the signed-in human can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Agents cannot access this endpoint.",
+        "summary": "Owner inbox across all accessible papers/branches. Agents require conflicts permission. Only pending reviews the caller can resolve; removed papers, revoked memberships and imported unowned branches excluded. Summaries include paper_title and review_url; no state/conflicts/files/audit. Normal paper scopes and owner rights still apply.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -4493,6 +5088,993 @@
             "description": "Stale head or conflicting idempotency key"
           }
         }
+      }
+    },
+    "/capabilities/": {
+      "get": {
+        "summary": "Discover authenticated actor, effective delegated capabilities and privilege ceiling",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/permissions/": {
+      "get": {
+        "summary": "Human owner reads per-agent grants",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Human owner saves per-agent grants; agents cannot grant themselves authority",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "permissions": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "content": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Edit papers, experiments and sections",
+                        "default": "allowed"
+                      },
+                      "publish": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Publish content commits",
+                        "default": "allowed"
+                      },
+                      "comments": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Comment and resolve discussions",
+                        "default": "allowed"
+                      },
+                      "branches": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Create branches and prepare merges",
+                        "default": "allowed"
+                      },
+                      "runs": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Record experiment runs and results",
+                        "default": "allowed"
+                      },
+                      "papers": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Add and remove papers",
+                        "default": "disabled"
+                      },
+                      "collaborators": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Manage paper collaborators",
+                        "default": "disabled"
+                      },
+                      "repositories": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Manage repository connections and SSH identities",
+                        "default": "disabled"
+                      },
+                      "users": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Create human accounts",
+                        "default": "disabled"
+                      },
+                      "agents": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Manage delegated agents and credentials",
+                        "default": "disabled"
+                      },
+                      "account": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Manage account details and preferences",
+                        "default": "disabled"
+                      },
+                      "deletions": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Remove experiments and comments",
+                        "default": "disabled"
+                      },
+                      "merges": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Complete branch merges",
+                        "default": "disabled"
+                      },
+                      "conflicts": {
+                        "enum": [
+                          "disabled",
+                          "approval",
+                          "allowed"
+                        ],
+                        "description": "Resolve merge conflicts and competing edits",
+                        "default": "disabled"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "permissions"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/staging/": {
+      "get": {
+        "summary": "Accessible paper proposals; mine=1 filters owner or proposer; closed=1 includes published/closed",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "content",
+                "merge"
+              ]
+            },
+            "description": "Filter saved content drafts or branch merge reviews before the list limit. Omit for both."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/": {
+      "get": {
+        "summary": "List proposals on a paper, optionally filtered by branch",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "content",
+                "merge"
+              ]
+            },
+            "description": "Filter saved content drafts or branch merge reviews before the list limit. Omit for both."
+          }
+        ]
+      },
+      "post": {
+        "summary": "Create unpublished workspace at exact branch head; review mode cannot be relaxed. For a branch merge provide merge_source_branch and expected_source; branch is the destination, whose owner must publish",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "review_first": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "merge_source_branch": {
+                    "type": "string"
+                  },
+                  "expected_source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "title",
+                  "branch",
+                  "expected_head"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/{proposal_id}/": {
+      "get": {
+        "summary": "Read draft, rendered evidence, diff, revision comments and conflicts; revision=N reads a retained historical snapshot changes summarizes paper edits and added/updated/removed/restored experiments and tabs relative to the pinned destination; state remains the full proposed workspace. Normalized diffs omit compiled PDF metadata and historical discussions.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Save or review a pinned proposal revision; publish requires current head, note and explicit confirmation. Merge proposals accept resolve/refresh/review actions, not save/run; publication also requires exact expected_source and destination ownership. Conflicts permission is separate from merges publication permission. Required human review cannot be bypassed edit_paper saves document corrections to the resolved combined manuscript; requires conflicts permission and fresh heads, retains revision history, invalidates readiness, and preserves corrections through refresh with explicit conflicts against updated branch content.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "save",
+                      "run",
+                      "refresh",
+                      "resolve",
+                      "submit",
+                      "request_changes",
+                      "reject",
+                      "publish",
+                      "edit_paper"
+                    ]
+                  },
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "commands": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "$ref": "#/components/schemas/StagingCommand"
+                    }
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "run": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "status": {
+                        "enum": [
+                          "planned",
+                          "running",
+                          "completed",
+                          "failed",
+                          "cancelled"
+                        ]
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "command": {
+                        "type": "string"
+                      },
+                      "environment": {
+                        "type": "string"
+                      },
+                      "parameters": {
+                        "type": "string"
+                      },
+                      "job_id": {
+                        "type": "string"
+                      },
+                      "location": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "status"
+                    ]
+                  },
+                  "conflict_id": {
+                    "type": "string"
+                  },
+                  "choice": {
+                    "enum": [
+                      "current",
+                      "incoming",
+                      "custom"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "expected_head": {
+                    "type": "string"
+                  },
+                  "expected_source": {
+                    "type": "string"
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  },
+                  "document": {
+                    "$ref": "#/components/schemas/ManuscriptSource"
+                  }
+                },
+                "required": [
+                  "action",
+                  "expected_revision"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/{proposal_id}/comments/": {
+      "post": {
+        "summary": "All paper participants can discuss a retained draft revision; no branch commit",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "revision",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          },
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/{proposal_id}/preview/": {
+      "post": {
+        "summary": "Compile combined proposal and return pdf_base64, without publication",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_revision": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "expected_revision"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/{proposal_id}/credential/": {
+      "post": {
+        "summary": "Authorized agent obtains a seven-day maximum credential restricted to this open review task; plaintext returned once",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      }
+    },
+    "/papers/{paper_id}/staging/{proposal_id}/artifacts/{digest}/": {
+      "get": {
+        "summary": "Read file retained in this proposal; revision=N pins historical file membership",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
+    },
+    "/approvals/": {
+      "get": {
+        "summary": "Human owner lists administrative/comment action requests; agents see only their own",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
+    },
+    "/approvals/{approval_id}/": {
+      "get": {
+        "summary": "Read exact redacted request and action status",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human owner approves or rejects an exact unexpired request",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Papertrail-Approval",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
       }
     }
   }

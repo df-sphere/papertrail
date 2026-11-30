@@ -27,6 +27,19 @@ class ConnectorTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_merge_paper_repair_forwards_exact_source_and_revision(self):
+        service = Service('http://127.0.0.1:8766', 'synthetic-test-token')
+        service.request = Mock(return_value={'ok': True})
+        paper, proposal, key = str(uuid4()), str(uuid4()), str(uuid4())
+        document = {'title': 'Repair', 'format': 'latex', 'body': 'Full source'}
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_task_action', {'paper_id': paper,
+                'proposal_id': proposal, 'request_id': key, 'action': 'edit_paper',
+                'expected_revision': 3, 'details': {'document': document}})
+            self.assertFalse(result.is_error, result)
+            service.request.assert_called_once_with(f'papers/{paper}/staging/{proposal}/', 'POST',
+                {'action': 'edit_paper', 'expected_revision': 3, 'document': document}, key)
+
     async def test_official_client_discovers_tools_resources_and_calls_typed_tool(self):
         service=Service('http://127.0.0.1:8766','synthetic-test-token')
         service.request=Mock(return_value={'ok':True,'status':200,'data':{'synthetic':True}})
@@ -34,6 +47,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             tools=await client.list_tools()
             names={tool.name for tool in tools.tools}
             self.assertIn('papertrail_stage',names);self.assertIn('papertrail_start_task',names)
+            self.assertIn('papertrail_start_merge',names)
             resources=await client.list_resources()
             self.assertTrue(any(str(r.uri)=='papertrail://workflow' for r in resources.resources))
             result=await client.call_tool('papertrail_request',{'path':'papers/'})
@@ -42,6 +56,19 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             service.request.assert_called_once_with('papers/','GET',None,None,None)
             invalid=await client.call_tool('papertrail_stage',{'paper_id':'not-a-uuid'})
             self.assertTrue(invalid.is_error)
+
+    async def test_merge_tool_pins_both_heads_and_returns_shared_review(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.begin_task=Mock(return_value={'ok':True,'data':{'review_url':'http://127.0.0.1:8766/?staging=fixture'}})
+        paper, key = str(uuid4()), str(uuid4())
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result=await client.call_tool('papertrail_start_merge', {'paper_id':paper,
+                'source_branch':'source','target_branch':'destination','source_head':'abc',
+                'target_head':'def','review_first':True,'request_id':key})
+            self.assertFalse(result.is_error,result)
+            self.assertTrue(result.structured_content['ok'])
+            service.begin_task.assert_called_once_with(paper,'Merge source into destination','destination','def',True,key,
+                merge={'merge_source_branch':'source','expected_source':'abc'})
 
 
 if __name__=='__main__':unittest.main()

@@ -30,6 +30,16 @@ Fresh revision/head checks and compilation always apply. On a changed branch,
 refresh the comparison and resolve conflicts, then review again. Do not retry a
 failed mutation with a new request_id: retain the original UUID and identical body.
 
+For branch merging, call papertrail_start_merge with both current branch heads.
+The returned staging link shares the same review with humans. Resolve each conflict
+through task_action(resolve) using current (destination), incoming (source), or
+custom combined text where supported. The conflicts grant permits resolution;
+the merges grant separately permits final publication. Only the destination owner
+or their authorized agents publish; master belongs to root. Any required human
+review still applies. Refresh after EITHER branch advances. Publication also needs
+expected_source, matching merge_source_commit. Removal/restoration choices need
+root review. Evidence and manuscript compilation are validated before publication.
+
 Requires-approval administrative/comment actions return approval_id and approval_url.
 Only the human owner approves; retry the EXACT request with the original request_id
 and approval_id after approval. An agent cannot self-approve or edit its grants.
@@ -105,12 +115,12 @@ class Service:
         except URLError:
             raise ValueError('Cannot reach Papertrail. Check PAPER_API_URL and the SSH tunnel.') from None
 
-    def begin_task(self, paper_id, title, branch, expected_head, review_first, request_id):
+    def begin_task(self, paper_id, title, branch, expected_head, review_first, request_id, merge=None):
         if self.task:
             raise ValueError('This connection has an active review task. Complete or close it before starting another; use a separate connection for independent work.')
         paper = str(UUID(paper_id))
         result = self.request(f'papers/{paper}/staging/', 'POST', {'title': title, 'branch': branch,
-            'expected_head': expected_head, 'review_first': review_first}, request_id)
+            'expected_head': expected_head, 'review_first': review_first, **(merge or {})}, request_id)
         if result['ok']:
             if result['data']['review_required']:
                 connection = self.resume_task(paper, result['data']['id'])
@@ -154,7 +164,7 @@ def create_server(service):
                 raise ToolError(str(error)) from None
         return wrapped
 
-    server = MCPServer('Papertrail', version='0.18.0', instructions=GUIDE)
+    server = MCPServer('Papertrail', version='0.19.0', instructions=GUIDE)
 
     @server.tool()
     @checked
@@ -202,6 +212,23 @@ def create_server(service):
 
     @server.tool()
     @checked
+    def papertrail_start_merge(paper_id: str, source_branch: str, target_branch: str,
+                              source_head: str, target_head: str, request_id: str,
+                              review_first: bool = True, title: str = '') -> dict[str, Any]:
+        """Open a shared human/agent merge review with an authenticated website link.
+        Pin both branch heads. Resolve its conflicts through papertrail_task_action;
+        refresh if either branch advances. Resolution needs conflicts permission;
+        direct publication needs merges/content/publish and destination ownership.
+        Master belongs to root and authorized root agents. Review-first uses a
+        restricted task credential and requires human approval. No branch changes
+        until publication; invalid combined LaTeX or evidence prevents publication.
+        """
+        return service.begin_task(paper_id, title or f'Merge {source_branch} into {target_branch}',
+            target_branch, target_head, review_first, request_id,
+            merge={'merge_source_branch': source_branch, 'expected_source': source_head})
+
+    @server.tool()
+    @checked
     def papertrail_stage(paper_id: str, proposal_id: str, expected_revision: int,
                          commands: list[dict], request_id: str) -> dict[str, Any]:
         """Save a batch of unpublished paper/experiment/section/task commands in one draft revision.
@@ -220,13 +247,18 @@ def create_server(service):
                                request_id: str, details: dict | None = None) -> dict[str, Any]:
         """Submit for review, refresh after a branch advance, resolve conflicts, or publish an
         explicitly allowed direct task. For publish, details requires note, expected_head,
-        confirmed:true. Human-required review cannot be approved by this tool. For resolve,
+        confirmed:true. Merge publication also requires expected_source matching the
+        review's merge_source_commit. Human-required review cannot be approved by this tool. For resolve,
         include conflict_id, choice:current|incoming|custom and optional value. Run reports use
+        action:edit_paper with details.document {title, format:latex|markdown, body}
+        saves corrections to the combined merge manuscript after all conflicts are resolved.
+        Read the current combined state first. Saving requires conflicts permission and
+        invalidates validation; submit must compile successfully before publication.
         action:run with details.run containing id,status,title,command,environment,parameters,
         job_id,location,summary. Report actual external execution; this tool runs no jobs.
         """
-        if action not in ('submit', 'refresh', 'resolve', 'publish', 'run'):
-            raise ValueError('Choose submit, refresh, resolve, publish or run.')
+        if action not in ('submit', 'refresh', 'resolve', 'edit_paper', 'publish', 'run'):
+            raise ValueError('Choose submit, refresh, resolve, edit_paper, publish or run.')
         if details and set(details) & {'action', 'expected_revision'}:
             raise ValueError('Do not override the action or expected revision.')
         return service.request(f'papers/{UUID(paper_id)}/staging/{UUID(proposal_id)}/', 'POST',

@@ -426,8 +426,8 @@ def merge_view(request, paper_id, proposal_id):
     action = request.data.get('action') if request.method == 'POST' else None
     archive = access(request, paper_id, edit=request.method == 'POST' and action != 'comment')
     if action == 'complete':
-        require_root(request, 'merges')
         from .agent_permissions import require
+        require(request, 'merges')
         require(request, 'content')
         require(request, 'publish')
     reviews = MergeReview(archive)
@@ -437,7 +437,7 @@ def merge_view(request, paper_id, proposal_id):
     if action != 'complete':
         require(request, 'comments' if action == 'comment' else 'branches')
         if action == 'resolve' and isinstance(request.auth, Agent):
-            require(request, 'merges')
+            require(request, 'conflicts')
     if isinstance(request.auth, Agent) and action in ('resolve', 'complete'):
         # Merge permission must not bypass a separately disabled deletion grant,
         # including when another reviewer already saved the deletion choice.

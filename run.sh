@@ -98,7 +98,9 @@ cleanup_failed_start() {
   tail -n 30 "$log_file" >&2
 }
 trap cleanup_failed_start EXIT
-for ((attempt = 0; attempt < 20; attempt++)); do
+# Cold imports on shared storage can outlast the old five-second startup window.
+startup_deadline=$((SECONDS + 30))
+for ((attempt = 0; attempt < 120 && SECONDS < startup_deadline; attempt++)); do
   running || fail 'The preview exited during startup.'
   if ready && running; then
     trap - EXIT

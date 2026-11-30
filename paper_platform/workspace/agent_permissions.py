@@ -17,7 +17,7 @@ CAPABILITIES = {
     'account': ('Manage account details and preferences', 'disabled'),
     'deletions': ('Remove experiments and comments', 'disabled'),
     'merges': ('Complete branch merges', 'disabled'),
-    'conflicts': ('Resolve competing content changes', 'disabled'),
+    'conflicts': ('Resolve merge conflicts and competing edits', 'disabled'),
 }
 LEVELS = ('disabled', 'approval', 'allowed')
 

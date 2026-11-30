@@ -360,7 +360,7 @@ export function SectionForm({
       </button>
       <small>
         {staging
-          ? "Section details stay in the proposal until it is approved and committed."
+          ? "Section details stay in this draft until it is approved and committed."
           : "Section details, paper links and experiment assignments are saved in this branch’s commit history."}
       </small>
     </form>

@@ -55,6 +55,68 @@ class StagingTestBase(RuntimeMixin, TestCase):
 
 
 class StagingTests(StagingTestBase):
+    def test_draft_changes_start_empty_and_publish_without_unassigning_existing_experiments(self):
+        seed = self.saved(self.create(), [{'type': 'tab', 'title': 'Existing results'}])
+        section = next(iter(seed['state']['tabs']))
+        seed = self.saved(seed, [
+            {'type': 'experiment', 'title': 'Existing linked experiment', 'question': 'Baseline?', 'tab_ids': [section]},
+            {'type': 'paper', 'document': {'format': 'markdown', 'title': 'Existing paper', 'body': 'Existing text.'}},
+        ])
+        self.assertEqual(self.published(self.action(seed, 'submit').json()).status_code, 200)
+        baseline = self.archive.head()
+        existing_id = next(iter(baseline['state']['experiments']))
+        row = self.create()
+        self.assertEqual(row['changes'], {'paper': False, 'experiments': {}, 'tabs': {}})
+        self.assertEqual(row['diff'], [])
+        self.assertEqual(row['state']['experiments'], baseline['state']['experiments'])
+        row = self.saved(row, [{'type': 'experiment', 'title': 'New unassigned result', 'question': 'New?'}])
+        new_id = next(key for key in row['state']['experiments'] if key != existing_id)
+        self.assertEqual(row['changes']['experiments'], {new_id: {'kind': 'added', 'title': 'New unassigned result'}})
+        self.assertEqual(self.archive.head()['id'], baseline['id'])
+        retained = self.client.get(self.url + row['id'] + '/?revision=1').json()
+        self.assertEqual(retained['changes']['experiments'], {})
+        self.assertEqual(retained['diff'], [])
+        ready = self.action(row, 'submit').json()
+        self.assertEqual(self.published(ready).status_code, 200)
+        after = self.archive.head()['state']
+        self.assertEqual(after['experiments'][existing_id], baseline['state']['experiments'][existing_id])
+        self.assertEqual(after['experiments'][existing_id]['tab_ids'], [section])
+        self.assertEqual(after['experiments'][new_id]['tab_ids'], [])
+        self.assertEqual(after['tabs'], baseline['state']['tabs'])
+        self.assertEqual(after['manuscript']['source'], baseline['state']['manuscript']['source'])
+
+    def test_change_summary_tracks_edits_removals_and_restorations(self):
+        from .staging import workspace_changes
+        before = {'title': 'Paper', 'tabs': {'s': {'title': 'Results'}}, 'experiments': {
+            'a': {'title': 'Experiment', 'tab_ids': ['s']},
+            'b': {'title': 'Old experiment', 'deleted': {'reason': 'Archived'}},
+        }}
+        after = copy.deepcopy(before)
+        after['tabs']['s']['removed'] = True
+        after['experiments']['a']['tab_ids'] = []
+        after['experiments']['b'].pop('deleted')
+        result = workspace_changes(before, after)
+        self.assertFalse(result['paper'])
+        self.assertEqual(result['tabs']['s']['kind'], 'removed')
+        self.assertEqual(result['experiments']['a']['kind'], 'updated')
+        self.assertEqual(result['experiments']['b']['kind'], 'restored')
+        after['experiments']['a']['deleted'] = {'reason': 'Archived'}
+        self.assertEqual(workspace_changes(before, after)['experiments']['a']['kind'], 'removed')
+
+    def test_refreshed_draft_excludes_unrelated_destination_changes(self):
+        row = self.saved(self.create(), [{'type': 'experiment', 'title': 'Draft experiment', 'question': 'Draft?'}])
+        response = self.client.post(f'/api/papers/{self.pid}/changes/', {'branch': 'master',
+            'expected_head': self.archive.head()['id'], 'note': 'Concurrent branch edit',
+            'command': {'type': 'metadata', 'title': 'Independent paper title'}}, format='json',
+            HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(response.status_code, 200, response.content)
+        refreshed = self.action(row, 'refresh')
+        self.assertEqual(refreshed.status_code, 200, refreshed.content)
+        value = refreshed.json()
+        self.assertFalse(value['changes']['paper'])
+        self.assertEqual(value['state']['title'], 'Independent paper title')
+        self.assertEqual(len(value['changes']['experiments']), 1)
+
     def test_reviewed_paper_experiment_and_section_publish_as_one_commit(self):
         row = self.create()
         before = self.archive.export()
@@ -175,6 +237,19 @@ class StagingTests(StagingTestBase):
         self.assertEqual(self.bot.get(self.url + row['id'] + '/').status_code, 404)
         Membership.objects.filter(user=self.alice, paper_id=self.pid).delete()
         self.assertEqual(self.other.get(self.url + row['id'] + '/').status_code, 404)
+
+    def test_inbox_uses_metadata_without_fetching_large_draft_payloads(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        row = self.create()
+        with CaptureQueriesContext(connection) as queries:
+            response = self.bot.get('/api/staging/')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()['items'][0]['id'], row['id'])
+        selects = [query['sql'] for query in queries if 'FROM "workspace_stagingproposal"' in query['sql']]
+        self.assertEqual(len(selects), 1, selects)
+        for field in ('state', 'merge_paper', 'runs', 'resolutions'):
+            self.assertNotIn(f'"workspace_stagingproposal"."{field}"', selects[0])
 
     def test_run_reports_and_unassigned_experiments_survive_review(self):
         row = self.create()

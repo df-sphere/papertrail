@@ -43,9 +43,12 @@ def capabilities_view(request):
 def staging_inbox_view(request):
     removed = PaperUpstream.objects.filter(removed_at__isnull=False).values('paper_id')
     papers = Membership.objects.filter(user=request.user).exclude(paper_id__in=removed).values('paper_id')
-    rows = StagingProposal.objects.filter(paper_id__in=papers)
+    # List cards need metadata only; drafts can contain megabytes of evidence.
+    rows = StagingProposal.objects.filter(paper_id__in=papers).defer('state', 'merge_paper', 'resolutions', 'runs')
+    rows = filter_kind(rows, request)
     if request.query_params.get('mine') == '1':
-        rows = rows.filter(owner=request.user)
+        from django.db.models import Q
+        rows = rows.filter(Q(owner=request.user) | Q(actor__owner_id=str(request.user.pk)))
     if request.query_params.get('closed') != '1':
         rows = rows.filter(status__in=staging.OPEN)
     if isinstance(request.auth, Agent):
@@ -62,6 +65,17 @@ def staging_inbox_view(request):
     return Response({'items': items}, headers={'Cache-Control': 'private, no-store'})
 
 
+def filter_kind(rows, request):
+    kind = request.query_params.get('kind', '')
+    if kind == 'content':
+        return rows.filter(merge_source_branch='')
+    if kind == 'merge':
+        return rows.exclude(merge_source_branch='')
+    if kind:
+        raise ArchiveError('Choose content or merge for the review kind.')
+    return rows
+
+
 @api_view(['GET', 'POST'])
 def staging_list_view(request, paper_id):
     archive = access(request, paper_id, edit=request.method == 'POST')
@@ -69,7 +83,7 @@ def staging_list_view(request, paper_id):
     if request.method == 'POST':
         row = staging.create(archive, request, actor, request.data, request.headers.get('Idempotency-Key', ''))
         return Response(staging.describe(archive, row, actor), status=201)
-    rows = StagingProposal.objects.filter(paper_id=paper_id)
+    rows = filter_kind(StagingProposal.objects.filter(paper_id=paper_id), request)
     if request.query_params.get('branch'):
         rows = rows.filter(branch=request.query_params['branch'])
     rows = list(rows[:200])
@@ -97,6 +111,7 @@ def staging_detail_view(request, paper_id, proposal_id):
         retained = StagingRevision.objects.filter(proposal=row, revision=revision).first()
         if not retained:
             raise NotFound('Proposal revision not found.')
+        row.merge_paper = retained.snapshot.get('merge_paper', {})
         for key, value in retained.snapshot.items():
             setattr(row, key, value)
         row.revision = revision
@@ -146,6 +161,10 @@ def staging_preview_view(request, paper_id, proposal_id):
         if row.revision != request.data.get('expected_revision'):
             raise Conflict('The proposal changed. Reload it before compiling the preview.')
         state, conflicts = staging.comparison(archive, row, archive.records())
+        from . import merge_tasks
+        records = archive.records()
+        if row.merge_source_branch and (merge_tasks.stale(archive, row, records) or archive.head(row.branch, records)['id'] != row.target_commit):
+            raise Conflict('A merge branch changed. Refresh the comparison before compiling.')
         if any(c['resolution'] is None for c in conflicts):
             raise Conflict('Resolve every conflict before compiling the combined preview.')
         _, pdf = staging.assembled(archive, state, row.target_commit)
@@ -168,6 +187,7 @@ def staging_artifact_view(request, paper_id, proposal_id, digest):
         saved = StagingRevision.objects.filter(proposal=row, revision=revision).first()
         if not saved:
             raise NotFound()
+        row.merge_paper = saved.snapshot.get('merge_paper', {})
         for key, value in saved.snapshot.items():
             setattr(row, key, value)
         state = row.state

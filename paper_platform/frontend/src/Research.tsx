@@ -365,13 +365,13 @@ export function ExperimentForm({
             : readingFiles
               ? "Reading files…"
               : staging
-                ? "Save to proposal"
+                ? "Save draft"
                 : "Save to workspace"}
         </button>
       </div>
       <small>
         {staging
-          ? "Save updates this proposal. Experiments, files and paper edits are committed together when the proposal is published."
+          ? "Save updates this draft. Experiments, files and paper edits are committed together when you approve and commit."
           : "Save creates one commit containing all experiment edits, figures, tables and reproduction files. Older commits retain previous figures."}
       </small>
       {diff && (

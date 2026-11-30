@@ -84,6 +84,7 @@ type Props = {
   inspect: (branch: string, commit: string) => void;
   merged: (branch: string) => void;
   pendingOnly?: boolean;
+  openMerge?: () => void;
 };
 const describe = (v: unknown, missing = false) =>
   missing
@@ -105,6 +106,7 @@ export function MergePanel({
   inspect,
   merged,
   pendingOnly = false,
+  openMerge,
 }: Props) {
   const [selected, setSelected] = useState(""),
     [detail, setDetail] = useState<Detail | null>(null),
@@ -204,6 +206,7 @@ export function MergePanel({
         {editor && branches.filter((b) => !b.review).length > 1 && (
           <button
             onClick={() => {
+              if (openMerge) { openMerge(); return; }
               setCreating(!creating);
               setError("");
             }}
@@ -448,14 +451,14 @@ export function MergePanel({
                   <GitMerge size={16} /> Merge into {detail.target_branch}
                 </button>
                 <small>
-                  This records root's review. Experimental results remain
+                  This records the destination owner's review. Experimental results remain
                   unverified.
                 </small>
               </form>
             )}
           {detail.status === "open" && !owner && (
             <p className="muted">
-              Only the human root account can complete this merge.
+              The destination branch owner or an authorized agent completes this merge.
             </p>
           )}
           {detail.status === "open" &&
@@ -464,8 +467,8 @@ export function MergePanel({
               (item) => item.name === detail.target_branch && item.can_edit,
             ) && (
               <p className="muted">
-                Only the creator can change this destination branch. Root can
-                merge proposals into master or a root-created branch.
+                Only the destination owner and authorized agents can merge here.
+                Master belongs to root and authorized root agents.
               </p>
             )}
           <div className="merge-discussion">

@@ -125,7 +125,7 @@ class AgentPermissionTests(StagingTestBase):
         self.assertEqual(completed.json()['actor']['kind'],'agent')
 
     def test_merge_grant_cannot_bypass_disabled_or_revoked_deletion_grant(self):
-        self.grant(merges='allowed')
+        self.grant(merges='allowed', conflicts='allowed')
         def post(client, path, body):
             return client.post(f'/api/papers/{self.pid}/'+path, body, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         made = post(self.client, 'changes/', {'expected_head': self.first['id'], 'note': 'Fixture',
@@ -143,15 +143,15 @@ class AgentPermissionTests(StagingTestBase):
         body = {'action': 'resolve', 'expected_review': proposal['id'], 'note': 'Choose removal',
             'payload': {'conflict_id': conflict['id'], 'choice': 'source', 'reason': 'Reviewed'}}
         self.assertEqual(post(self.bot, path, body).status_code, 403)
-        self.grant(merges='allowed', deletions='allowed')
+        self.grant(merges='allowed', deletions='allowed', conflicts='allowed')
         resolved = post(self.bot, path, body)
         self.assertEqual(resolved.status_code, 200, resolved.content)
         body = {'action': 'complete', 'expected_review': resolved.json()['id'], 'expected_source': source['id'],
             'expected_target': made['id'], 'confirm_review': True, 'note': 'Publish reviewed removal'}
-        self.grant(merges='allowed')
+        self.grant(merges='allowed', conflicts='allowed')
         self.assertEqual(post(self.bot, path, body).status_code, 403)
         self.assertEqual(self.archive.head()['id'], made['id'])
-        self.grant(merges='allowed', deletions='allowed')
+        self.grant(merges='allowed', deletions='allowed', conflicts='allowed')
         accepted = post(self.bot, path, body)
         self.assertEqual(accepted.status_code, 200, accepted.content)
 

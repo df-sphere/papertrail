@@ -17,7 +17,7 @@ async def main():
     count=0
     async with Client(server,mode='legacy',read_timeout_seconds=60) as client:
         names={t.name for t in (await client.list_tools()).tools}
-        assert {'papertrail_stage','papertrail_start_task','papertrail_request'} <= names
+        assert {'papertrail_stage','papertrail_start_task','papertrail_start_merge','papertrail_request'} <= names
         async def call(name, arguments):
             nonlocal count
             result=await client.call_tool(name,arguments)
@@ -29,6 +29,38 @@ async def main():
         async def api(path,method='GET',body=None):
             return await call('papertrail_request',{'path':path,'method':method,'body':body,
                 'request_id':str(uuid4()) if method!='GET' else None})
+        if os.environ.get('PAPER_TEST_MODE') == 'merge':
+            source = await api(f'papers/{paper}/?branch=merge/source')
+            target = await api(f'papers/{paper}/?branch=merge/target')
+            started = await call('papertrail_start_merge', {'paper_id':paper,
+                'source_branch':'merge/source','target_branch':'merge/target',
+                'source_head':source['data']['id'],'target_head':target['data']['id'],
+                'review_first':True,'request_id':str(uuid4()),'title':'Agent branch merge'})
+            assert started['ok'], started
+            row = started['data']
+            for conflict in row['conflicts']:
+                selected = await call('papertrail_task_action', {'paper_id':paper,'proposal_id':row['id'],
+                    'action':'resolve','expected_revision':row['revision'], 'request_id':str(uuid4()),
+                    'details':{'conflict_id':conflict['id'],'choice':'incoming'}})
+                assert selected['ok'], selected
+                row = selected['data']
+            ready = await call('papertrail_task_action', {'paper_id':paper,'proposal_id':row['id'],
+                'action':'submit','expected_revision':row['revision'],'request_id':str(uuid4())})
+            assert ready['ok'], ready
+            row = ready['data']
+            denied = await call('papertrail_task_action', {'paper_id':paper,'proposal_id':row['id'],
+                'action':'publish','expected_revision':row['revision'],'request_id':str(uuid4()),
+                'details':{'expected_head':row['target_commit'],'expected_source':row['merge_source_commit'],
+                           'confirmed':True,'note':'Must require human approval'}})
+            assert denied['status']==403,denied
+            bypass = await api(f'papers/{paper}/changes/','POST', {'branch':'merge/target',
+                'expected_head':row['target_commit'],'note':'Task credential cannot escape',
+                'command':{'type':'metadata','title':'Forbidden'}})
+            assert bypass['status']==403,bypass
+            print(json.dumps({'id':row['id'],'review_url':row['review_url'],'revision':row['revision'],
+                'status':row['status'],'target_commit':row['target_commit'],
+                'merge_source_commit':row['merge_source_commit'],'protocol_calls':count}))
+            return
         head=await api(f'papers/{paper}/?branch={branch}')
         assert head['ok'],head
         source=head['data'];before=source['id']

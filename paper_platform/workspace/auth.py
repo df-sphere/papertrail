@@ -67,6 +67,9 @@ def attribution(request):
                            master_writer=user.username == 'root' and user.is_superuser,
                            content_editor=getattr(request, '_paper_editor', True))
     result.delegated_capabilities = getattr(request, '_delegated_capabilities', set())
+    if isinstance(request.auth, Agent):
+        from .agent_permissions import effective
+        result.permission_levels = effective(request.auth)
     return result
 
 

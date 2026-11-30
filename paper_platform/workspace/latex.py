@@ -14,6 +14,24 @@ from .source_mapping import read_source_pages
 
 ROOT = Path(os.environ.get('PAPER_LATEX_ROOT', Path(settings.BASE_DIR) / '.runtime' / 'latex'))
 LIMITS = {'wall_seconds': 20, 'cpu_seconds': 10, 'memory_mb': 768, 'file_mb': 12, 'total_mb': 48}
+SYSTEM_CA_BUNDLES = (
+    Path('/etc/pki/tls/certs/ca-bundle.crt'),
+    Path('/etc/ssl/certs/ca-certificates.crt'),
+    Path('/etc/ssl/cert.pem'),
+)
+
+
+def certificate_bundle():
+    """Expose one public trust bundle; never mount host configuration or private keys."""
+    for candidate in SYSTEM_CA_BUNDLES:
+        try:
+            path = candidate.resolve(strict=True)
+            if path.is_file() and path.stat().st_size and os.access(path, os.R_OK):
+                return path
+        except OSError:
+            continue
+    raise ArchiveError('The LaTeX compiler cannot find a readable system certificate bundle. '
+                       'This is a server setup problem; changing the paper source will not fix it.')
 
 
 def tex_escape(value):
@@ -30,6 +48,7 @@ def compile_latex(title, body):
     compiler = ROOT / 'bin' / 'tectonic'
     if not compiler.is_file() or not (ROOT / 'cache').is_dir():
         raise ArchiveError('LaTeX compiler is not installed. Ask the administrator to run dev.sh latex-setup.')
+    certificates = certificate_bundle()
     # One compiler per host installation; do not queue an unbounded number of builds.
     with (ROOT / 'compile.lock').open('a') as lock:
         try:
@@ -45,6 +64,8 @@ def compile_latex(title, body):
                     '--clearenv', '--setenv', 'HOME', '/work', '--setenv', 'XDG_CACHE_HOME', '/cache', '--setenv', 'XDG_CONFIG_HOME', '/config',
                     '--setenv', 'SOURCE_DATE_EPOCH', '946684800', '--setenv', 'FORCE_SOURCE_DATE', '1',
                     '--setenv', 'TECTONIC_UNTRUSTED_MODE', '1', '--setenv', 'TZ', 'UTC',
+                    '--setenv', 'SSL_CERT_FILE', '/certs/ca-bundle.crt',
+                    '--dir', '/certs', '--ro-bind', str(certificates), '/certs/ca-bundle.crt',
                     '--ro-bind', str(compiler), '/tectonic', '--ro-bind', str(ROOT / 'cache'), '/cache',
                     '--bind', str(work), '/work', '--dev', '/dev', '--proc', '/proc',
                     '--dir', '/config', '--remount-ro', '/', '--chdir', '/work',

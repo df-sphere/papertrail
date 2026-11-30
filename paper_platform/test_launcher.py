@@ -31,7 +31,7 @@ class LauncherTests(unittest.TestCase):
                        hostname="login-test-2.example.test")
         self.env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}",
                     "LAUNCHER_TEST_STATE": str(self.state)}
-        helper = f"#!{sys.executable}\n" + '''
+        helper = f"#!{sys.executable} -S\n" + '''
 import json, os, pathlib, sys
 state_path = pathlib.Path(os.environ["LAUNCHER_TEST_STATE"])
 state = json.loads(state_path.read_text())
@@ -53,7 +53,10 @@ if name == "tmux":
     state_path.write_text(json.dumps(state))
 elif name == "curl":
     assert "--noproxy" in args and args[-1] == "http://127.0.0.1:8766/"
-    print("200" if state["ready"] else "503", end="")
+    state["polls"] = state.get("polls", 0) + 1
+    state_path.write_text(json.dumps(state))
+    ready = state["polls"] >= state["ready_after"] if "ready_after" in state else state["ready"]
+    print("200" if ready else "503", end="")
 elif name == "python":
     assert args == ["-", "8766"]
     if state["occupied"]:
@@ -78,7 +81,15 @@ elif name == "hostname":
     def run_launcher(self, *args):
         return subprocess.run(["bash", str(self.root / "run.sh"), *args],
                               cwd="/tmp", env=self.env, capture_output=True,
-                              text=True, timeout=20)
+                              text=True, timeout=45)
+
+    def test_slow_start_is_not_stopped_at_the_old_readiness_deadline(self):
+        self.set_state(ready=False, ready_after=25)
+        result = self.run_launcher("-start")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("started in the background", result.stdout)
+        state = self.get_state()
+        self.assertEqual((state['starts'], state['stops'], state['polls']), (1, 0, 25))
 
     def test_start_from_another_directory_and_repeat(self):
         first = self.run_launcher("-start")

@@ -1,3 +1,133 @@
+SOURCE MILESTONE — 2026-11-30: user approves live interface and requests commit.
+Title: Add branch merge reviews and separate staging drafts. Parent64b1d6a.
+Include completed0.19 source, migrations, tests, run.sh and work-history docs.
+Exclude user AGENTS.md, pending_paper.txt and run-meeting.sh. No source push asked.
+Latest validation below remains current; this task changes only milestone records.
+
+CURRENT — 2026-11-30: draft/merge interface separation completed and live on gnr-1:8766.
+Staging lists content drafts only; Merge branches opens its own merge-review list.
+kind=content/merge filters both list endpoints before200 limit; omission stays combined
+for existing clients. Deep review links retain correct view. New draft preview is
+changes-only; explicit full workspace preview and existing experiment/section editors.
+Backend changes metadata compares pinned destination against combined result; normalizes
+PDF metadata/old discussions from diff. Full snapshot and tab_ids preserved at publish.
+32 backend,54 frontend units,16 staging+12 merge browser scenarios/build/diff pass.
+Initial nested-sandbox compiler failures resolved when rerun outside; standalone and
+focused suite pass, no compiler implementation change. Browser env needs project
+PLAYWRIGHT_BROWSERS_PATH; accessible selector labels and renamed test locators fixed.
+Final assets index-FQMf_Kht.js/index-DwEeFd6R.css in .runtime/draft-views-dist.
+Both hosts were stopped; activated/started onlygnr-1. Backup .runtime/preview/
+accounts-pre-draft-views-20261130T154904Z.sqlite3; old index .runtime/
+draft-views-index-before-20261130T154904Z.html. All DB values/40 retained common files
+preserved before start; no migration/content writes. Live Alice:2 drafts/7 merges;
+root:0 drafts/5 merges, saved revisions unchanged, asset bytes match, no page errors.
+Runtime helpers activate_draft_views.py and verify_draft_views.mjs; reports/screenshots
+in test-results/live-draft-views*, draft-list*, merge-list*, draft-changes-desktop.png.
+Included in the requested source milestone above. Preserve user AGENTS.md,
+pending_paper.txt and run-meeting.sh. All requested resumed work complete.
+
+HISTORICAL — 2026-11-27: user confirms opening Staging; loading recovery completed/live.
+Separate loading/loadError state, cancellable read helper with one transient retry,
+Retry loading, no false empty list; creation/close usable while inbox waits. No
+automatic mutation replay. Inbox query defers large state/merge_paper/runs/resolutions.
+54 units,28 backend,15 staging/11 merge browser checks pass. Final assets
+index-DuRskDpa.js/index-zhXj-qlh.css in .runtime/staging-loading-dist. Backup
+.runtime/preview/accounts-pre-staging-loading-20261127T222900Z.sqlite3; no migration.
+Activation startup failed on both hosts with old short launcher window; changed
+run.sh to30s wall/attempt bound.9 launcher tests pass and both services restored.
+Activation helper's final report absent because original start failed; restoration
+was manual. Sequential live Alice/root checks and assets pass onbothhosts; list/
+detail responses0.13–1.36s, dialog1.19–1.62s. Saved work not modified by checks.
+Original user network stall still not traced; recovery weaknesses fixed/verified.
+Do not claim a specific original cause. No source commit; preserve user/prior work.
+
+HISTORICAL — 2026-11-27: reported staging20s timeout not reproduced; awaiting exact action.
+Async question asks opening Staging vs New proposal vs existing proposal. Bothhosts
+Alice/root inbox +first5 details HTTP200 in89–251ms; list UI and existing40ff3493
+proposal open~0.3–1.2s. No matched logs traceback/DBlock. Only older successful
+creation POST seen in shared preview.log; cannot infer browser/tunnel failure.
+No code changes/restart/content mutation. Helper .runtime/diagnose_staging_timeout.mjs
+and test-results/staging-timeout-{host}.{json,png} (screenshots includeusername).
+Continue from exact user action; do not claim timeout fixed or arbitrarily raise it.
+
+PREVIOUS — 2026-11-27: compiler certificate fix and merged-paper editor complete/live.
+Read-only public CA bundle via SSL_CERT_FILE resolves Tectonic initialization while
+preserving isolation/offline limits. StagingProposal.merge_paper (0015) stores base
+combined paper plus corrected source, included in retained revisions. comparison()
+applies repairs via a second three-way plan; namespace paper-repair: and explicit
+labels distinguish refreshed combined content from saved corrections. edit_paper
+checks exact revision/fresh heads/resolved choices/conflicts grant, resets readiness;
+preserves root evidence decisions. Historical snapshots default missing field to{}.
+UI edits combined row.state, pins opening revision, allows save despite compile
+errors, supports preview/continuous preference, then requires validation again.
+254 backend,50 units,6 MCP,11 merge+11 staging browser checks pass. Migration0015
+and index-DO5hm8hP.js/index-zhXj-qlh.css activated on both existing hosts after backup;
+all previous DB values and39 common files preserved. Backup accounts-pre-merge-repair-
+20261127T210632Z.sqlite3 under .runtime/preview; staging .runtime/merge-repair-dist.
+Live sequential Alice/root checks ongnr-1/gnr-2 verify editor, fresh real compiler,
+assets and unchanged ready review42adfee7. No live review save/validation/merge.
+Source remains uncommitted on64b1d6a; preserve user-owned files/earlier changes.
+Both hosts share SQLite; run live logins serially. Old OPEN certificate notes below
+are superseded. Runtime activation/check scripts are ignored and not source deliverables.
+
+HISTORICAL — 2026-11-27: inline validation-error follow-up complete and live.
+Errors remain at top and appear below Validate for review; local focus and bounded
+logs keep button/error visible on desktop/mobile; retry clears old error.50 frontend
+units/10 merge browser workflows/build pass. Synthetic HTTP400 failures plus real
+retry test this UI behavior; existing Tectonic certificate issue remains separate.
+Assets index-BJZLvyFx.js/index-zhXj-qlh.css; previous index
+.runtime/validation-errors-index-before-20261127.html. Served bytes and unchanged
+saved review verified Alice/root on both hosts. gnr-2 first login500 was database
+is locked during parallel live checks; sequential retry passed. Run live login
+checks serially while both hosts share SQLite. No restart, migration, live validation/
+merge or source commit. Preserve user files and all prior uncommitted work.
+
+CURRENT — 2026-11-27:0.19 feedback follow-up complete, frontend live on both hosts.
+Explained Alice testing→master ready review requires root; added next-step/progress/
+success guidance, Copy review link and focus.50 frontend units/9 merge browser tests
+pass. Served assets index-BDtw-Te3.js +index-D-2oT3zZ.css, staged .runtime/merge-feedback-dist.
+Prior index .runtime/merge-feedback-index-before-20261127.html. No backend restart,
+migration, validation or merge performed on live content. Verified same saved review
+3d79f4f1-0f99-4463-bf23-3826b99db26f (paper57f85b99-cdc2-4c17-863c-ec4afa30cbfa)
+unchanged ready revision2 for Alice/root ongnr-1 andgnr-2. Both already had listeners;
+did not start/stop either. No source commit; preserve existing user-owned files.
+OPEN: broader staging suite passed6 scenarios then compiler error blocked recovery
+test on both hosts: Tectonic reqwest panics No CA certificates were loaded from the
+system. Compiler code/environment unchanged this turn. Follow up separately; do not
+report all staging tests passing for this follow-up. Earlier0.19 results are historical.
+
+CURRENT — 2026-11-25:0.19 complete and live ongnr-1:8766; no source commit.
+Baseline64b1d6a. 247 backend+22 final,5 MCP,11 units,7 merge+11 staging browser
+workflows pass. Migration0014 applied; live Alice/root controls/served assets pass.
+Assets index-BSfkceWr.js; DB backup .runtime/preview/accounts-pre-0.19-20261125T203559Z.sqlite3;
+all existing DB values and39 common files preserved. Rollback source64b1d6a+old
+assets at .runtime/rollback-0.18; run-meeting.sh still points to obsolete0.17.
+Merges use StagingProposal source fields and shared conflict planner, not legacy
+review branches. Publication has two content parents; legacy reviews remain usable.
+Source/destination owner can prepare; only destination owner/agents publish;
+master root/root agents. Root-only deletion choices; grants checked again at publish.
+MCP start_merge -> task_action, expected_source required for final publication.
+Do not commit without request. Preserve user's AGENTS.md/pending_paper.txt and
+untracked run-meeting.sh. Earlier audit/authorization notes are historical.
+
+AUTHORIZED — 2026-11-25: user approved0.19 merge workflow and target-owner rule.
+Implement shared staging merge drafts plus legacy compatibility, source/evidence
+resolution, visible branch action, final compile, MCP and exact-review permissions.
+No source commit requested. Older approval-pending notes below are superseded.
+
+CURRENT TASK — 2026-11-25: branch merge audit completed, proposed0.19 pending approval.
+User asks visible merge option + human/agent conflict resolution, inspect components.
+Existing MergePanel under History/Pending; merges service/MCP endpoints and exact
+head checks exist. Cross-branch engine whole manuscript/evidence conflicts differs
+from conflicts.plan/assembled richer source/evidence engine and sequential UI.
+Need visible action/deep link/shared review, final compile, separate agent resolve
+vs publish permissions. Policy decision: allow target owner + authorized agents to
+complete own branch merges; master stays root/root agents. Current all completion
+root-only, with target branch ownership still enforced.46 focused tests pass.
+No app edits/restart/commit. Baseline64b1d6a; proposed scope logged PLAN/SUMMARY.
+Ask approval for larger changes per AGENTS.md before implementation. Preserve user's
+AGENTS.md, pending_paper.txt and temporary run-meeting.sh. Prior notes below historical.
+
 SOURCE MILESTONE — 2026-11-25: user approves staging/loading behavior and requests
 commit. Title: Add authenticated MCP tools and shared review staging; parent8031ad2.
 Include0.18 implementation, migrations, tests/schema/docs/history and loading fix.

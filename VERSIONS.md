@@ -1,5 +1,52 @@
 # Application versions
 
+0.19.0 source milestone — 2026-11-30, requested by the user.
+Title: Add branch merge reviews and separate staging drafts. Parent64b1d6a.
+Records completed merge/staging implementation, fixes, migrations, tests and docs.
+
+0.19.0 follow-up — 2026-11-30: separate saved drafts and branch merge reviews in
+the interface and optional API kind filters. Drafts default to proposed changes
+only, with existing-item editors and full workspace preview. Normalized diff/change
+summaries omit compiled PDF metadata and historical discussion noise. Publication
+preserves the complete workspace and section assignments.32 backend tests,54 frontend
+units,16 staging and12 merge browser workflows pass. Activated/verified on gnr-1:8766;
+database backed up,40 retained files preserved, no migration or live content writes.
+
+0.19.0 follow-up — 2026-11-27: cancellable staging-list/detail reads with one
+transient retry, distinct loading errors and creation available during slow list
+loading. Inbox omits large draft payloads. Launcher permits30s for startup with
+a wall-time bound.54 units,28 backend,26 browser workflows and9 launcher tests
+pass. Activated/verified on both existing hosts, backed up with no migration or
+live content writes. Original network stall not reproduced; recovery is improved.
+
+0.19.0 follow-up — 2026-11-27: fix Tectonic initialization by mounting only the
+public certificate bundle read-only inside its offline sandbox. Add Edit merged
+paper, compile preview and revision-retained manuscript corrections through the
+website/API/MCP. Saves require revalidation; refreshing branches retains corrections
+with explicit conflicts. Ownership, root deletion review and final compile remain
+enforced.254 backend,50 frontend units,6 MCP and22 browser workflows pass. Preview
+backed up, migration0015 applied, both active hosts restarted with saved data preserved.
+
+0.19.0 follow-up — 2026-11-27: validation errors appear beside the action as well
+as at the top. Focus/scroll keeps the button and error visible, including mobile;
+retry clears the old message.50 units and10 merge browser workflows pass; static
+frontend activated. No backend/permission changes or source commit.
+
+0.19.0 follow-up — 2026-11-27: explicit merge validation outcome and next step,
+root/owner handoff, copied review links and focused feedback.50 frontend units and
+9 merge browser workflows pass; frontend activated and existing ready review verified
+unchanged for Alice/root on both hosts. No backend/migration/source commit. Broader
+staging regression is blocked by a separate Tectonic certificate environment error.
+
+0.19.0 — 2026-11-25: visible branch merge action and shared Staging/MCP review,
+sequential text/evidence choices, preview, exact source/destination heads/revision,
+final compilation and two-parent merges. Destination owners/authorized agents
+publish; master stays root/root agents. Separate conflict/merge grants, mandatory
+human review and root deletion decisions enforced. Legacy reviews preserved.
+247 backend +22 final checks,5 MCP,11 frontend unit files and18 browser workflows
+pass. Migration0014 and assets activated ongnr-1:8766 after backup; all existing DB
+values and39 common files preserved; live controls verified. Source uncommitted.
+
 Source milestone — 2026-11-25: user-requested0.18.0 commit, titled
 Add authenticated MCP tools and shared review staging, records the completed
 implementation and loading-recovery follow-up on top of8031ad2. Earlier uncommitted
