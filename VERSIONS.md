@@ -1,5 +1,33 @@
 # Application versions
 
+0.21.0 source milestone — 2026-11-30, requested by the user.
+Title: Add anchored paper discussions and continuous reading. Parent280e6fc.
+Includes the completed0.21 feature and follow-ups below, editor Cancel fixes,
+synthetic demo generator, tests and documentation. No source push requested.
+
+0.21.0 reading follow-up — 2026-11-30, live ongnr-1:8766: anchored comments filter
+by current page, general/uncertain groups start collapsed; hidden comments enable
+continuous scrolling and toggling preserves the visible page. Editor Cancel works
+while loading, shows a centered unsaved-draft confirmation and returns to Paper.
+60 units/15 browser flows pass; live Alice filtering/root scrolling/both Cancel
+verified. All DB values/47 files and user preferences retained. No content commits
+or new dependencies. Source remains uncommitted.
+
+0.21.0 follow-up — 2026-11-30, live ongnr-1:8766: preserve edit access after
+anchored comments, shared numbers across pages, highlighted discussion navigation,
+original/reattach controls only for uncertain locations. Separate three-page demo
+with four DB comments; repeatable seeding preserves user edits.10 backend,57 units,
+11 browser workflows pass; live Alice navigation and root access/assets checked.
+Backup preserves existing DB rows/44 files; preferences unchanged. Uncommitted.
+
+0.21.0 — 2026-11-30, live ongnr-1:8766: text/area manuscript comments,
+normalized highlights, original PDF/commit references, audited reattachment and
+conservative passage relocation. Pending/history navigation, resolved preferences
+and authenticated MCP parity. No schema migration or new dependency.35 targeted
+backend,57 frontend units,8 MCP and10 browser workflows pass, plus live Alice/root
+checks. Broader compiler-isolation run terminated before completion; normal preview/
+save tests passed. Backed-up activation preserves DB/44 paper files. Uncommitted.
+
 0.20.0 — 2026-11-30, live ongnr-1:8766: per-paper personal Pending with owned-agent
 recipients, draft/merge/action approvals and database reminders; shared General rooms
 with attributed messages and collapsible resolved conversations. Root account label,

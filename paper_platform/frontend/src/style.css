@@ -900,6 +900,14 @@ main {
   padding: 19px 20px;
   margin: 0;
   align-items: center;
+  flex-wrap: wrap;
+}
+.document > .section-heading > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.document > .section-heading .editor-actions {
+  flex-shrink: 0;
 }
 .pdf-tools {
   display: flex;
@@ -950,6 +958,12 @@ main {
   background: white;
   box-shadow: 0 3px 12px #17312d17;
 }
+.pdf-continuous { overflow-anchor: none; }
+.pdf-continuous .pdf-page-surface + .pdf-page-surface { margin-top: 24px; }
+.pdf-page-placeholder { display: block; padding: 24px; }
+.paper-discussion-group { margin: 16px 0; border: 1px solid #b9c9c3; border-radius: 7px; padding: 12px; }
+.paper-discussion-group > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.paper-discussion-group[open] > .threads { margin-top: 16px; }
 .discussion {
   padding-top: 7px;
 }
@@ -992,6 +1006,18 @@ main {
 .thread.resolved {
   opacity: 0.7;
 }
+.thread.selected-thread {
+  border-color: #287e70;
+  box-shadow: 0 0 0 2px #287e70;
+  background: #f0faf6;
+  opacity: 1;
+  scroll-margin-block: 24px;
+}
+.selected-comment-label { color: #176453; }
+.anchor-label { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+.comment-number { min-width: 28px; background: #fff0c8; color: #674a1b; border-color: #bb8a30; }
+[data-theme="dark"] .thread.selected-thread { background: #203b37; border-color: #8acbb6; box-shadow: 0 0 0 2px #8acbb6; }
+[data-theme="dark"] .selected-comment-label { color: #b5ecda; }
 .thread-status {
   display: flex;
   flex-wrap: wrap;
@@ -1887,6 +1913,9 @@ a.reproduction-file {
   overflow: auto;
   color: #233b3d;
 }
+.editor-discard-dialog { max-width: min(440px, calc(100vw - 32px)); border: 1px solid #92ada2; border-radius: 10px; padding: 24px; color: #233b3d; background: #fff; }
+.editor-discard-dialog::backdrop { background: #10292580; }
+[data-theme="dark"] .editor-discard-dialog { background: #263237; color: #edf0f2; }
 .paper-editor-header {
   display: flex;
   align-items: center;
@@ -3057,3 +3086,43 @@ a.reproduction-file {
 .room-thread .inline { margin-top: 16px; }
 [data-theme="dark"] .action-counts button[aria-pressed="true"], [data-theme="dark"] .rooms-list button[aria-pressed="true"] { background: #303c50; }
 @media(max-width: 800px) { .rooms-layout { grid-template-columns: 1fr; } .action-counts button { flex-basis: 40%; } }
+
+/* Manuscript annotations use page-relative coordinates at every zoom level. */
+.pdf-page-surface { position: relative; display: block; margin: 0 auto; line-height: 0; }
+.pdf-page-surface canvas { display: block; }
+.paper-annotations { position: absolute; inset: 0; text-align: left; line-height: normal; }
+.pdf-text-scale { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.paper-text-layer { position: absolute; inset: 0; overflow: clip; line-height: 1; letter-spacing: normal; word-spacing: normal; text-align: initial; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; --scale-round-x: 1px; --scale-round-y: 1px; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.paper-text-layer :is(span,br) { color: transparent !important; position: absolute; white-space: pre; cursor: text; transform-origin: 0 0; user-select: text; }
+.paper-text-layer > :not(.markedContent), .paper-text-layer .markedContent span:not(.markedContent) { --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.paper-text-layer .markedContent { display: contents; }
+.paper-text-layer ::selection { background: #5a95ee55; }
+.paper-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.paper-text-layer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%,-100%); }
+.paper-text-layer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.paper-highlight, .area-outline { position: absolute; pointer-events: none; background: #edbf3a40; outline: 1px solid #c78b2c80; z-index: 2; border-radius: 2px; }
+.paper-highlight.selected { background: #e5ac355c; outline: 2px solid #c69233; }
+.paper-highlight.resolved { background: #87a79529; outline-color: #89a492; }
+.paper-highlight.draft, .area-outline { background: #5a95ee33; outline: 2px solid #3976ba; }
+.anchor-marker { position: absolute; z-index: 4; pointer-events: auto; padding: 2px 5px; min-width: 23px; height: 24px; font-size: 11px; line-height: 1; border: 1px solid #bb8a30; background: #fff0c8; color: #674a1b; border-radius: 5px 0 0 5px; }
+.anchor-marker.selected { background: #e8bc59; color: #392706; }
+.area-picker { position: absolute; inset: 0; z-index: 5; cursor: crosshair; touch-action: none; }
+.area-picker:focus { outline: 2px solid #3976ba; outline-offset: 3px; }
+.annotation-toolbar { text-align: left; line-height: 1.5; padding: 12px; border-top: 1px solid #d3dfd8; }
+.annotation-toolbar > .inline { flex-wrap: wrap; }
+.annotation-toolbar span, .annotation-toolbar small { font-size: 12px; }
+.selection-actions { margin-top: 10px; }
+.selection-actions button { margin-right: 8px; }
+.selection-actions blockquote, .anchor-note blockquote, .anchor-composer blockquote { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid #bd933b; padding: 8px 12px; margin: 8px 0; max-height: 180px; overflow: auto; font-size: 13px; }
+.anchor-composer { display: grid; gap: 12px; margin-bottom: 20px; text-align: left; }
+.anchor-composer label { display: grid; gap: 6px; }
+.anchor-note { margin: 12px 0; padding: 12px; border: 1px solid #b9b19460; border-radius: 6px; font-size: 12px; }
+.anchor-note .inline { flex-wrap: wrap; gap: 8px; }
+.anchor-note small { display: block; margin-top: 8px; }
+[data-theme="dark"] .annotation-toolbar { border-color: #41514f; }
+[data-theme="dark"] .anchor-marker { background: #604e29; color: #fff0c8; }
+[data-theme="dark"] .anchor-marker.selected { background: #9c702c; }
+
+.anchor-selection-actions { position: absolute; display: flex; flex-wrap: wrap; gap: 6px; z-index: 7; padding: 6px; max-width: calc(100% - 12px); background: #fff; border: 1px solid #b8c9c2; border-radius: 6px; box-shadow: 0 3px 12px #172d2929; line-height: 1.4; }
+.anchor-selection-actions button { font-size: 12px; }
+[data-theme="dark"] .anchor-selection-actions { background: #263237; border-color: #506266; }

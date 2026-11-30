@@ -1,3 +1,174 @@
+2026-11-30 — Requested source milestone — 0.21.0
+User requests committing the completed anchored discussions and reading changes.
+Title: Add anchored paper discussions and continuous reading. Parent280e6fc.
+Includes DB location/history validation, authenticated MCP/OpenAPI, PDF selections,
+numbered page discussions, collapsed general/uncertain groups, continuous reading,
+editor cancellation, isolated three-page demo, regression tests and documentation.
+Latest validation:60 frontend units,15 browser workflows, type/build/diff checks;
+earlier targeted backend/MCP results and compiler-suite limitation retained below.
+Live Alice/root checks pass with unchanged paper content, comment revisions and
+preferences. No additional tests needed for this documentation/staging-only step.
+Exclude user AGENTS.md changes, pending_paper.txt, run-meeting.sh and ignored runtime
+data/assets/credentials. No source push requested; preview stays live ongnr-1:8766.
+
+2026-11-30 — Page discussions, continuous reading and Cancel completed/live — 0.21.0
+Anchored discussions now filter by verified current-page placement. General and
+uncertain locations live in separate initially collapsed groups, as user approved;
+explicit focused discussions open their group. Global marker numbers stay stable
+across pages. Hidden comments show consecutive PDF pages, with nearby canvases
+rendered and offscreen canvases released. Most-visible page tracking preserves the
+current page when comments are enabled; arrows, search, annotation selection, zoom,
+dark mode and original-PDF links remain usable. Focus requests apply once rather
+than pulling manual navigation backwards when placement data refreshes.
+Editor Cancel is enabled while loading/compiling and disabled for commit submission.
+Unchanged drafts close immediately; unsaved drafts show a native centered discard
+dialog, with Keep editing/Discard draft. Close restores Paper. Late loading results
+cannot reopen the editor; PDF extraction is destroyed on close.
+Validation:60 frontend units (3 new grouping/scroll geometry tests),15 browser flows
+pass, including actual mouse-wheel page changes, mode toggles/current-page area
+selection, general/uncertain groups, page navigation, resolved preferences, history,
+dark/narrow, and Cancel unchanged/dirty/delayed loading without a content commit.
+Type/build/diff checks pass. Corrected two test-harness issues: paper selection after
+reload and waiting for intercepted delayed requests before removing their handler.
+Live activated onlygnr-1:8766; backup accounts-pre-anchors-20261130T192334Z.sqlite3,
+previous index anchors-index-before-20261130T192334Z.html under .runtime. Exact DB
+values and47 common files retained. Assets index-DqaRKoS-.js/index-BcxerJPQ.css.
+Live Alice page filtering/highlighting, root continuous scrolling and both accounts'
+Cancel pass; matching assets, unchanged content heads/comment revisions, no browser
+errors or preference writes. Demo paper/branch/commits/comments remain unchanged.
+Reports: test-results/anchors-browser-summary.json, live-anchors-preservation.json,
+live-anchors-login-ice-gnr-1.pace.gatech.edu.json; anchors-page-comments.png inspected.
+Docs/status updated. No DB/backend changes or new dependencies in this follow-up;
+earlier compiler-suite limitation still applies. Source uncommitted on280e6fc.
+Preserve AGENTS.md/pending_paper.txt/run-meeting.sh; other preview remains stopped.
+
+2026-11-30 — Page discussions and continuous reading underway — 0.21.0
+User requests current-page comments and continuous scrolling while comments hidden,
+retaining current page on re-enable. User chooses separate collapsed groups for
+general comments and uncertain locations; adds editor Cancel failure to scope.
+Implemented grouping by verified placement, continuous page surfaces with nearby
+canvas rendering, visible-page tracking and same-page mode transitions. PDF focus
+requests apply once so new discussion updates do not pull navigation backwards.
+Cancel now works during initial load; unsaved-draft confirmation is a native visible
+dialog and closing restores Paper view. Loading/preview work cannot publish edits;
+Cancel remains disabled during actual commit submission.60 frontend units/build
+pass; expanded browser regression and preview activation pending. Live unchanged.
+No source commit requested; preserve user instruction and scratch files.
+
+2026-11-30 — Comment navigation follow-up completed and live — 0.21.0
+Manuscript controls wrap beside discussions; current-head Pending links remain
+current and older revisions expose Edit current paper. Anchored posts select the
+new discussion even with comments preference off. Shared numbers span all pages;
+selected discussion gets a border, label and accessibility focus, with separate
+paper/card scroll destinations. Original/reattach controls only show for uncertain
+locations, disappearing after successful reattachment. Existing role rules remain.
+Added seed_annotation_demo: separate deterministic three-page PDF with four DB
+comments, local-demo guard, no new accounts or replaced papers. Repeated execution
+preserves edits, resolutions and removed memberships. Example paper7e1fce5a-0cec-
+5db5-aea3-a295b6968957, master, titled Paper comments — three-page demo.
+Validation:10 backend tests (including3 new fixture tests),57 frontend units and11
+browser workflows pass. Browser checks hidden-comment posting, edit control at1200px,
+Pending at head, matching numbers/page jumps, highlighted card, uncertain controls,
+reattachment, history, resolution, dark mode and narrow view. Type/build/diff pass.
+Activated onlygnr-1:8766. Backup .runtime/preview/accounts-pre-anchors-
+20261130T185237Z.sqlite3; oldindex anchors-index-before-20261130T185237Z.html.
+All old DB rows and44 common files preserved; example adds only its own content,
+memberships and comments. Assets index-CrI9ZOg0.js/index-Le-eg0sI.css verified live.
+Alice demo navigation passes; root access/edit control/assets pass, root navigation
+skipped because its saved comments preference is off (left unchanged). Both accounts
+show no browser errors; content heads/comment revision unchanged by live checks.
+Reports: test-results/anchors-browser-summary.json, live-anchors-preservation.json,
+live-anchors-login-ice-gnr-1.pace.gatech.edu.json; screenshots anchors-multipage.png
+and anchors-demo-live-alice.png. README/PLAN/VERSIONS/notes/agent_pending updated.
+Earlier full compiler-suite limitation remains as recorded; no compiler changes.
+Source remains uncommitted on280e6fc. Preserve AGENTS.md/pending_paper.txt/run-meeting.sh.
+
+2026-11-30 — Comment navigation follow-up underway — 0.21.0
+User reports hidden edit control after area posting, unclear numbered navigation,
+and unnecessary original/reattach buttons. Re-read instructions/history. Header
+now wraps when discussion narrows it; history offers explicit Edit current paper.
+Pending references equal to current head avoid false historical state. Posted
+anchors focus their discussion, with matching numbers across pages, selected-card
+styling/accessibility, and separate paper/discussion scroll destinations. Original
+and reattach actions appear only for uncertain locations. Separate repeatable local
+three-page demo command adds four DB comments without replacing existing papers or
+accounts. Build passes; backend/unit/browser checks in progress, live not updated.
+No source commit requested. Preserve user instruction/scratch files.
+
+2026-11-30 — Anchored manuscript comments completed and live — 0.21.0
+Approved passage/area comments implemented. Main PDF has a selectable text layer,
+nearby Add comment action, rectangular pointer/keyboard selection, highlights and
+numbered conversation markers. Threads preserve original commit/PDF/page/quote/
+context and normalized geometry. Reattach appends authenticated location history
+with exact thread-version checks, leaving original reference and resolution intact.
+Ancestry-aware display anchors prevent sibling-branch reattachments leaking into a
+revision. Unique normalized quote+context matches can follow a changed PDF in the
+viewer; ambiguous/rewritten/deleted passages and changed-PDF regions require review.
+Pending opens original page/commit; show-comments clears explicit focus on disable,
+resolved markers obey saved paper preferences and expand their thread when clicked.
+Authenticated MCP annotate and OpenAPI preserve the same rights/context/retry rules.
+Backup validation checks PDF bindings, immutable origins and attachment history.
+No new dependency or database migration; comments remain independent of content heads.
+Validation:33 discussion/anchor/Pending backend tests plus2 targeted Markdown/LaTeX
+preview-save tests pass;57 frontend units,8 MCP and10 annotation browser workflows
+pass. Browser includes real text drag, pointer/keyboard area selection, zoom,
+relocation, historical navigation, reattachment, resolution preferences and narrow
+layout/dark mode. Strict floating-point test fixed using tolerance. Broader editing
+suite terminated143 twice during existing compiler-isolation checks without a test
+result; no full-suite success claimed. Normal compile/save paths passed separately.
+Type/build/migration-check/diff checks pass; screenshots inspected. Final assets
+index-TQNOHzxK.js/index-DG7i9WJO.css. Activated gnr-1:8766 only; gnr-2 stays stopped.
+Backup .runtime/preview/accounts-pre-anchors-20261130T182843Z.sqlite3 and previous
+index .runtime/anchors-index-before-20261130T182843Z.html. All old DB values and44
+common files preserved before start. Live Alice/root checks pass: text/area controls,
+Pending/General, exact asset bytes, unchanged content heads and no browser errors;
+no live comments created. Reports in paper_platform/test-results: anchors-browser-
+summary.json, live-anchors-preservation.json and live-anchors-login-ice-gnr-1.pace.
+gatech.edu.json. Helpers activate_anchors.py/verify_anchors_live.mjs under .runtime.
+Docs/PLAN/VERSIONS/agent_pending/notes updated. Source baseline280e6fc; no commit
+requested. Preserve user AGENTS.md, pending_paper.txt and run-meeting.sh.
+
+2026-11-30 — Anchored comments implemented; final verification underway — 0.21.0
+Original anchor and attributed anchor_updates now retained in existing discussion
+JSON events; reattach requires the latest thread version, does not change resolution
+or content heads. Requested-revision ancestry selects display_anchor. Backup import
+validates retained PDF binding and immutable origin/history. Paper targets only.
+Extracted PdfViewer; PdfAnnotations adds installed PDF.js text layer, normalized
+selection geometry, area keyboard/pointer tools, highlights, markers and a nearby
+selection action. AnchorComment shares existing recipients/saves; Pending opens
+original page/commit. Show-comments clears explicit focus when switched off.
+Conservative quote+context matching follows one unique unchanged passage; ambiguous,
+removed, rewritten or changed-PDF region locations require review. MCP annotate and
+OpenAPI updated. No dependency or schema migration required.
+Validation so far:7 new backend tests,57 frontend units,8 MCP checks,8 initial browser
+flows passed; final real-pointer/dark/narrow tests running. Initial unit strict float
+comparison fixed with tolerance. Combined broader backend run ended143 without test
+failure details; rerunning pure discussion/Pending and editing suites separately.
+Live0.20 ongnr-1 unchanged. Stage .runtime/anchors-dist; docs/work log updated. No commit.
+
+2026-11-30 — Anchored comment implementation approved — 0.21.0 in progress
+User approves passage/region comments and asks to continue. Re-read instructions,
+current canvas PDF viewer, DB event append/restore rules, Pending and installed
+PDF.js text-layer types/styles. Plan retains original immutable locations and audited
+reattachment; inferred new-version matches are display-only and must be unique.
+Existing comment permissions, recipients, resolution and branch history apply.
+No schema migration planned: validated optional locations fit existing JSON events.
+Implementation/tests/preview activation pending. Source baseline280e6fc, live0.20.0
+on gnr-1:8766; preserve user files. No source commit requested.
+
+2026-11-30 — Discuss comments attached to manuscript passages — 0.20.0 baseline
+User asks to elaborate on comments at specific paper locations. Read project
+instructions/reference and inspected Pdf rendering/search and discussion targets.
+Existing canvas viewer supports page navigation and text search; DB threads retain
+commit/manuscript identity, recipients, resolution and Pending integration. Exact
+text selection, region overlays and location metadata are not implemented.
+Propose selected-text highlights and rectangular figure/equation regions opening
+existing threads; retain original PDF/commit, quote/context and scale-independent
+page coordinates. Changed versions require reliable relocation or explicit outdated
+location with original-view link; unresolved comments remain open. Human/API/MCP
+parity and permissions stay consistent. Proposal only: no application edits,
+migration, activation, tests or commit. Current source milestone280e6fc remains live.
+
 2026-11-30 — Requested source milestone — 0.20.0
 User approves the live Pending/General update and requests its commit.
 Title: Add personal Pending lists and shared paper rooms. Parent31f0d1e.

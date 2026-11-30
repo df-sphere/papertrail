@@ -36,6 +36,10 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./style.css";
 import "./theme.css";
+import { AnchorComment, AnchorNote } from "./AnchorComment";
+import { Pdf } from "./PdfViewer";
+import type { Anchor, AnchorInput, Placement } from "./anchors";
+import { commentPageGroup } from "./paperReading";
 import { Pending, type PendingItem } from "./Pending";
 import { General, type RoomDestination } from "./General";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
@@ -81,6 +85,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 type Actor = CommentActor;
 type Task = { id: string; title: string; owner: string; status: string };
 type Thread = {
+  anchor?: Anchor;
+  display_anchor?: Anchor;
   id: string;
   commit_id: string;
   branch: string;
@@ -227,242 +233,30 @@ function Modal({
   );
 }
 
-function Pdf({
-  url,
-  navigation,
-  preservePage = false,
-  darkMode,
-  originalColors,
-  setOriginalColors,
-  preferenceSaving,
+function DiscussionGroup({
+  title,
+  collapsed,
+  focused,
+  children,
 }: {
-  url: string;
-  navigation?: PdfNavigation;
-  preservePage?: boolean;
-  darkMode: boolean;
-  originalColors: boolean;
-  setOriginalColors: (value: boolean) => void;
-  preferenceSaving: boolean;
+  title: string;
+  collapsed: boolean;
+  focused: boolean;
+  children: React.ReactNode;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const scroll = useRef<HTMLDivElement>(null),
-    pageRef = useRef(1),
-    navigationRef = useRef(navigation),
-    appliedRequest = useRef(-1),
-    loadedUrl = useRef(""),
-    currentDoc = useRef<pdfjs.PDFDocumentProxy | null>(null);
-  const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null),
-    [page, setPage] = useState(1),
-    [zoom, setZoom] = useState(1),
-    [error, setError] = useState(""),
-    [query, setQuery] = useState(""),
-    [searchResult, setSearchResult] = useState("");
-  pageRef.current = page;
-  navigationRef.current = navigation;
-  currentDoc.current = doc;
+  const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    setDoc(null);
-    loadedUrl.current = "";
-    if (!preservePage) setPage(1);
-    setError("");
-    setSearchResult("");
-    const task = pdfjs.getDocument({ url });
-    let live = true;
-    task.promise
-      .then((d) => {
-        if (!live) return;
-        const target = navigationRef.current;
-        const follow = target && target.request !== appliedRequest.current;
-        if (follow && target.exact && target.page > d.numPages) {
-          setError(
-            `The linked page ${target.page} is not present in this PDF. Edit the section to correct its paper link.`,
-          );
-        }
-        setPage(
-          Math.min(
-            d.numPages,
-            Math.max(
-              1,
-              follow ? target.page : preservePage ? pageRef.current : 1,
-            ),
-          ),
-        );
-        if (follow) appliedRequest.current = target.request;
-        loadedUrl.current = url;
-        setDoc(d);
-      })
-      .catch((e) => {
-        if (live) setError(String(e));
-      });
-    return () => {
-      live = false;
-      void task.destroy();
-    };
-  }, [url]);
-  useEffect(() => {
-    if (
-      !doc ||
-      loadedUrl.current !== url ||
-      !navigation ||
-      navigation.request === appliedRequest.current
-    )
-      return;
-    appliedRequest.current = navigation.request;
-    if (navigation.exact && navigation.page > doc.numPages) {
-      setError(
-        `The linked page ${navigation.page} is not present in this PDF. Edit the section to correct its paper link.`,
-      );
-      return;
-    }
-    setPage(Math.min(doc.numPages, Math.max(1, navigation.page)));
-    if (scroll.current) scroll.current.scrollTop = 0;
-  }, [doc, url, navigation]);
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
-  }, [page]);
-  useEffect(() => {
-    if (!doc) return;
-    let live = true;
-    let render: pdfjs.RenderTask | undefined;
-    doc
-      .getPage(page)
-      .then((p) => {
-        if (!live || !canvas.current) return;
-        const viewport = p.getViewport({ scale: zoom * 1.15 }),
-          c = canvas.current;
-        c.width = viewport.width * devicePixelRatio;
-        c.height = viewport.height * devicePixelRatio;
-        c.style.width = viewport.width + "px";
-        c.style.maxWidth = zoom > 1 ? "none" : "100%";
-        c.style.height = "auto";
-        render = p.render({
-          canvas: c,
-          viewport,
-          pageColors:
-            darkMode && !originalColors
-              ? { background: "#303438", foreground: "#edf0f2" }
-              : undefined,
-          transform:
-            devicePixelRatio === 1
-              ? undefined
-              : [devicePixelRatio, 0, 0, devicePixelRatio, 0, 0],
-        });
-        return render.promise;
-      })
-      .catch((e) => {
-        if (live && e.name !== "RenderingCancelledException")
-          setError("Unable to render this page.");
-      });
-    return () => {
-      live = false;
-      render?.cancel();
-    };
-  }, [doc, page, zoom, darkMode, originalColors]);
-  async function search() {
-    if (!doc || !query.trim()) return;
-    setSearchResult("Searching…");
-    try {
-      for (let i = 1; i <= doc.numPages; i++) {
-        const content = await (await doc.getPage(i)).getTextContent();
-        if (currentDoc.current !== doc) return;
-        const text = content.items
-          .map((x) => ("str" in x ? x.str : ""))
-          .join(" ");
-        if (text.toLowerCase().includes(query.toLowerCase())) {
-          setPage(i);
-          setSearchResult(`Match on page ${i}`);
-          return;
-        }
-      }
-      setSearchResult(
-        "No matching text. Scanned pages may lack searchable text.",
-      );
-    } catch {
-      if (currentDoc.current === doc)
-        setSearchResult("Could not search this PDF. Please try again.");
-    }
-  }
-  return (
-    <div className="pdf">
-      <div className="pdf-tools">
-        <div className="inline">
-          <button
-            className="icon"
-            aria-label="Previous page"
-            disabled={!doc || page === 1}
-            onClick={() => setPage(page - 1)}
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <span>
-            {page} / {doc?.numPages || "–"}
-          </span>
-          <button
-            className="icon"
-            aria-label="Next page"
-            disabled={!doc || page === doc.numPages}
-            onClick={() => setPage(page + 1)}
-          >
-            <ChevronRight size={17} />
-          </button>
-        </div>
-        <select
-          aria-label="PDF zoom"
-          value={zoom}
-          onChange={(e) => setZoom(Number(e.target.value))}
-        >
-          {[0.75, 1, 1.25, 1.5].map((z) => (
-            <option key={z} value={z}>
-              {z * 100}%
-            </option>
-          ))}
-        </select>
-        {darkMode && (
-          <label className="checkbox-label pdf-colors">
-            <input
-              type="checkbox"
-              checked={originalColors}
-              disabled={preferenceSaving}
-              onChange={(e) => setOriginalColors(e.target.checked)}
-            />
-            Original page colors
-          </label>
-        )}
-        <a
-          href={url}
-          download="manuscript.pdf"
-          className="icon"
-          aria-label="Download manuscript"
-        >
-          <Download size={18} />
-        </a>
-      </div>
-      <form
-        className="pdf-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
-        }}
-      >
-        <Search size={15} />
-        <input
-          aria-label="Search manuscript"
-          placeholder="Find text in manuscript"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button type="submit">Find</button>
-        <small role="status">{searchResult}</small>
-      </form>
-      <div className="pdf-pages" ref={scroll}>
-        {error ? (
-          <p role="alert">{error}</p>
-        ) : !doc ? (
-          <p>Loading manuscript…</p>
-        ) : null}
-        <canvas ref={canvas} aria-label={`Manuscript page ${page}`} />
-      </div>
-    </div>
+    if (focused && details.current) details.current.open = true;
+  }, [focused]);
+  return collapsed ? (
+    <details className="paper-discussion-group" ref={details}>
+      <summary>{title}</summary>
+      {children}
+    </details>
+  ) : (
+    <section className="paper-page-discussion" aria-label={title}>
+      {children}
+    </section>
   );
 }
 
@@ -478,7 +272,17 @@ function Discussion({
   showResolved,
   inspectCommit,
   focusedThread,
+  focusRequest,
+  scrollToThread = true,
+  anchorNote,
+  hideComposer,
+  pageScope,
 }: {
+  pageScope?: { page: number; placements: Record<string, Placement> };
+  focusRequest?: number;
+  scrollToThread?: boolean;
+  anchorNote?: (thread: Thread) => React.ReactNode;
+  hideComposer?: boolean;
   focusedThread?: string;
   threads: Thread[];
   readonly: boolean;
@@ -492,19 +296,30 @@ function Discussion({
   inspectCommit: (id: string) => void;
 }) {
   useEffect(() => {
-    if (focusedThread)
-      requestAnimationFrame(() =>
-        document
-          .getElementById("discussion-" + focusedThread)
-          ?.scrollIntoView({ block: "center" }),
-      );
-  }, [focusedThread, threads.map((t) => t.id).join("|")]);
+    if (focusedThread && scrollToThread)
+      requestAnimationFrame(() => {
+        const card = document.getElementById("discussion-" + focusedThread);
+        card?.scrollIntoView({ block: "center" });
+        card?.focus({ preventScroll: true });
+      });
+  }, [
+    focusedThread,
+    focusRequest,
+    scrollToThread,
+    threads.map((t) => t.id).join("|"),
+  ]);
   const draftId = useId();
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState(""),
     [recipient, setRecipient] = useState("general");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [thisCommitOnly, setThisCommitOnly] = useState(false);
+  useEffect(() => {
+    if (focusedThread) {
+      setThisCommitOnly(false);
+      setExpanded((v) => ({ ...v, [focusedThread]: true }));
+    }
+  }, [focusedThread, focusRequest]);
   useEffect(() => {
     setExpanded((current) =>
       Object.fromEntries(
@@ -524,11 +339,53 @@ function Discussion({
       (showResolved || !t.resolved) &&
       (!thisCommitOnly || t.commit_id === commitId),
   );
+  const groups = pageScope
+    ? [
+        {
+          id: "page",
+          title: `Page ${pageScope.page} comments`,
+          rows: visibleThreads.filter(
+            (t) =>
+              commentPageGroup(t, pageScope.placements, pageScope.page) ===
+              "page",
+          ),
+          collapsed: false,
+        },
+        {
+          id: "general",
+          title: "General comments",
+          rows: visibleThreads.filter(
+            (t) =>
+              commentPageGroup(t, pageScope.placements, pageScope.page) ===
+              "general",
+          ),
+          collapsed: true,
+        },
+        {
+          id: "unlocated",
+          title: "Location needs review",
+          rows: visibleThreads.filter(
+            (t) =>
+              commentPageGroup(t, pageScope.placements, pageScope.page) ===
+              "unlocated",
+          ),
+          collapsed: true,
+        },
+      ]
+    : [
+        {
+          id: "all",
+          title: "Discussion",
+          rows: visibleThreads,
+          collapsed: false,
+        },
+      ];
   return (
     <>
       <div className="discussion-heading">
         <h3>
-          Discussion <span className="count">{visibleThreads.length}</span>
+          {pageScope ? `Page ${pageScope.page} comments` : "Discussion"}{" "}
+          <span className="count">{groups[0].rows.length}</span>
         </h3>
         <span className="live-dot">Visible to all paper participants</span>
       </div>
@@ -540,147 +397,175 @@ function Discussion({
         />
         This commit only
       </label>
-      <div className="threads">
-        {!visibleThreads.length && (
-          <p className="muted">
-            Start the conversation. Humans and agents see the same thread.
-          </p>
-        )}
-        {visibleThreads.map((t) => (
-          <article
-            className={"thread " + (t.resolved ? "resolved" : "")}
-            key={t.id}
-            id={"discussion-" + t.id}
-            data-thread-id={t.id}
+      {groups
+        .filter((group) => !group.collapsed || group.rows.length > 0)
+        .map((group) => (
+          <DiscussionGroup
+            key={group.id}
+            title={
+              group.title + (group.collapsed ? ` (${group.rows.length})` : "")
+            }
+            collapsed={group.collapsed}
+            focused={group.rows.some((t) => t.id === focusedThread)}
           >
-            <div className="thread-status">
-              <span>{t.resolved ? "Resolved" : "Open discussion"}</span>
-              {t.resolved && (
-                <button
-                  className="subtle"
-                  aria-expanded={!!expanded[t.id]}
-                  onClick={() =>
-                    setExpanded((current) => ({
-                      ...current,
-                      [t.id]: !current[t.id],
-                    }))
-                  }
-                >
-                  {expanded[t.id]
-                    ? "Collapse resolved discussion"
-                    : "Expand resolved discussion"}
-                </button>
+            <div className="threads">
+              {!group.rows.length && (
+                <p className="muted">
+                  {pageScope
+                    ? "No comments on this page. Select text or an area to add one."
+                    : "Start the conversation. Humans and agents see the same thread."}
+                </p>
               )}
-              {t.target.kind === "paper" &&
-                t.target.paper_version !== version && (
-                  <span>Earlier manuscript</span>
-                )}
-            </div>
-            <button
-              className="comment-origin subtle"
-              onClick={() => inspectCommit(t.commit_id)}
-            >
-              Originally posted on commit {t.commit_id.slice(0, 8)}
-            </button>
-            {t.resolved && !expanded[t.id] ? (
-              <>
-                {t.comments[0] && (
-                  <div className="author">
-                    <strong>{commentAuthor(t.comments[0].actor)}</strong>
-                    <span className="comment-recipient">
-                      → {recipientLabel(t.comments[0].recipient)}
-                    </span>
-                    <span>
-                      {t.comments.length}{" "}
-                      {t.comments.length === 1 ? "comment" : "comments"}
-                    </span>
-                  </div>
-                )}
-                <p className="resolved-summary">{t.comments[0]?.body}</p>
-              </>
-            ) : (
-              <>
-                {t.comments.map((c) => (
-                  <div className="comment" key={c.id}>
-                    <div className="author">
-                      <span
-                        className={
-                          "avatar " + (c.actor.kind === "agent" ? "agent" : "")
+              {group.rows.map((t) => (
+                <article
+                  className={
+                    "thread " +
+                    (t.resolved ? "resolved " : "") +
+                    (focusedThread === t.id ? "selected-thread" : "")
+                  }
+                  key={t.id}
+                  id={"discussion-" + t.id}
+                  data-thread-id={t.id}
+                  tabIndex={-1}
+                  aria-current={focusedThread === t.id ? "true" : undefined}
+                >
+                  <div className="thread-status">
+                    <span>{t.resolved ? "Resolved" : "Open discussion"}</span>
+                    {focusedThread === t.id && (
+                      <strong className="selected-comment-label">
+                        Selected comment
+                      </strong>
+                    )}
+                    {t.resolved && (
+                      <button
+                        className="subtle"
+                        aria-expanded={!!expanded[t.id]}
+                        onClick={() =>
+                          setExpanded((current) => ({
+                            ...current,
+                            [t.id]: !current[t.id],
+                          }))
                         }
                       >
-                        {c.actor.kind === "agent" ? (
-                          <Bot size={14} />
-                        ) : (
-                          commentAuthor(c.actor)[0]
-                        )}
-                      </span>
-                      <strong>{commentAuthor(c.actor)}</strong>
-                      <span className="comment-recipient">
-                        → {recipientLabel(c.recipient)}
-                      </span>
-                      <time>{when(c.created_at)}</time>
-                    </div>
-                    <p>{c.body}</p>
-                  </div>
-                ))}
-                {!readonly && (
-                  <div className="thread-actions">
-                    <button
-                      onClick={() => {
-                        setReply(t.id);
-                        setDraft("");
-                        setRecipient("general");
-                      }}
-                    >
-                      Reply
-                    </button>
-                    <button
-                      onClick={() =>
-                        void save(
-                          {
-                            type: "resolve",
-                            id: t.id,
-                            resolved: !t.resolved,
-                            expected_version: t.version,
-                          },
-                          t.resolved
-                            ? "Reopened discussion"
-                            : "Resolved discussion",
-                        ).catch(() => {})
-                      }
-                    >
-                      {t.resolved ? "Reopen" : "Resolve"}
-                    </button>
-                    {root && (
-                      <button
-                        onClick={() => {
-                          const reason = window.prompt(
-                            "Reason for deleting this discussion (retained in history):",
-                          );
-                          if (reason)
-                            void save(
-                              {
-                                type: "delete",
-                                kind: "comment",
-                                id: t.id,
-                                reason,
-                                expected_version: t.version,
-                              },
-                              reason,
-                            ).catch(() => {});
-                        }}
-                      >
-                        Delete
+                        {expanded[t.id]
+                          ? "Collapse resolved discussion"
+                          : "Expand resolved discussion"}
                       </button>
                     )}
+                    {t.target.kind === "paper" &&
+                      t.target.paper_version !== version && (
+                        <span>Earlier manuscript</span>
+                      )}
                   </div>
-                )}
-              </>
-            )}
-          </article>
+                  <button
+                    className="comment-origin subtle"
+                    onClick={() => inspectCommit(t.commit_id)}
+                  >
+                    Originally posted on commit {t.commit_id.slice(0, 8)}
+                  </button>
+                  {(!t.resolved || expanded[t.id]) && anchorNote?.(t)}
+                  {t.resolved && !expanded[t.id] ? (
+                    <>
+                      {t.comments[0] && (
+                        <div className="author">
+                          <strong>{commentAuthor(t.comments[0].actor)}</strong>
+                          <span className="comment-recipient">
+                            → {recipientLabel(t.comments[0].recipient)}
+                          </span>
+                          <span>
+                            {t.comments.length}{" "}
+                            {t.comments.length === 1 ? "comment" : "comments"}
+                          </span>
+                        </div>
+                      )}
+                      <p className="resolved-summary">{t.comments[0]?.body}</p>
+                    </>
+                  ) : (
+                    <>
+                      {t.comments.map((c) => (
+                        <div className="comment" key={c.id}>
+                          <div className="author">
+                            <span
+                              className={
+                                "avatar " +
+                                (c.actor.kind === "agent" ? "agent" : "")
+                              }
+                            >
+                              {c.actor.kind === "agent" ? (
+                                <Bot size={14} />
+                              ) : (
+                                commentAuthor(c.actor)[0]
+                              )}
+                            </span>
+                            <strong>{commentAuthor(c.actor)}</strong>
+                            <span className="comment-recipient">
+                              → {recipientLabel(c.recipient)}
+                            </span>
+                            <time>{when(c.created_at)}</time>
+                          </div>
+                          <p>{c.body}</p>
+                        </div>
+                      ))}
+                      {!readonly && (
+                        <div className="thread-actions">
+                          <button
+                            onClick={() => {
+                              setReply(t.id);
+                              setDraft("");
+                              setRecipient("general");
+                            }}
+                          >
+                            Reply
+                          </button>
+                          <button
+                            onClick={() =>
+                              void save(
+                                {
+                                  type: "resolve",
+                                  id: t.id,
+                                  resolved: !t.resolved,
+                                  expected_version: t.version,
+                                },
+                                t.resolved
+                                  ? "Reopened discussion"
+                                  : "Resolved discussion",
+                              ).catch(() => {})
+                            }
+                          >
+                            {t.resolved ? "Reopen" : "Resolve"}
+                          </button>
+                          {root && (
+                            <button
+                              onClick={() => {
+                                const reason = window.prompt(
+                                  "Reason for deleting this discussion (retained in history):",
+                                );
+                                if (reason)
+                                  void save(
+                                    {
+                                      type: "delete",
+                                      kind: "comment",
+                                      id: t.id,
+                                      reason,
+                                      expected_version: t.version,
+                                    },
+                                    reason,
+                                  ).catch(() => {});
+                              }}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </article>
+              ))}
+            </div>
+          </DiscussionGroup>
         ))}
-      </div>
-      {!readonly && (
+      {!readonly && !hideComposer && (
         <form
           className="composer"
           onSubmit={async (e) => {
@@ -714,7 +599,11 @@ function Discussion({
             </div>
           )}
           <label htmlFor={draftId}>
-            {reply ? "Your reply" : "Add a review note"}
+            {reply
+              ? "Your reply"
+              : pageScope
+                ? "Add a general paper comment"
+                : "Add a review note"}
           </label>
           <textarea
             id={draftId}
@@ -800,6 +689,21 @@ function App() {
     }),
     [newer, setNewer] = useState(false);
   const [mergeRequested, setMergeRequested] = useState(0);
+  const [anchorDraft, setAnchorDraft] = useState<{
+    view: string;
+    anchor: AnchorInput;
+    thread?: { id: string; version: string };
+  }>();
+  const [reattach, setReattach] = useState<{
+    view: string;
+    id: string;
+    version: string;
+  }>();
+  const [anchorPlacements, setAnchorPlacements] = useState<{
+    view: string;
+    values: Record<string, Placement>;
+  }>();
+
   const [pendingCount, setPendingCount] = useState(0),
     [pendingRefresh, setPendingRefresh] = useState(0);
   const [legacyDestination, setLegacyDestination] = useState<{
@@ -813,6 +717,8 @@ function App() {
     branch: string;
     id: string;
     target: Target;
+    request?: number;
+    destination?: "paper" | "discussion";
   }>();
   useEffect(() => {
     setPendingCount(0);
@@ -1157,7 +1063,10 @@ function App() {
     if (commentRetry.current?.signature !== signature)
       commentRetry.current = { signature, key: crypto.randomUUID() };
     try {
-      const result = await api<{ discussion: DiscussionData }>(
+      const result = await api<{
+        discussion: DiscussionData;
+        event: { thread: Thread };
+      }>(
         `papers/${paperId}/discussions/`,
         "POST",
         body,
@@ -1165,6 +1074,8 @@ function App() {
       );
       if (view === paperRef.current && account === accountRef.current) {
         setDiscussionData(result.discussion);
+        if (command.type === "comment" && command.anchor)
+          focusPaperThread(result.event.thread.id);
       }
       commentRetry.current = null;
     } catch (problem) {
@@ -1267,8 +1178,69 @@ function App() {
     focusedDiscussion?.paper === paperId && focusedDiscussion.branch === branch
       ? focusedDiscussion
       : undefined;
+  const anchorView = [paperId, branch, record?.id].join("|");
+  const [viewedPaperPage, setViewedPaperPage] = useState<{
+    view: string;
+    page: number;
+  }>();
+  const currentPaperPage =
+    viewedPaperPage?.view === anchorView ? viewedPaperPage.page : 1;
+  const selectedAnchor =
+    anchorDraft?.view === anchorView ? anchorDraft : undefined;
+  const picking = reattach?.view === anchorView ? reattach : undefined;
+  const placements =
+    anchorPlacements?.view === anchorView ? anchorPlacements.values : {};
+  const anchorNumbers = Object.fromEntries(
+    threads
+      .filter((t) => t.target.kind === "paper" && t.anchor)
+      .map((t, index) => [t.id, index + 1]),
+  );
+  useEffect(() => {
+    setAnchorDraft(undefined);
+    setReattach(undefined);
+  }, [anchorView]);
   const paperCommentsVisible =
-    showPaperComments || focused?.target.kind === "paper";
+    showPaperComments ||
+    focused?.target.kind === "paper" ||
+    !!selectedAnchor ||
+    !!picking;
+  function focusPaperThread(
+    id: string,
+    destination: "paper" | "discussion" = "discussion",
+  ) {
+    setFocusedDiscussion({
+      paper: paperId,
+      branch,
+      id,
+      target: { kind: "paper", id: "paper" },
+      request: ++navigationSequence.current,
+      destination,
+    });
+  }
+  function openAnchor(thread: Thread, original: boolean) {
+    if (!thread.anchor || !record) return;
+    const anchor = thread.anchor,
+      page = original ? anchor.page : placements[thread.id]?.page;
+    if (!page) return;
+    const commit = original ? anchor.commit_id : record.id;
+    if (original) setSelected(commit === currentBranch?.head ? "" : commit);
+    setPaperNavigation({
+      paperId,
+      branch,
+      commit,
+      page,
+      exact: true,
+      request: ++navigationSequence.current,
+    });
+    focusPaperThread(thread.id, "paper");
+    document.querySelector(".document")?.scrollIntoView({ block: "start" });
+  }
+  function beginReattach(thread: Thread) {
+    setAnchorDraft(undefined);
+    setReattach({ view: anchorView, id: thread.id, version: thread.version });
+    focusPaperThread(thread.id, "paper");
+    document.querySelector(".pdf")?.scrollIntoView({ block: "start" });
+  }
   function openPendingComment(item: PendingItem) {
     if (item.source === "room" && item.room_id) {
       setRoomDestination({
@@ -1281,14 +1253,26 @@ function App() {
     }
     if (!item.target || !item.branch || !item.thread_id) return;
     setBranch(item.branch);
-    setSelected(item.origin_commit || "");
+    const head = branches.find((b) => b.name === item.branch)?.head;
+    setSelected(item.origin_commit === head ? "" : item.origin_commit || "");
     setTarget(item.target);
     setFocusedDiscussion({
       paper: paperId,
       branch: item.branch,
       id: item.thread_id,
       target: item.target,
+      request: ++navigationSequence.current,
+      destination: item.anchor ? "paper" : "discussion",
     });
+    if (item.anchor)
+      setPaperNavigation({
+        paperId,
+        branch: item.branch,
+        commit: item.anchor.commit_id,
+        page: item.anchor.page,
+        exact: true,
+        request: ++navigationSequence.current,
+      });
     setTab(
       item.target.kind === "task" ? "History" : discussionTab(item.target),
     );
@@ -1385,6 +1369,28 @@ function App() {
       <Discussion
         key={[paperId, branch, selected, at.kind, at.id].join("|")}
         focusedThread={focused?.id}
+        focusRequest={focused?.request}
+        scrollToThread={focused?.destination !== "paper"}
+        pageScope={
+          at.kind === "paper" && state?.manuscript
+            ? { page: currentPaperPage, placements }
+            : undefined
+        }
+        hideComposer={at.kind === "paper" && !!selectedAnchor}
+        anchorNote={
+          at.kind === "paper"
+            ? (thread) => (
+                <AnchorNote
+                  thread={thread}
+                  number={anchorNumbers[thread.id]}
+                  placement={placements[thread.id]}
+                  disabled={busy || discussionBusy || !!selectedAnchor}
+                  open={(original) => openAnchor(thread, original)}
+                  reattach={() => beginReattach(thread)}
+                />
+              )
+            : undefined
+        }
         threads={threads.filter(
           (thread) =>
             thread.target.kind === at.kind && thread.target.id === at.id,
@@ -1423,8 +1429,15 @@ function App() {
                 : "Show experiment comments"
             }
             checked={preferences.values[name]}
-            disabled={preferences.saving}
-            onChange={(e) => void preferences.update(name, e.target.checked)}
+            disabled={
+              preferences.saving ||
+              (name === "showPaperComments" && (!!selectedAnchor || !!picking))
+            }
+            onChange={(e) => {
+              if (name === "showPaperComments" && !e.target.checked)
+                setFocusedDiscussion(undefined);
+              void preferences.update(name, e.target.checked);
+            }}
           />
           Show comments
         </label>
@@ -2000,16 +2013,19 @@ function App() {
                       </small>
                       {commentVisibilityControl("showPaperComments")}
                     </div>
-                    {canEdit && !historical && (
+                    {canEdit && !reviewDraft && (
                       <div className="editor-actions">
                         <button
                           className="primary"
-                          onClick={() => setEditing(true)}
+                          onClick={() => {
+                            setSelected("");
+                            setEditing(true);
+                          }}
                         >
                           <Pencil size={15} />
-                          Edit paper
+                          {historical ? "Edit current paper" : "Edit paper"}
                         </button>
-                        {canWrite && (
+                        {canWrite && !historical && (
                           <button onClick={() => setModal("Upload manuscript")}>
                             <Upload size={15} /> Upload revision
                           </button>
@@ -2020,6 +2036,13 @@ function App() {
                   {state.manuscript ? (
                     <Pdf
                       url={`/api/papers/${paperId}/artifacts/${state.manuscript.sha256}/`}
+                      pageChanged={(page) =>
+                        setViewedPaperPage((current) =>
+                          current?.view === anchorView && current.page === page
+                            ? current
+                            : { view: anchorView, page },
+                        )
+                      }
                       navigation={
                         paperNavigation?.paperId === paperId &&
                         paperNavigation.branch === branch &&
@@ -2031,6 +2054,43 @@ function App() {
                       originalColors={originalPaperColors}
                       setOriginalColors={setOriginalPaperColors}
                       preferenceSaving={preferences.saving}
+                      annotations={{
+                        context: anchorView,
+                        numbers: anchorNumbers,
+                        threads: threads.filter(
+                          (t) =>
+                            t.target.kind === "paper" &&
+                            (!t.resolved ||
+                              preferences.values.showResolvedPaperComments),
+                        ),
+                        version: state.manuscript.sha256,
+                        visible: paperCommentsVisible,
+                        focused: focused?.id,
+                        focusRequest: focused?.request,
+                        scrollToPaper:
+                          focused?.destination === "paper" && !picking,
+                        busy: busy || discussionBusy || !!selectedAnchor,
+                        reattaching: !!picking,
+                        select: (anchor) => {
+                          setAnchorDraft({
+                            view: anchorView,
+                            anchor,
+                            thread: picking,
+                          });
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector(".anchor-composer")
+                              ?.scrollIntoView({ block: "center" }),
+                          );
+                        },
+                        focus: focusPaperThread,
+                        placements: (values) =>
+                          setAnchorPlacements({ view: anchorView, values }),
+                        cancelReattach: () => {
+                          setReattach(undefined);
+                          setAnchorDraft(undefined);
+                        },
+                      }}
                     />
                   ) : (
                     <Empty title="A place for your manuscript">
@@ -2041,6 +2101,20 @@ function App() {
                 </section>
                 {paperCommentsVisible && (
                   <aside className="discussion" aria-label="Paper discussion">
+                    {selectedAnchor && (
+                      <AnchorComment
+                        key={JSON.stringify(selectedAnchor)}
+                        anchor={selectedAnchor.anchor}
+                        thread={selectedAnchor.thread}
+                        participants={participants}
+                        busy={busy || discussionBusy}
+                        save={saveDiscussion}
+                        cancel={() => {
+                          setAnchorDraft(undefined);
+                          setReattach(undefined);
+                        }}
+                      />
+                    )}
                     {discussion({ kind: "paper", id: "paper" })}
                   </aside>
                 )}
@@ -2353,7 +2427,15 @@ function App() {
           preferenceSaving={preferences.saving}
           preferenceError={preferences.error}
           request={contentRequest}
-          close={() => setEditing(false)}
+          close={() => {
+            setEditing(false);
+            setTab("Paper");
+            requestAnimationFrame(() =>
+              document
+                .querySelector(".document")
+                ?.scrollIntoView({ block: "start" }),
+            );
+          }}
           renderPdf={(url, navigation) => (
             <Pdf
               url={url}

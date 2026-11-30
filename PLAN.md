@@ -1,5 +1,71 @@
 # Paper platform plan
 
+## 2026-11-30 — Requested source milestone — 0.21.0
+
+Purpose: record the approved anchored discussions and continuous reading implementation.
+
+- [x] Review implementation scope, validation evidence and source diff checks.
+- [x] Include implementation, tests, demo generator and documentation in the requested commit.
+
+Title: Add anchored paper discussions and continuous reading. Parent280e6fc.
+User instruction/scratch files and runtime data excluded; no source push requested.
+
+## 2026-11-30 — Page discussions, continuous reading and editor cancellation — 0.21.0 complete
+
+Purpose: limit anchored discussions to the viewed page, read continuously with
+comments hidden, retain the page when toggling, and reliably leave the editor.
+
+- [x] Add current-page filtering; user approved collapsed general/unlocated groups.
+- [x] Render continuous pages with nearby canvases and retain scroll-selected page.
+- [x] Keep Cancel available while loading and show unsaved-draft confirmation centrally.
+- [x] Verify unit/browser regressions, preserve data and update the local preview.
+
+60 units and15 browser workflows pass. Live Alice page filtering, root continuous
+scrolling and both accounts' editor Cancel verified without content/preference
+writes. All database rows and47 common files preserved. No source commit.
+
+
+## 2026-11-30 — Comment navigation follow-up — 0.21.0 complete
+
+Purpose: retain editing access after area comments and make numbered navigation clear.
+
+- [x] Wrap manuscript controls; offer explicit current-paper editing from history.
+- [x] Match comment numbers across pages, highlight selected discussions and avoid competing scrolls.
+- [x] Show original-location and reattachment controls only for uncertain locations.
+- [x] Add an isolated, repeatable three-page synthetic example with four database comments.
+- [x] Complete regression checks, activate preview and verify the new example live.
+
+10 backend tests,57 frontend units and11 browser workflows pass; build/diff checks
+pass. Live Alice navigation and root access/assets verified. All previous database
+rows and44 common files preserved; four requested demo comments added in a separate
+paper. User preferences retained (root comments are off). No source commit.
+
+
+## 2026-11-30 — Anchored manuscript discussions — 0.21.0 complete
+
+Purpose: attach paper discussions to selected passages or rectangular page regions.
+User approved the proposed workflow and asks to continue.
+
+- [x] Extend commit-linked discussions with validated original locations and audited reattachment.
+- [x] Add PDF text selection, region selection, highlights and discussion navigation.
+- [x] Relocate unambiguous text matches; preserve original locations and flag uncertain matches.
+- [x] Connect Pending and authenticated agent tools; cover permissions and history with tests.
+- [x] Verify browser behavior and activate the tested preview with preserved data.
+
+35 targeted backend tests,57 frontend units,8 MCP and10 browser workflows pass.
+Live Alice/root selection/control checks pass ongnr-1:8766; DB/44 common files
+preserved. Broader compiler-isolation suite was terminated; normal preview/save
+checks passed separately. No database migration or source commit.
+
+## 2026-11-30 — Passage and region comment proposal — 0.20.0 baseline
+
+Purpose: explain comments attached to specific manuscript text, figures or equations.
+
+- [x] Inspect current PDF rendering, commit-linked discussions and existing P08 scope.
+- [x] Propose selection/region controls, retained locations and handling changed text.
+- Implementation is not requested yet; scope remains a proposal for discussion.
+
+
 ## 2026-11-30 — Requested source milestone — 0.20.0
 
 Purpose: record the user-approved Pending and General implementation.

@@ -10,6 +10,7 @@ import {
 import { stagingRead, stagingRequest } from "./stagingRequests";
 
 export type PendingItem = {
+  anchor?: import("./anchors").Anchor;
   id: string;
   kind: "comment" | "draft" | "merge" | "reminder" | "approval";
   title: string;

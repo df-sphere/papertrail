@@ -95,6 +95,7 @@ export function PaperEditor({
   const [step, setStep] = useState<"edit" | "commit">("edit"),
     [note, setNote] = useState(""),
     [busy, setBusy] = useState(false),
+    [publishing, setPublishing] = useState(false),
     [error, setError] = useState(""),
     [stale, setStale] = useState(false);
   const [pdf, setPdf] = useState(""),
@@ -119,6 +120,8 @@ export function PaperEditor({
   const [latest, setLatest] = useState<RecordData | null>(null),
     [reviewed, setReviewed] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null),
+    discardDialog = useRef<HTMLDialogElement>(null),
+    extraction = useRef<ReturnType<typeof getDocument> | null>(null),
     header = useRef<HTMLElement>(null),
     titlearea = useRef<HTMLTextAreaElement>(null),
     live = useRef(true),
@@ -189,6 +192,7 @@ export function PaperEditor({
       const r = await request<RecordData>(
         `papers/${paperId}/?branch=${encodeURIComponent(value)}`,
       );
+      if (!live.current) return;
       let text: Source = {
         format: r.state.manuscript?.source?.format || "latex",
         title: r.state.manuscript?.source?.title || r.state.title,
@@ -246,9 +250,13 @@ export function PaperEditor({
     void loadBranch(initialBranch);
     return () => {
       live.current = false;
+      void extraction.current?.destroy();
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
     };
   }, []);
+  useEffect(() => {
+    if (discard) discardDialog.current?.showModal();
+  }, [discard]);
   useEffect(() => {
     const element = header.current;
     if (!element) return;
@@ -381,6 +389,7 @@ export function PaperEditor({
     const task = getDocument({
       url: `/api/papers/${paperId}/artifacts/${record.state.manuscript.sha256}/`,
     });
+    extraction.current = task;
     try {
       const document = await task.promise;
       if (document.numPages > 100)
@@ -389,6 +398,7 @@ export function PaperEditor({
         );
       const pages: string[] = [];
       for (let n = 1; n <= document.numPages; n++) {
+        if (!live.current) throw Error("Editor closed");
         const page = await document.getPage(n),
           content = await page.getTextContent();
         pages.push(pageText(content.items));
@@ -400,6 +410,7 @@ export function PaperEditor({
         (metadata?.info as { Title?: unknown } | undefined)?.Title,
       );
     } finally {
+      if (extraction.current === task) extraction.current = null;
       await task.destroy();
     }
   }
@@ -433,6 +444,7 @@ export function PaperEditor({
     const sign = JSON.stringify(envelope);
     if (retry.current?.signature !== sign)
       retry.current = { signature: sign, key: crypto.randomUUID() };
+    setPublishing(true);
     try {
       const r = await request<RecordData>(
         `papers/${paperId}/edit/`,
@@ -445,6 +457,8 @@ export function PaperEditor({
     } catch (e) {
       if ((e as { status?: number }).status === 409) setStale(true);
       throw e;
+    } finally {
+      if (live.current) setPublishing(false);
     }
   }
   return (
@@ -511,7 +525,7 @@ export function PaperEditor({
             </button>
           )}
           <button
-            disabled={busy}
+            disabled={publishing}
             onClick={() => (dirty ? setDiscard(true) : close())}
           >
             <X size={15} />
@@ -587,11 +601,27 @@ export function PaperEditor({
         </div>
       )}
       {discard && (
-        <div className="banner">
-          <span>Discard this unsaved draft?</span>
-          <button onClick={() => setDiscard(false)}>Keep editing</button>
-          <button onClick={close}>Discard draft</button>
-        </div>
+        <dialog
+          ref={discardDialog}
+          className="editor-discard-dialog"
+          aria-labelledby="discard-paper-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            setDiscard(false);
+          }}
+        >
+          <h3 id="discard-paper-title">Discard this unsaved draft?</h3>
+          <p>
+            Your unpublished edits will be discarded. The saved paper stays
+            unchanged.
+          </p>
+          <div className="editor-actions">
+            <button autoFocus onClick={() => setDiscard(false)}>
+              Keep editing
+            </button>
+            <button onClick={close}>Discard draft</button>
+          </div>
+        </dialog>
       )}
       {switchTo && (
         <div className="banner">

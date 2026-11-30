@@ -256,3 +256,17 @@ for path, methods in paths.items():
     if '/rooms/' in path or '/reminders/' in path or path.endswith('/pending/'):
         import re as _re
         methods['parameters']=[{'in':'path','name':name,'required':True,'schema':UUID} for name in _re.findall(r'{(.*?)}',path)]
+
+# Optional locations extend database discussions without changing their original commit.
+SCHEMA['info']['version']='0.21.0'
+anchor_rect=obj({key:{'type':'number','minimum':0,'maximum':1} for key in ('x','y','width','height')},['x','y','width','height'])
+anchor_input={**obj({'kind':{'enum':['text','area']},'page':{'type':'integer','minimum':1,'maximum':10000},
+    'rects':{'type':'array','minItems':1,'maxItems':100,'items':anchor_rect},
+    'quote':{'type':'string','maxLength':10000},'prefix':{'type':'string','maxLength':200},'suffix':{'type':'string','maxLength':200}},['kind','page','rects']),
+    'additionalProperties':False,'description':'One PDF page, normalized top-left coordinates. Area uses one rectangle and no text fields. Text requires quote and may include surrounding context. Source commit and PDF identity are assigned by the server; read the exact PDF before selecting positions.'}
+SCHEMA['components']['schemas']['CommentAnchorInput']=anchor_input
+SCHEMA['components']['schemas']['CommentAnchor']=obj({**anchor_input['properties'],'commit_id':S,'paper_version':S},['kind','page','rects','quote','prefix','suffix','commit_id','paper_version'])
+commands[1]['properties']['anchor']=ref('CommentAnchorInput')
+paths['/papers/{paper_id}/discussions/']['post']['summary'] += ' New paper comments may include command.anchor. Replies cannot replace anchors. type=reanchor requires id, expected_version and anchor; preserves original location, appends authenticated location history, and does not resolve the discussion. Coordinate/quote validity is checked; actual PDF page/text discovery belongs to the client.'
+paths['/papers/{paper_id}/discussions/']['get']['summary'] += ' Anchored threads include immutable anchor, anchor_updates and display_anchor selected from the requested revision ancestry. A changed PDF does not imply that its old coordinates remain valid. Website-only inferred unique text relocation is not a database reattachment; uncertain or area locations require review.'
+SCHEMA['info']['description'] += ' Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically.'

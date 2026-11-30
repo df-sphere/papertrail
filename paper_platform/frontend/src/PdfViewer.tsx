@@ -1,0 +1,315 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
+import * as pdfjs from "pdfjs-dist";
+import type { PdfNavigation } from "./previewNavigation";
+import type { AnnotationOptions } from "./PdfAnnotations";
+import { PdfPage, type PageSize } from "./PdfPage";
+import { readingPage } from "./paperReading";
+export function Pdf({
+  url,
+  navigation,
+  preservePage = false,
+  darkMode,
+  originalColors,
+  setOriginalColors,
+  preferenceSaving,
+  annotations,
+  pageChanged,
+}: {
+  pageChanged?: (page: number) => void;
+  annotations?: AnnotationOptions;
+  url: string;
+  navigation?: PdfNavigation;
+  preservePage?: boolean;
+  darkMode: boolean;
+  originalColors: boolean;
+  setOriginalColors: (value: boolean) => void;
+  preferenceSaving: boolean;
+}) {
+  const annotationControls = useRef<HTMLDivElement>(null);
+  const [sizes, setSizes] = useState<PageSize[]>([]);
+  const continuous = !!annotations && !annotations.visible;
+  const changed = useRef(pageChanged);
+  changed.current = pageChanged;
+  const scroll = useRef<HTMLDivElement>(null),
+    pageRef = useRef(1),
+    navigationRef = useRef(navigation),
+    appliedRequest = useRef(-1),
+    loadedUrl = useRef(""),
+    currentDoc = useRef<pdfjs.PDFDocumentProxy | null>(null);
+  const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null),
+    [page, setPage] = useState(1),
+    [zoom, setZoom] = useState(1),
+    [error, setError] = useState(""),
+    [query, setQuery] = useState(""),
+    [searchResult, setSearchResult] = useState("");
+  pageRef.current = page;
+  navigationRef.current = navigation;
+  currentDoc.current = doc;
+  useEffect(() => {
+    setDoc(null);
+    setSizes([]);
+    loadedUrl.current = "";
+    if (!preservePage) setPage(1);
+    setError("");
+    setSearchResult("");
+    const task = pdfjs.getDocument({ url });
+    let live = true;
+    task.promise
+      .then((d) => {
+        if (!live) return;
+        const target = navigationRef.current;
+        const follow = target && target.request !== appliedRequest.current;
+        if (follow && target.exact && target.page > d.numPages) {
+          setError(
+            `The linked page ${target.page} is not present in this PDF. Edit the section to correct its paper link.`,
+          );
+        }
+        setPage(
+          Math.min(
+            d.numPages,
+            Math.max(
+              1,
+              follow ? target.page : preservePage ? pageRef.current : 1,
+            ),
+          ),
+        );
+        if (follow) appliedRequest.current = target.request;
+        loadedUrl.current = url;
+        setDoc(d);
+        void Promise.all(
+          Array.from({ length: d.numPages }, async (_, index) => {
+            const p = await d.getPage(index + 1),
+              view = p.getViewport({ scale: 1.15 });
+            return { width: view.width, height: view.height };
+          }),
+        )
+          .then((values) => {
+            if (live) setSizes(values);
+          })
+          .catch(() => {
+            if (live) setError("Unable to read the PDF page sizes.");
+          });
+      })
+      .catch((e) => {
+        if (live) setError(String(e));
+      });
+    return () => {
+      live = false;
+      void task.destroy();
+    };
+  }, [url]);
+  useEffect(() => {
+    if (
+      !doc ||
+      loadedUrl.current !== url ||
+      !navigation ||
+      navigation.request === appliedRequest.current
+    )
+      return;
+    appliedRequest.current = navigation.request;
+    if (navigation.exact && navigation.page > doc.numPages) {
+      setError(
+        `The linked page ${navigation.page} is not present in this PDF. Edit the section to correct its paper link.`,
+      );
+      return;
+    }
+    goTo(Math.min(doc.numPages, Math.max(1, navigation.page)));
+  }, [doc, url, navigation]);
+  function scrollToPage(number: number) {
+    const container = scroll.current;
+    const element = container?.querySelector<HTMLElement>(
+      `[data-pdf-page="${number}"]`,
+    );
+    if (container && element)
+      container.scrollTop +=
+        element.getBoundingClientRect().top -
+        container.getBoundingClientRect().top -
+        25;
+  }
+  function goTo(number: number) {
+    setPage(number);
+    if (continuous) requestAnimationFrame(() => scrollToPage(number));
+  }
+  useLayoutEffect(() => {
+    if (!sizes.length) return;
+    if (continuous) scrollToPage(pageRef.current);
+    else if (scroll.current) scroll.current.scrollTop = 0;
+  }, [continuous, sizes, zoom]);
+  useEffect(() => {
+    if (!continuous && scroll.current) scroll.current.scrollTop = 0;
+    if (doc) changed.current?.(page);
+  }, [page, doc, continuous, annotations?.context]);
+  useEffect(() => {
+    if (!continuous || !sizes.length || !scroll.current) return;
+    const container = scroll.current;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const bounds = container.getBoundingClientRect();
+        const pages = Array.from(
+          container.querySelectorAll<HTMLElement>("[data-pdf-page]"),
+        ).map((el) => {
+          const box = el.getBoundingClientRect();
+          return {
+            page: Number(el.dataset.pdfPage),
+            top: box.top,
+            bottom: box.bottom,
+          };
+        });
+        setPage(readingPage(pages, bounds.top, bounds.bottom, pageRef.current));
+      });
+    };
+    container.addEventListener("scroll", update, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      container.removeEventListener("scroll", update);
+    };
+  }, [continuous, sizes]);
+  async function search() {
+    if (!doc || !query.trim()) return;
+    setSearchResult("Searching…");
+    try {
+      for (let i = 1; i <= doc.numPages; i++) {
+        const content = await (await doc.getPage(i)).getTextContent();
+        if (currentDoc.current !== doc) return;
+        const text = content.items
+          .map((x) => ("str" in x ? x.str : ""))
+          .join(" ");
+        if (text.toLowerCase().includes(query.toLowerCase())) {
+          goTo(i);
+          setSearchResult(`Match on page ${i}`);
+          return;
+        }
+      }
+      setSearchResult(
+        "No matching text. Scanned pages may lack searchable text.",
+      );
+    } catch {
+      if (currentDoc.current === doc)
+        setSearchResult("Could not search this PDF. Please try again.");
+    }
+  }
+  return (
+    <div className="pdf">
+      <div className="pdf-tools">
+        <div className="inline">
+          <button
+            className="icon"
+            aria-label="Previous page"
+            disabled={!doc || page === 1}
+            onClick={() => goTo(page - 1)}
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <span aria-label="Current PDF page">
+            {page} / {doc?.numPages || "–"}
+          </span>
+          <button
+            className="icon"
+            aria-label="Next page"
+            disabled={!doc || page === doc.numPages}
+            onClick={() => goTo(page + 1)}
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+        <select
+          aria-label="PDF zoom"
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+        >
+          {[0.75, 1, 1.25, 1.5].map((z) => (
+            <option key={z} value={z}>
+              {z * 100}%
+            </option>
+          ))}
+        </select>
+        {darkMode && (
+          <label className="checkbox-label pdf-colors">
+            <input
+              type="checkbox"
+              checked={originalColors}
+              disabled={preferenceSaving}
+              onChange={(e) => setOriginalColors(e.target.checked)}
+            />
+            Original page colors
+          </label>
+        )}
+        <a
+          href={url}
+          download="manuscript.pdf"
+          className="icon"
+          aria-label="Download manuscript"
+        >
+          <Download size={18} />
+        </a>
+      </div>
+      <form
+        className="pdf-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void search();
+        }}
+      >
+        <Search size={15} />
+        <input
+          aria-label="Search manuscript"
+          placeholder="Find text in manuscript"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <button type="submit">Find</button>
+        <small role="status">{searchResult}</small>
+      </form>
+      {annotations && <div ref={annotationControls} />}
+      <div
+        className={"pdf-pages" + (continuous ? " pdf-continuous" : "")}
+        ref={scroll}
+        aria-label="Manuscript pages"
+      >
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : !doc ? (
+          <p>Loading manuscript…</p>
+        ) : null}
+        {doc && !sizes.length && !error && <p>Preparing pages…</p>}
+        {doc &&
+          sizes.length > 0 &&
+          (continuous ? (
+            sizes.map((size, index) => (
+              <PdfPage
+                key={index + 1}
+                doc={doc}
+                page={index + 1}
+                size={size}
+                zoom={zoom}
+                darkMode={darkMode}
+                originalColors={originalColors}
+                root={scroll}
+                lazy
+                annotations={page === index + 1 ? annotations : undefined}
+                controls={annotationControls}
+                navigate={goTo}
+              />
+            ))
+          ) : (
+            <PdfPage
+              key="single"
+              doc={doc}
+              page={page}
+              size={sizes[page - 1]}
+              zoom={zoom}
+              darkMode={darkMode}
+              originalColors={originalColors}
+              root={scroll}
+              annotations={annotations}
+              controls={annotationControls}
+              navigate={goTo}
+            />
+          ))}
+      </div>
+    </div>
+  );
+}

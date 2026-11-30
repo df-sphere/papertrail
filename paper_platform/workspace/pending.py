@@ -57,7 +57,8 @@ def inbox(request, paper_id):
                     'title': thread['comments'][0]['body'][:240], 'body': latest['body'][:1000],
                     'actor': latest['actor'], 'recipient': latest['recipient'], 'status': 'open',
                     'created_at': latest['created_at'], 'branch': branch, 'branches': [],
-                    'origin_commit': thread['commit_id'], 'origin_branch': thread['branch']}
+                    'origin_commit': thread['commit_id'], 'origin_branch': thread['branch'],
+                    'anchor': thread.get('anchor')}
             item = conversations[key]
             item['branches'].append(branch)
             if branch == thread['branch']:

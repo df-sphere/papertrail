@@ -871,6 +871,20 @@ loses access. Preserve historical names/identities. Do not assume a Git author n
 alone proves which authenticated user or agent submitted a change.
 
 P08. Discussion anchors and evidence links
+2026-11-30: manuscript location part approved and implemented in0.21.0; verified live
+on gnr-1:8766. Text selection and rectangular areas retain original
+PDF/commit/page/coordinates; audited reattachment preserves history and open status.
+Unique text+context matches can follow changed PDFs in the viewer; ambiguous matches
+and changed-PDF area locations require review. Website/API/MCP and Pending links
+share original references; resolved markers follow paper preferences. Exact evidence
+claim links and a structured resulting-change field remain future work.
+Follow-up: shared numbers across pages, selected-discussion highlighting, explicit
+current-paper editing from history, and original/reattach controls only for uncertain
+locations. Separate three-page synthetic demo available through seed_annotation_demo.
+Further follow-up: page-specific anchored discussions; user approved separate
+collapsed general/uncertain groups. Hidden comments enable continuous reading;
+enabling them retains the scroll-selected page. Editor Cancel returns to Paper,
+with a visible discard confirmation for unsaved edits.
 Attach comments to paper revision plus section/page/text, experiment/run, tab or
 task. Keep original anchors after edits and show when a comment refers to old text.
 Link a manuscript claim/figure to an exact evidence revision; resolving a comment

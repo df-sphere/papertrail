@@ -27,6 +27,25 @@ class ConnectorTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_annotation_tool_pins_pdf_context_and_reattachment_version(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.request=Mock(return_value={'ok':True})
+        paper, thread, key = [str(uuid4()) for _ in range(3)]
+        anchor={'kind':'area','page':2,'rects':[{'x':.1,'y':.2,'width':.3,'height':.1}]}
+        async with Client(create_server(service),mode='legacy',read_timeout_seconds=15) as client:
+            result=await client.call_tool('papertrail_annotate',{'paper_id':paper,'branch':'master','commit_id':'exact-commit',
+                'anchor':anchor,'body':'Review figure','request_id':key})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with(f'papers/{paper}/discussions/','POST',{'branch':'master','commit_id':'exact-commit',
+                'command':{'type':'comment','target':{'kind':'paper','id':'paper'},'anchor':anchor,'body':'Review figure'}},key,None)
+            result=await client.call_tool('papertrail_annotate',{'paper_id':paper,'branch':'master','commit_id':'later',
+                'anchor':anchor,'thread_id':thread,'expected_version':'read-version','request_id':key})
+            self.assertFalse(result.is_error,result)
+            self.assertEqual(service.request.call_args.args[2]['command']['expected_version'],'read-version')
+            result=await client.call_tool('papertrail_annotate',{'paper_id':paper,'branch':'master','commit_id':'later',
+                'anchor':anchor,'thread_id':thread,'request_id':key})
+            self.assertTrue(result.is_error)
+
     async def test_personal_pending_rooms_and_reminders_forward_scoped_writes(self):
         service=Service('http://127.0.0.1:8766','synthetic-test-token')
         service.request=Mock(return_value={'ok':True})

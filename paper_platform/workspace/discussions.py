@@ -124,7 +124,11 @@ def read(archive, branch, commit=None):
     branch, record, reachable = context(archive, records, branch, commit)
     values = ensure_migrated(archive, records)
     from .upstream import discussion_status
+    from .anchors import for_revision
     threads = materialize(values, reachable)
+    for thread in threads.values():
+        if thread.get("anchor"):
+            thread["display_anchor"] = for_revision(thread, record, reachable)
     if not branch.startswith('review/'):
         threads = {tid:t for tid,t in threads.items() if t['target']['kind'] != 'review'}
     return {'paper_id': archive.paper_id, 'branch': branch, 'commit_id': record['id'],
@@ -199,12 +203,27 @@ def write(archive, branch, commit, command, actor, request_id):
             thread['comments'] = list(comments.values())
         now = timestamp()
         if kind == 'comment':
+            if 'anchor' in command and thread:
+                raise ArchiveError('Reply to the existing location; use reanchor to change its attachment.')
             if not thread:
                 thread = {'id': str(uuid4()), 'target': target_for(record, command.get('target')),
                           'commit_id': record['id'], 'branch': branch, 'resolved': False, 'comments': []}
+                if 'anchor' in command:
+                    from .anchors import location
+                    if thread['target']['kind'] != 'paper':
+                        raise ArchiveError('Passage and area locations belong to paper comments.')
+                    thread['anchor'] = location(command['anchor'], record)
             thread['comments'].append({'id': str(uuid4()), 'body': text_value(command.get('body')),
                 'actor': dict(actor), 'recipient': resolve_recipient(archive.paper_id, command.get('recipient')),
                 'created_at': now, 'commit_id': record['id'], 'branch': branch})
+        elif kind == 'reanchor' and thread:
+            from .anchors import location
+            if thread['target']['kind'] != 'paper' or not thread.get('anchor'):
+                raise ArchiveError('Choose a paper discussion with an existing location.')
+            if command.get('expected_version') != thread['version']:
+                raise Conflict('The discussion changed. Read its latest location and replies before reattaching.')
+            thread.setdefault('anchor_updates', []).append({'location': location(command.get('anchor'), record),
+                'actor': dict(actor), 'at': now})
         elif kind in ('resolve', 'delete') and thread:
             expected = command.get('expected_version')
             if expected is not None and expected != thread['version']:
@@ -248,6 +267,7 @@ def validate_export(bundle, records):
             raise ValueError('paper')
         by_id = {r['id']: r for r in records}
         seen, requests = set(), set()
+        anchor_origins, anchor_histories = {}, {}
         for seq, event in enumerate(bundle['events'], 1):
             if set(event) != {'id', 'paper_id', 'sequence', 'commit_id', 'branch', 'request_id', 'request_hash', 'created_at', 'legacy', 'thread', 'hash'}:
                 raise ValueError('fields')
@@ -279,6 +299,26 @@ def validate_export(bundle, records):
                 elif kind != 'tab': raise ValueError('target kind')
             elif origin.get('proposal', {}).get('id') != thread['target']['id']:
                 raise ValueError('review target')
+            if 'anchor' in thread:
+                from .anchors import validate_retained
+                if thread['target']['kind'] != 'paper' or thread['anchor']['commit_id'] != thread['commit_id']:
+                    raise ValueError('anchor origin')
+                validate_retained(thread['anchor'], by_id)
+                if thread['id'] in anchor_origins and anchor_origins[thread['id']] != thread['anchor']:
+                    raise ValueError('changed anchor origin')
+                anchor_origins[thread['id']] = thread['anchor']
+                updates = thread.get('anchor_updates', [])
+                if not isinstance(updates, list): raise ValueError('anchor updates')
+                previous = anchor_histories.get(thread['id'], [])
+                if updates[:len(previous)] != previous: raise ValueError('changed anchor history')
+                anchor_histories[thread['id']] = updates
+                for update in updates:
+                    if set(update) != {'location', 'actor', 'at'}: raise ValueError('anchor update fields')
+                    validate_retained(update['location'], by_id)
+                    text_value(update['actor']['id'], 100); text_value(update['actor']['label'], 300)
+                    if update['actor']['kind'] not in ('human', 'agent') or not parse_datetime(update['at']): raise ValueError('anchor attribution')
+            elif thread.get('anchor_updates') or thread['id'] in anchor_origins:
+                raise ValueError('missing anchor origin')
             if type(thread['resolved']) is not bool or not isinstance(thread['comments'], list):
                 raise ValueError('thread')
             comment_ids = set()

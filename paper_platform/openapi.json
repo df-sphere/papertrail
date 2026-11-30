@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.20.0",
-    "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority."
+    "version": "0.21.0",
+    "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically."
   },
   "servers": [
     {
@@ -141,6 +141,9 @@
                   "kind"
                 ],
                 "description": "Omit for General, including replies. All comments remain visible to all paper participants. Names are resolved by the server and retained in the comment database."
+              },
+              "anchor": {
+                "$ref": "#/components/schemas/CommentAnchorInput"
               }
             },
             "required": [
@@ -1925,6 +1928,157 @@
               "pdf_base64"
             ]
           }
+        ]
+      },
+      "CommentAnchorInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "text",
+              "area"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "rects": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ]
+            }
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind",
+          "page",
+          "rects"
+        ],
+        "additionalProperties": false,
+        "description": "One PDF page, normalized top-left coordinates. Area uses one rectangle and no text fields. Text requires quote and may include surrounding context. Source commit and PDF identity are assigned by the server; read the exact PDF before selecting positions."
+      },
+      "CommentAnchor": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "text",
+              "area"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "rects": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "width": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ]
+            }
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "suffix": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "commit_id": {
+            "type": "string"
+          },
+          "paper_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "page",
+          "rects",
+          "quote",
+          "prefix",
+          "suffix",
+          "commit_id",
+          "paper_version"
         ]
       }
     }
@@ -4580,7 +4734,7 @@
         }
       ],
       "get": {
-        "summary": "Read live database discussions attached to the selected commit or its ancestors. Query branch and optional commit. Resolved/deleted entries remain available for filtering and audit.",
+        "summary": "Read live database discussions attached to the selected commit or its ancestors. Query branch and optional commit. Resolved/deleted entries remain available for filtering and audit. Anchored threads include immutable anchor, anchor_updates and display_anchor selected from the requested revision ancestry. A changed PDF does not imply that its old coordinates remain valid. Website-only inferred unique text relocation is not a database reattachment; uncertain or area locations require review.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -4627,7 +4781,7 @@
         ]
       },
       "post": {
-        "summary": "Any paper participant may comment/reply/resolve on any branch including master; only root or a root agent granted deletions deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes.",
+        "summary": "Any paper participant may comment/reply/resolve on any branch including master; only root or a root agent granted deletions deletes. Supply commit_id of the version reviewed. Does not advance content heads. Resolve/delete may include expected_version to detect concurrent thread changes. New paper comments may include command.anchor. Replies cannot replace anchors. type=reanchor requires id, expected_version and anchor; preserves original location, appends authenticated location history, and does not resolve the discussion. Coordinate/quote validity is checked; actual PDF page/text discovery belongs to the client.",
         "responses": {
           "200": {
             "description": "Accepted result",

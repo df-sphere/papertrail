@@ -1470,3 +1470,73 @@ paper access. Room writes use Comments; reminders have their own per-agent grant
 Root agents need Users permission to inspect another participant's Pending list.
 Existing attenuated review-task credentials cannot write rooms or reminders.
 See openapi.json for routes, required revisions, recipients and pagination.
+
+
+### Comments on passages and page areas (0.21)
+
+On the Paper page, select text in the PDF and choose **Add comment on selected
+text** beside the highlight. **Comment on area** lets you drag a rectangle around
+a figure, table or equation. The area can also be moved with arrow keys and resized
+with Shift + arrows. Choose the recipient and post; the thread opens beside the
+paper and its numbered marker opens the conversation. General paper comments remain
+available. The saved Show comments / Show resolved comments preferences also control
+markers, and resolved conversations remain collapsible.
+
+Markers and discussion cards share the same numbers across pages. Clicking a paper
+marker scrolls to its highlighted discussion; clicking its discussion number or
+**Show on paper** opens the matching page and highlights the passage or area.
+Posting keeps the new discussion selected even when the saved comments preference
+is off. Manuscript controls wrap beside the discussion; historical views offer
+**Edit current paper**, which opens the latest content on that branch.
+
+The discussion lists anchored comments for the current PDF page. **General
+comments** and **Location needs review** remain accessible in separate groups,
+collapsed by default. Changing pages hides the other pages' discussions without
+deleting or resolving anything; numbers remain consistent across the paper.
+With **Show comments** off, scroll through consecutive pages using the mouse wheel,
+trackpad or scrollbar. Enabling comments keeps the page you reached and switches
+to its annotation view. Page arrows and text search also work in reading mode.
+
+The editor's **Cancel** returns to Paper, including while the source is loading.
+Unsaved edits open a centered confirmation: **Keep editing** retains the draft and
+**Discard draft** closes it. Cancellation remains disabled during commit submission.
+
+Locations retain their original commit, PDF fingerprint, page, selected quote,
+surrounding context and rectangles normalized to page dimensions. All members with
+Comments permission can annotate any accessible branch, including master and older
+revisions. Original locations are immutable. **Reattach** records a new location
+against the current viewed revision using an exact discussion version; it never
+resolves the conversation or advances a content branch. Earlier attachments remain
+in the discussion event history and existing discussion exports/backups. No database
+schema migration is needed for these optional event fields.
+
+For a changed PDF, the website searches for one unambiguous match of the normalized
+quote and surrounding context. Such relocation is a display aid, not a stored
+reattachment or evidence that a comment was addressed. Changed, repeated or missing
+passages show **Location needs review**. Area comments require reattachment after
+the PDF changes. **View original passage/area** opens the retained PDF and page.
+**View original** and **Reattach** appear only while the location needs review;
+exact or uniquely relocated comments just offer navigation to the current location.
+Attachments made on sibling branches are excluded from the current revision's
+location selection. Matching tolerates whitespace and Unicode ligature differences;
+it does not guess semantic equivalents. Selections are limited to one page, 100
+rectangles and 10,000 text characters; image-only pages support area comments.
+
+MCP's `papertrail_annotate` uses the same authenticated discussion endpoint. Read the
+selected commit and PDF artifact first, then pass `anchor` with kind `text` or
+`area`, a one-based page and normalized `{x,y,width,height}` rectangles measured
+from the page's top-left corner at its intrinsic rotation. Text anchors also carry
+`quote` and optionally `prefix`/`suffix`. The server supplies commit and PDF identity,
+validates structure/bounds and retains the authenticated author. It does not extract
+PDF text or discover page positions on the agent's behalf. Reattachment additionally
+requires `thread_id` and the current `expected_version`. Generic API callers use
+`command.type=reanchor`, `id`, `anchor` and `expected_version`. Keep the same request
+UUID for retries. Auto-relocated website positions are not authoritative persisted
+locations; inspect the retained PDF or explicitly reattach when acting through MCP.
+
+For the local preview, `manage.py seed_annotation_demo` adds **Paper comments —
+three-page demo** to the paper selector, with four sample comments across pages
+1, 2, 2 and 3. It requires the existing synthetic demo accounts, is disabled in
+production, and does not modify those accounts or their existing papers. Repeating
+the command preserves edits, comments, resolutions and removed example memberships.
+Choose the example on `master` and enable **Show comments** to try both directions.

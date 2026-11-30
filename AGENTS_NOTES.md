@@ -1,3 +1,53 @@
+CURRENT — 2026-11-30:0.21 page filtering/reading/Cancel live ongnr-1:8766.
+Discussion groups use current verified PDF page; approved collapsed general and
+unlocated groups remain accessible. PdfViewer/PdfPage/paperReading manage continuous
+pages when comments hidden, nearby canvas lifecycle and most-visible-page tracking.
+Toggling comments preserves current page; original annotation/zoom/search retained.
+Editor Cancel works during loading/compiling; commit submission still blocks it.
+Dirty drafts use native discard dialog; close sets Paper tab. Extraction/late fetch
+cleanup guarded.60 units/15 browser workflows pass; test-harness reload selection and
+delayed-route cleanup corrected. No new backend edits/dependencies for this follow-up.
+Live backup accounts-pre-anchors-20261130T192334Z.sqlite3; exact DB/47 files preserved.
+Assets index-DqaRKoS-.js/index-BcxerJPQ.css. Alice filter/highlight, root continuous
+scrolling, both Cancel checked live with no content/preference writes or errors.
+Demo unchanged:7e1fce5a-0cec-5db5-aea3-a295b6968957 master2eb1ddcb7f8b.
+Reports/helpers same paths below, latest screenshot anchors-page-comments.png.
+User-requested source milestone: Add anchored paper discussions and continuous
+reading, parent280e6fc. User files excluded; no push requested. Other preview stays stopped.
+
+PREVIOUS — 2026-11-30:0.21 comment-navigation follow-up live ongnr-1:8766.
+Header controls wrap; explicit Edit current paper available in historical views.
+Posts select new anchored discussions (even with saved visibility off); shared
+numbers span pages, selected cards are highlighted and scroll destinations separate.
+Exact/relocated locations hide original/reattach actions; uncertain ones show them.
+seed_annotation_demo adds isolated local synthetic paper7e1fce5a-0cec-5db5-aea3-
+a295b6968957, master, title Paper comments — three-page demo; four DB comments.
+Idempotent after content/comment edits and membership removal.10 backend,57 units,
+11 browser workflows pass. Assets index-CrI9ZOg0.js/index-Le-eg0sI.css live; backup
+accounts-pre-anchors-20261130T185237Z.sqlite3. All old rows/44 files preserved.
+Alice live navigation passes; root access/edit/assets pass, comments preference off
+so its navigation skipped and preference left untouched. Live check creates no
+comments/content. Reports and activation helpers same paths as below. No commit
+requested; baseline280e6fc. gnr-2 remains stopped. User files remain untouched.
+
+PREVIOUS — 2026-11-30:0.21 anchored comments complete and live ongnr-1:8766.
+Baseline280e6fc, source uncommitted. PdfViewer extraction and PdfAnnotations/
+AnchorComment/anchors modules support real text selection, floating action, area
+keyboard/pointer selection, normalized highlights, quote+context relocation and
+explicit reattachment. Original locations immutable; anchor_updates audited in DB
+events. display_anchor filters revision ancestry. Pending opens original page; paper
+visibility/resolved preferences govern highlights. MCP papertrail_annotate available.
+35 targeted backend,57 units,8 MCP,10 browser workflows pass. Broader editing suite
+terminated143 twice in compiler-isolation tests; normal Markdown/LaTeX compile-save
+paths pass separately. Full suite not claimed. No compiler code changes, dependencies
+or migration. Final build .runtime/anchors-dist index-TQNOHzxK.js/index-DG7i9WJO.css.
+Activated via activate_anchors.py; backup .runtime/preview/accounts-pre-anchors-
+20261130T182843Z.sqlite3. All old rows and44 common files preserved. Live Alice/root
+checks via verify_anchors_live.mjs pass, exact assets and heads unchanged; no live
+comment writes. Reports/screenshots test-results/anchors-* and live-anchors-*.
+Docs/log/PLAN/agent_pending updated. gnr-2 stays stopped. No commit requested;
+preserve user AGENTS.md/pending_paper.txt/run-meeting.sh. Ready for user testing.
+
 CURRENT — 2026-11-30:0.20 personal Pending and General complete, livegnr-1:8766.
 Paper-scoped rooms and Pending include owned-agent recipients, DB reminders,
 root plus explicitly authorized root agents managing collaborators. Root list

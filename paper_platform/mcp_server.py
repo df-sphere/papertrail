@@ -164,7 +164,7 @@ def create_server(service):
                 raise ToolError(str(error)) from None
         return wrapped
 
-    server = MCPServer('Papertrail', version='0.20.0', instructions=GUIDE)
+    server = MCPServer('Papertrail', version='0.21.0', instructions=GUIDE)
 
     @server.tool()
     @checked
@@ -267,6 +267,33 @@ def create_server(service):
     @server.resource('papertrail://workflow')
     def workflow() -> str:
         return GUIDE
+
+    @server.tool()
+    @checked
+    def papertrail_annotate(paper_id: str, branch: str, commit_id: str, anchor: dict,
+                            request_id: str, body: str = '', recipient: dict | None = None,
+                            thread_id: str | None = None, expected_version: str | None = None,
+                            approval_id: str | None = None) -> dict[str, Any]:
+        """Comment on an exact manuscript passage/area, or explicitly reattach an existing discussion.
+        Read that commit's PDF first through the artifact API. anchor contains kind=text|area,
+        one-based page and rects [{x,y,width,height}] normalized 0..1 from the page's top left.
+        Text also requires quote; prefix/suffix preserve surrounding context. Area uses one rectangle.
+        Server binds the location to the reviewed commit/PDF. For reattachment supply thread_id
+        and expected_version from discussions; original location is retained and resolution unchanged.
+        All participants may annotate master within Comments grants. No content commit is created.
+        """
+        if thread_id:
+            if not expected_version:
+                raise ValueError('Reattachment requires the current discussion expected_version.')
+            command = {'type': 'reanchor', 'id': str(UUID(thread_id)), 'anchor': anchor, 'expected_version': expected_version}
+        else:
+            if not body.strip():
+                raise ValueError('Provide a comment for the selected passage or area.')
+            command = {'type': 'comment', 'target': {'kind': 'paper', 'id': 'paper'}, 'anchor': anchor, 'body': body}
+            if recipient is not None:
+                command['recipient'] = recipient
+        return service.request(f'papers/{UUID(paper_id)}/discussions/', 'POST',
+            {'branch': branch, 'commit_id': commit_id, 'command': command}, request_id, approval_id)
 
     @server.tool()
     @checked
