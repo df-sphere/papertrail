@@ -1,5 +1,14 @@
 # Application versions
 
+0.21.1 — 2026-11-30, live ongnr-1:8766: General-recipient discussions appear in
+every paper participant's Pending until resolved, with a General comments filter.
+Reopening restores them; mixed replies and inherited branches count once. API/MCP
+filter, general flag, permission checks and pagination covered.36 backend,60 frontend
+units,8 MCP and9 browser workflows pass. Live Alice/root verify shared requests,
+distinct personal totals, unchanged content/preferences. All DB values/47 files
+retained; no migration. User-requested source milestone: Add shared General comments
+to Pending. Parente5e9a15; no source push requested.
+
 0.21.0 source milestone — 2026-11-30, requested by the user.
 Title: Add anchored paper discussions and continuous reading. Parent280e6fc.
 Includes the completed0.21 feature and follow-ups below, editor Cancel fixes,

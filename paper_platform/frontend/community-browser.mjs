@@ -12,6 +12,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:net";
 import { chromium } from "playwright";
+import { generalPendingChecks } from "./general-pending-browser.mjs";
 
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const runtime = mkdtempSync(resolve(tmpdir(), "paper-community-browser-"));
@@ -272,6 +273,22 @@ try {
       );
     },
   );
+  await generalPendingChecks({
+    page,
+    nav,
+    api,
+    browser,
+    context,
+    base,
+    fixture,
+    pid,
+    room,
+    before,
+    output,
+    check,
+    until,
+    errors,
+  });
   await check("rooms stay scoped when switching papers", async () => {
     await page.locator("#paper-switch").selectOption(fixture.paper_ids[1]);
     await nav("General").click();

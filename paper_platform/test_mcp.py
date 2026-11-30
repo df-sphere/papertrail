@@ -54,6 +54,9 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             result=await client.call_tool('papertrail_pending',{'paper_id':paper})
             self.assertFalse(result.is_error,result)
             service.request.assert_called_with(f'papers/{paper}/pending/?kind=&offset=0')
+            result=await client.call_tool('papertrail_pending',{'paper_id':paper,'kind':'general_comment','offset':50})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with(f'papers/{paper}/pending/?kind=general_comment&offset=50')
             result=await client.call_tool('papertrail_room_write',{'paper_id':paper,'room_id':room,'thread_id':thread,
                 'body':{'action':'reply','body':'Hello'},'request_id':key})
             self.assertFalse(result.is_error,result)

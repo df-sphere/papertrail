@@ -75,6 +75,7 @@ class PersonalPendingTests(StagingTestBase):
         self.post(path+row['id']+'/',{'action':'resolve','resolved':True,'expected_revision':1},status=409)
         self.post(path+row['id']+'/',{'action':'resolve','resolved':True,'expected_revision':2},self.bob_client,status=200)
         self.assertEqual(self.inbox()['counts']['comment'],0)
+        self.assertEqual(self.inbox(self.bob_client)['counts']['general_comment'],0)
         self.post(path+row['id']+'/',{'action':'resolve','resolved':False,'expected_revision':3},status=200)
         self.assertEqual(self.inbox()['counts']['comment'],1)
         self.assertEqual(self.archive.export(),before)
@@ -104,7 +105,8 @@ class PersonalPendingTests(StagingTestBase):
         row=self.post(path,body,key=key)
         self.assertEqual(self.post(path,body,key=key),row)
         self.assertEqual(RoomThread.objects.count(),1)
-        self.assertEqual(self.inbox()['counts']['comment'],0)
+        self.assertEqual(self.inbox()['counts']['comment'],1)
+        self.assertEqual(self.inbox(self.bob_client)['counts']['general_comment'],1)
         other=self.post('rooms/',{'title':'Other room'})
         self.assertEqual(self.other.get(self.base+'rooms/'+other['id']+'/threads/?before='+row['id']).status_code,404)
         for n in range(51):
@@ -126,6 +128,100 @@ class PersonalPendingTests(StagingTestBase):
             'command':{'type':'resolve','id':tid,'resolved':True}},status=200)
         self.assertEqual(self.inbox()['counts']['comment'],0)
         self.assertEqual(self.inbox(self.bob_client)['counts']['comment'],0)
+
+    def test_general_paper_and_experiment_comments_reach_every_member_and_deduplicate(self):
+        updated = self.post('changes/', {'branch': 'master', 'expected_head': self.first['id'],
+            'note': 'Example experiment', 'command': {'type': 'experiment', 'title': 'Measurements', 'question': 'Repeatable?'}},
+            self.client, status=200)
+        experiment = next(iter(updated['state']['experiments']))
+        shared = []
+        for target in ({'kind':'paper','id':'paper'}, {'kind':'experiment','id':experiment}):
+            row = self.post('discussions/', {'branch':'master','commit_id':updated['id'],
+                'command':{'type':'comment','body':'Everyone please review','target':target,'recipient':{'kind':'general'}}},
+                self.bob_client, status=200)
+            shared.append(row['event']['thread']['id'])
+        personal = self.post('discussions/', {'branch':'master','commit_id':updated['id'],
+            'command':{'type':'comment','body':'Only Alice has this assignment','recipient':{'kind':'user','id':f'human:{self.alice.pk}'}}},
+            self.client, status=200)['event']['thread']['id']
+        self.post('branches/', {'name':'alice/general','from_branch':'master','base_commit':updated['id'],
+            'expected_head':updated['id'],'note':'Inherited comments'})
+        before = self.archive.export()
+        Membership.objects.filter(paper_id=self.pid,user=self.bob).update(role='reviewer')
+        for client in (self.client, self.other, self.bob_client, self.writer_client):
+            listed = self.inbox(client, '?kind=general_comment')
+            self.assertEqual({i['thread_id'] for i in listed['items']}, set(shared))
+            self.assertEqual(listed['total'], 2)
+            self.assertTrue(all(i['general'] for i in listed['items']))
+            self.assertTrue(all(set(i['branches']) == {'master','alice/general'} for i in listed['items']))
+            self.assertEqual(listed['counts']['general_comment'], 2)
+            expected = 3 if client in (self.other, self.writer_client) else 2
+            self.assertEqual(listed['pending_count'], expected)
+        mine = self.inbox(query='?kind=comment')
+        self.assertEqual({i['thread_id'] for i in mine['items']}, set(shared + [personal]))
+        viewed = self.inbox(self.client, f'?kind=general_comment&user_id={self.bob.pk}')
+        self.assertEqual(viewed['total'], 2)
+        other_id = str(uuid4()); self.seed_paper(self.root, other_id, 'Unrelated')
+        self.assertEqual(self.client.get(f'/api/papers/{other_id}/pending/?kind=general_comment').json()['items'], [])
+        self.assertEqual(self.other.get(f'/api/papers/{other_id}/pending/?kind=general_comment').status_code, 404)
+        self.assertEqual(self.archive.export(), before)
+
+    def test_general_resolution_reopening_deletion_and_mixed_replies(self):
+        row = self.post('discussions/', {'branch':'master','commit_id':self.first['id'],
+            'command':{'type':'comment','body':'Alice first','recipient':{'kind':'user','id':f'human:{self.alice.pk}'}}},
+            self.client, status=200)['event']['thread']
+        tid = row['id']
+        self.assertEqual(self.inbox(self.bob_client)['counts']['comment'], 0)
+        self.post('discussions/', {'branch':'master','commit_id':self.first['id'],
+            'command':{'type':'comment','thread_id':tid,'body':'Everyone should review this too','recipient':{'kind':'general'}}},
+            status=200)
+        self.post('discussions/', {'branch':'master','commit_id':self.first['id'],
+            'command':{'type':'comment','thread_id':tid,'body':'Agent follow-up','recipient':{'kind':'agent','id':f'agent:{self.writer.pk}'}}},
+            self.client, status=200)
+        before = self.archive.export()
+        for resolved in (False, True, False):
+            if resolved or self.inbox()['counts']['comment'] == 0:
+                self.post('discussions/', {'branch':'master','commit_id':self.first['id'],
+                    'command':{'type':'resolve','id':tid,'resolved':resolved}}, self.bob_client, status=200)
+            for client in (self.client, self.other, self.bob_client, self.writer_client):
+                listed = self.inbox(client, '?kind=general_comment')
+                self.assertEqual(listed['total'], 0 if resolved else 1)
+                self.assertEqual(listed['pending_count'], listed['total'])
+        self.post('discussions/', {'branch':'master','commit_id':self.first['id'],
+            'command':{'type':'delete','kind':'comment','id':tid,'reason':'Test retained deletion'}}, self.client, status=200)
+        for client in (self.client, self.other, self.bob_client):
+            self.assertEqual(self.inbox(client)['pending_count'], 0)
+        self.assertEqual(self.archive.export(), before)
+
+    def test_general_room_lifecycle_permission_and_pagination(self):
+        room = self.post('rooms/', {'title':'Everyone'})
+        path = 'rooms/'+room['id']+'/threads/'
+        row = self.post(path, {'body':'General room request'})
+        before = self.archive.export()
+        for client in (self.client, self.other, self.bob_client, self.writer_client):
+            item = self.inbox(client, '?kind=general_comment')['items'][0]
+            self.assertEqual(item['source'], 'room'); self.assertTrue(item['general'])
+        self.writer.permissions={'comments':'disabled'}; self.writer.save()
+        self.assertEqual(self.inbox(self.writer_client, '?kind=general_comment')['items'], [])
+        self.writer.permissions={}; self.writer.save()
+        for revision, resolved in ((1, True), (2, False)):
+            self.post(path+row['id']+'/', {'action':'resolve','resolved':resolved,'expected_revision':revision},
+                self.bob_client, status=200)
+            for client in (self.client, self.other, self.bob_client):
+                self.assertEqual(self.inbox(client, '?kind=general_comment')['total'], 0 if resolved else 1)
+        # General filtering happens before pagination; reminders never consume its page.
+        Reminder.objects.create(paper_id=self.pid,owner=self.alice,title='Personal item',actor={})
+        template = RoomThread.objects.get(pk=row['id'])
+        RoomThread.objects.bulk_create([RoomThread(room_id=room['id'],comments=template.comments) for _ in range(51)])
+        first = self.inbox(query='?kind=general_comment'); second = self.inbox(query='?kind=general_comment&offset=50')
+        self.assertEqual(first['total'], 52); self.assertEqual(len(second['items']), 2)
+        self.assertEqual(first['pending_count'], 53)
+        self.assertEqual(first['counts']['comment'], 52)
+        self.assertEqual(first['counts']['general_comment'], 52)
+        self.assertEqual(len({i['id'] for i in first['items']+second['items']}), 52)
+        self.assertEqual(self.other.get(self.base+'pending/?kind=invalid').status_code,400)
+        Membership.objects.filter(paper_id=self.pid,user=self.bob).delete()
+        self.assertEqual(self.bob_client.get(self.base+'pending/?kind=general_comment').status_code,404)
+        self.assertEqual(self.archive.export(), before)
 
     def test_only_ready_drafts_enter_approvers_list(self):
         row=self.create()

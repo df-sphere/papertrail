@@ -1,5 +1,31 @@
 # Paper platform plan
 
+## 2026-11-30 — Requested source milestone — 0.21.1
+
+Purpose: record the completed General Pending change requested by the user.
+
+- [x] Review source scope and retained passing tests/live checks.
+- [x] Include implementation, tests and documentation in the requested commit.
+
+Title: Add shared General comments to Pending. Parente5e9a15.
+User instruction/scratch files excluded; no source push requested.
+
+## 2026-11-30 — General comments in Pending — 0.21.1 complete
+
+Purpose: show unresolved To: General discussions to all paper participants, with
+a General comments filter. Resolution removes them; reopening restores them.
+
+- [x] Inspect existing recipient matching, permissions, branch deduplication and filters.
+- [x] Extend Pending aggregation, filter/counts and shared website/API/MCP descriptions.
+- [x] Test paper/experiment/room comments, mixed recipients, permissions and lifecycle.
+- [x] Activate the tested preview with existing data preserved; update documentation.
+
+36 backend tests,60 frontend units,8 MCP and9 browser workflows pass. Live Alice/root
+see the same5 General requests in the first demo; personal totals remain distinct.
+All old DB values/47 common files and preferences retained. No schema migration or
+source commit. Backup accounts-pre-general-pending-20261130T195144Z.sqlite3.
+
+
 ## 2026-11-30 — Requested source milestone — 0.21.0
 
 Purpose: record the approved anchored discussions and continuous reading implementation.

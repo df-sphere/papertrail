@@ -645,6 +645,12 @@ and build pass; desktop/mobile and live verification preserve paper history.
   without blindly inverting scientific figure colors.
 
 R14. Personal inbox and shared paper conversations
+2026-11-30 follow-up implemented/live in0.21.1: unresolved To: General comments also enter
+every paper participant's Pending, including the author, with a General comments
+filter. Applies to content discussions and General rooms, including General replies.
+Resolution removes the shared item for everyone; reopening restores it. Preserve
+deduplication across inherited branches and count each conversation once. This
+supersedes the original directed-only Pending rule below for General recipients.
 2026-11-30 approved and implemented in0.20.0; verified live ongnr-1:8766.
 - Pending is per paper across its branches. Include unresolved comments addressed
   explicitly to the user or their owned agents, ready draft approvals, relevant

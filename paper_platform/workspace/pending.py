@@ -8,14 +8,20 @@ from .auth import AttributedActor
 from .agent_permissions import require, level
 from .branch_policy import can_edit_branch
 from .community import response, selected_user, reminder_json
+from .comments import GENERAL
 from .discussions import ensure_migrated, materialize
 from .models import AgentApproval, Agent, Membership, PaperUpstream, Reminder, RoomThread, StagingProposal
 from .views import access
 from . import staging
 
 
+def general_comment(comment):
+    return comment.get('recipient', GENERAL).get('kind') == 'general'
+
+
 def addressed(comments, identities):
-    return [comment for comment in comments if comment.get('recipient', {}).get('id') in identities]
+    return [comment for comment in comments
+            if general_comment(comment) or comment.get('recipient', {}).get('id') in identities]
 
 
 def participant_actor(user, membership, registration):
@@ -56,6 +62,7 @@ def inbox(request, paper_id):
                     'kind': 'comment', 'source': 'paper', 'thread_id': thread['id'], 'target': thread['target'],
                     'title': thread['comments'][0]['body'][:240], 'body': latest['body'][:1000],
                     'actor': latest['actor'], 'recipient': latest['recipient'], 'status': 'open',
+                    'general': any(general_comment(comment) for comment in mentions),
                     'created_at': latest['created_at'], 'branch': branch, 'branches': [],
                     'origin_commit': thread['commit_id'], 'origin_branch': thread['branch'],
                     'anchor': thread.get('anchor')}
@@ -73,6 +80,7 @@ def inbox(request, paper_id):
                 'room_id': str(thread.room_id), 'room_title': thread.room.title, 'thread_id': str(thread.pk),
                 'title': thread.comments[0]['body'][:240], 'body': latest['body'][:1000],
                 'actor': latest['actor'], 'recipient': latest['recipient'], 'status': 'open',
+                'general': any(general_comment(comment) for comment in mentions),
                 'created_at': latest['created_at']})
     rows = StagingProposal.objects.filter(paper_id=paper_id, status__in=staging.OPEN).filter(
         Q(owner=user) | Q(actor__owner_id=str(user.pk))).defer('state', 'merge_paper', 'resolutions', 'runs')
@@ -108,10 +116,15 @@ def inbox(request, paper_id):
                 items.append({'kind': 'reminder', **reminder_json(row, request.user), 'id': 'reminder:' + str(row.pk), 'reminder_id': str(row.pk)})
     counts = {kind: sum(item['kind'] == kind and item.get('status') != 'done' for item in items)
               for kind in ('comment', 'draft', 'merge', 'reminder', 'approval')}
+    # General comments are a subset of comments, not additional pending actions.
+    pending_count = sum(counts.values())
+    counts['general_comment'] = sum(item['kind'] == 'comment' and item['general'] for item in items)
     kind = request.query_params.get('kind', '')
     if kind and kind not in counts:
-        raise ArchiveError('Choose comments, draft approvals, merge reviews or reminders.')
-    if kind:
+        raise ArchiveError('Choose comments, general comments, draft approvals, merge reviews, agent approvals or reminders.')
+    if kind == 'general_comment':
+        items = [item for item in items if item['kind'] == 'comment' and item['general']]
+    elif kind:
         items = [item for item in items if item['kind'] == kind]
     items.sort(key=lambda item: (item['created_at'], item['id']), reverse=True)
     try:
@@ -126,4 +139,4 @@ def inbox(request, paper_id):
         'user': {'id': str(user.pk), 'username': user.username}, 'can_choose_user': can_choose,
         'users': [{'id': str(row.user_id), 'username': row.user.username} for row in members] if can_choose else [],
         'items': items[offset:offset + 50], 'total': len(items), 'next_offset': offset + 50 if len(items) > offset + 50 else None,
-        'counts': counts, 'pending_count': sum(counts.values())})
+        'counts': counts, 'pending_count': pending_count})

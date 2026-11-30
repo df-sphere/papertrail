@@ -17,6 +17,7 @@ export type PendingItem = {
   body?: string;
   actor?: CommentActor;
   recipient?: Recipient;
+  general?: boolean;
   status: string;
   created_at: string;
   branch?: string;
@@ -51,7 +52,8 @@ type Inbox = {
   pending_count: number;
 };
 const names = {
-  comment: "Comments for you",
+  comment: "All comments",
+  general_comment: "General comments",
   draft: "Draft approvals",
   merge: "Merge reviews",
   reminder: "Reminders",
@@ -163,8 +165,8 @@ export function Pending({
         <div>
           <h2>Pending</h2>
           <p>
-            Your comments, review requests and reminders across this paper’s
-            branches, including requests to your agents.
+            Comments addressed to you, your agents or General, plus your review
+            requests and reminders across this paper’s branches.
           </p>
         </div>
         <button
@@ -175,6 +177,12 @@ export function Pending({
           Refresh Pending
         </button>
       </div>
+      {kind === "general_comment" && (
+        <p className="muted">
+          Comments addressed to General stay pending for everyone in this paper
+          until the discussion is resolved.
+        </p>
+      )}
       <div className="action-filters">
         {data?.can_choose_user && (
           <label>
@@ -263,14 +271,21 @@ export function Pending({
           </div>
           {!data.items.length && !editing && !loading && !error && (
             <p className="empty">
-              No actions in this view. General comments appear here only when
-              addressed to you or one of your agents.
+              {kind === "general_comment"
+                ? "No unresolved General comments in this paper."
+                : "No pending actions in this view."}
             </p>
           )}
           {data.items.map((item) => (
             <article className="card action-item" key={item.id}>
               <div className="section-heading">
-                <span className="eyebrow">{names[item.kind]}</span>
+                <span className="eyebrow">
+                  {item.kind === "comment"
+                    ? item.general
+                      ? "General comment"
+                      : "Comment for you"
+                    : names[item.kind]}
+                </span>
                 <span className="tag">
                   {item.stale
                     ? "Needs update"
@@ -289,6 +304,12 @@ export function Pending({
                   </p>
                   {item.body !== item.title && (
                     <p className="comment-body">{item.body}</p>
+                  )}
+                  {item.general && (
+                    <p className="muted">
+                      Includes a comment to General; pending for all paper
+                      participants.
+                    </p>
                   )}
                   {!!item.branches && item.branches.length > 1 && (
                     <small>

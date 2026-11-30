@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.21.0",
+    "version": "0.21.1",
     "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically."
   },
   "servers": [
@@ -6242,7 +6242,7 @@
     },
     "/papers/{paper_id}/pending/": {
       "get": {
-        "summary": "Read own Pending across all branches, including owned-agent recipients, ready draft approvals, open merge reviews, paper-scoped agent approvals and personal reminders. user_id selects another paper participant only for root with users permission; kind=comment|draft|merge|reminder|approval; include_done=1; offset pagination returns 50 items, counts and next_offset.",
+        "summary": "Read own Pending across all branches, including owned-agent recipients, ready draft approvals, open merge reviews, paper-scoped agent approvals and personal reminders. user_id selects another paper participant only for root with users permission; kind=comment|general_comment|draft|merge|reminder|approval; kind=general_comment selects unresolved conversations containing a General recipient, visible to every paper participant until resolved and restored when reopened. kind=comment includes both personal and General comments; counts.general_comment is a subset of counts.comment, counted once in pending_count. include_done=1; offset pagination returns 50 items, counts and next_offset.",
         "responses": {
           "200": {
             "description": "Accepted result",
@@ -6595,7 +6595,7 @@
         }
       },
       "post": {
-        "summary": "Start a conversation. General by default; addressed users and agent owners see unresolved conversations in Pending.",
+        "summary": "Start a conversation. General by default; all paper participants see General conversations in Pending until resolved. Explicit user/agent recipients reach that user or agent owner.",
         "responses": {
           "200": {
             "description": "Accepted result",

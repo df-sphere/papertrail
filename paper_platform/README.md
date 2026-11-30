@@ -1435,10 +1435,13 @@ Standard user role. Only root and root-owned agents explicitly granted Collabora
 may add collaborators. Other users continue managing their own agents.
 
 Select a paper, then **Pending** for requests across all its branches: unresolved
-comments addressed to you or your owned agents, ready drafts you can approve,
+comments addressed to you, your owned agents or **General**, ready drafts you can approve,
 merge reviews you proposed or whose destination you own, paper-scoped agent action
-approvals, and personal reminders. General unaddressed comments remain in their
-original discussions. An inherited conversation is listed once; resolution removes
+approvals, and personal reminders. **To: General** comments appear for every
+participant in that paper, including the author. Use **Action type → General
+comments** (or its count button) to show only shared requests. **All comments**
+includes both shared and personally addressed discussions. An inherited conversation
+is listed once; resolution removes
 it until reopened. Links open its retained paper revision, experiment/tab, room or
 review. Merely viewing or replying does not resolve it. Root can select another
 paper participant; this permits inspection, not editing their reminders or approving
@@ -1451,8 +1454,11 @@ runner. Old branch-committed tasks remain under History → Tasks in this commit
 **General** contains rooms for the selected paper. Every participant, including
 reviewers and agents with Comments permission, can create a room, start conversations,
 reply, resolve and reopen. All messages remain visible to all paper participants;
-a recipient adds an unresolved conversation to that user's or agent owner's Pending
-list. Resolved conversations collapse and can be expanded. Rooms do not depend on
+an explicit user or agent recipient adds an unresolved conversation to that user's
+or agent owner's Pending list, while General reaches all participants. This applies
+to replies too: a conversation containing both directed and General comments is
+shared until resolved and appears only once. Reopening restores it. Resolved
+conversations collapse and can be expanded. Rooms do not depend on
 the selected content branch or revision.
 
 Migration0016 adds Reminder, GeneralRoom, RoomThread and CollaborationEvent tables.
@@ -1470,6 +1476,13 @@ paper access. Room writes use Comments; reminders have their own per-agent grant
 Root agents need Users permission to inspect another participant's Pending list.
 Existing attenuated review-task credentials cannot write rooms or reminders.
 See openapi.json for routes, required revisions, recipients and pagination.
+
+The website and `papertrail_pending` accept `kind=general_comment`. Returned comment
+items carry `general: true` when their conversation includes a General recipient.
+`counts.general_comment` is a subset of `counts.comment`; `pending_count` counts each
+conversation only once. Filtering precedes pagination. Existing unresolved General
+comments are included automatically without rewriting events or content commits.
+Paper membership and agent Comments permission still limit access.
 
 
 ### Comments on passages and page areas (0.21)

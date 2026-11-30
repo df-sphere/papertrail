@@ -1,3 +1,61 @@
+2026-11-30 — Requested source milestone — 0.21.1
+User requests committing General Pending. Title: Add shared General comments to
+Pending. Parente5e9a15. Scope includes aggregation/filter/count semantics, website,
+MCP/OpenAPI, lifecycle/permission/pagination tests and documentation. Existing36
+backend/60 frontend/8 MCP/9 browser and live Alice/root checks passed; source diff
+check clean. No implementation changes since validation. User AGENTS.md changes,
+pending_paper.txt, run-meeting.sh and ignored runtime data remain excluded. No push
+requested; local preview remains live ongnr-1:8766.
+
+2026-11-30 — General Pending completed and live — 0.21.1
+To: General comments now enter every authorized paper participant's Pending,
+including their author. Applies to open content discussions and General rooms;
+General replies make mixed-recipient conversations shared. Resolution removes
+them for everyone; reopening restores them. Deleted discussions stay excluded.
+General comments filter/count button maps to kind=general_comment; comment items
+retain kind=comment and add general:true. All comments includes personal and shared
+requests. General count is a subset and does not inflate pending_count. Filtering
+precedes pagination; branch deduplication, membership, root selection and agent
+Comments restrictions retained. Existing comments need no migration or rewrite.
+MCP docs/protocol coverage, generated OpenAPI, README and requirements updated.
+Validation:36 backend tests (3 new comprehensive General Pending cases),60 frontend
+units,8 MCP checks and9 community browser workflows pass. Tests include paper and
+experiment targets, authors/readers/agents/reviewer, mixed recipients, resolution/
+reopening/deletion, inherited branches, scope, root views, pagination and no content
+head changes. Two-account browser test posts a room request, filters it for both,
+resolves as the second user, verifies removal, and reopens/restores it. Build/type/
+diff checks pass; screenshot pending-general-comments.png inspected.
+Activated gnr-1:8766 only. Backup .runtime/preview/accounts-pre-general-pending-
+20261130T195144Z.sqlite3; previous index general-pending-index-before-20261130T195144Z.
+html. Exact DB values and47 common files preserved. Assets index-Btq-EOUy.js and
+index-BcxerJPQ.css. Read-only live Alice/root check sees same5 General requests,
+personal totals13/11, matching assets, unchanged heads/preferences and no browser
+errors. Reports test-results/community-browser-summary.json, live-general-pending-
+preservation.json and live-general-pending-login-ice-gnr-1.pace.gatech.edu.json.
+Helpers .runtime/activate_general_pending.py and verify_general_pending.mjs.
+No source commit requested; baselinee5e9a15. Preserve AGENTS.md/pending_paper.txt/
+run-meeting.sh. Other preview stays stopped.
+
+2026-11-30 — General Pending implementation requested — 0.21.1 in progress
+User asks To: General comments to enter all participants' Pending, with a General
+comments filter; explicitly confirms removal when resolved. Re-read instructions,
+references and current aggregation/tests. Plan includes paper/experiment/tab and
+General room discussions, preserving personal assignments, scope, permissions,
+branch deduplication and single-count totals. General replies also make their open
+conversation shared; resolving removes it for everyone and reopening restores it.
+Implementing query-time visibility/filter changes without rewriting stored events
+or adding content commits. Tests and backed-up preview activation pending.
+Source baselinee5e9a15; no source commit requested. Preserve user instruction/files.
+
+2026-11-30 — Check whether General recipients enter everyone's Pending — 0.21.0
+Inspected pending.addressed/inbox, recipient schema and Pending tests/docs at source
+e5e9a15. Current Pending includes only comments addressed to the selected human or
+their owned agents. General recipients have no identity ID and therefore do not
+enter anyone's Pending, for both content discussions and General rooms. Resolved
+threads are already excluded. Broadcasting To General to all authorized paper
+participants until resolution is not implemented. No application changes or tests
+needed for this inspection; no further source commit requested.
+
 2026-11-30 — Requested source milestone — 0.21.0
 User requests committing the completed anchored discussions and reading changes.
 Title: Add anchored paper discussions and continuous reading. Parent280e6fc.

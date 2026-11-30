@@ -1,4 +1,21 @@
-CURRENT — 2026-11-30:0.21 page filtering/reading/Cancel live ongnr-1:8766.
+CURRENT — 2026-11-30:0.21.1 General Pending live ongnr-1:8766.
+pending.addressed includes To: General (including default/legacy) for every member;
+closed/deleted conversations excluded. General replies make mixed conversations
+shared. kind=general_comment filters general:true comment items; counts.general_comment
+is a subset of comments, pending_count excludes overlap. Branch dedup, selected-user
+permissions, Comments grants and pagination unchanged. UI Action type/count button
+uses General comments; All comments includes personal/shared. API/MCP docs updated.
+36 backend/60 frontend units/8 MCP/9 browser workflows pass; live Alice/root share
+same5 requests in first demo, personal totals13/11. Heads/preferences unchanged;
+no browser errors. Backup accounts-pre-general-pending-20261130T195144Z.sqlite3,
+DB/47 files preserved. Assets index-Btq-EOUy.js/index-BcxerJPQ.css; stage .runtime/
+general-pending-dist. Helpers activate_general_pending.py/verify_general_pending.mjs;
+reports live-general-pending-* and community-browser-summary.json; screenshot
+pending-general-comments.png. No migrations/new dependencies. User-requested source
+milestone: Add shared General comments to Pending, parente5e9a15. No push requested.
+User files excluded; other preview stays stopped.
+
+PREVIOUS — 2026-11-30:0.21 page filtering/reading/Cancel live ongnr-1:8766.
 Discussion groups use current verified PDF page; approved collapsed general and
 unlocated groups remain accessible. PdfViewer/PdfPage/paperReading manage continuous
 pages when comments hidden, nearby canvas lifecycle and most-visible-page tracking.

@@ -298,7 +298,15 @@ def create_server(service):
     @server.tool()
     @checked
     def papertrail_pending(paper_id: str, kind: str = '', offset: int = 0, user_id: str | None = None) -> dict[str, Any]:
-        """Read this paper's personal actions, including owned-agent requests. Only authorized root can select another user."""
+        """Read personal actions and shared General comments for this paper.
+
+        kind=general_comment filters unresolved conversations containing a comment
+        to General; these appear for every paper participant, including the author.
+        kind=comment includes both General and comments to you or your agents.
+        Resolved discussions disappear until reopened. General counts are a subset
+        of comment counts and are counted only once in pending_count.
+        Only authorized root can select another user.
+        """
         query = {'kind': kind, 'offset': offset}
         if user_id is not None:
             query['user_id'] = user_id
