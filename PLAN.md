@@ -1,5 +1,30 @@
 # Paper platform plan
 
+## 2026-11-30 — Requested source milestone — 0.20.0
+
+Purpose: record the user-approved Pending and General implementation.
+
+- [x] Review source scope and retained test results.
+- [x] Include implementation, migration, tests and documentation in the requested commit.
+
+Title: Add personal Pending lists and shared paper rooms. Parent31f0d1e.
+User instruction/scratch files excluded; no source push requested.
+
+## 2026-11-30 — Personal Pending, account roles and General rooms — 0.20.0 complete
+
+Purpose: show account authority, make action lists personal and add shared conversations.
+User approved per-paper scope, owned-agent requests, DB reminders and root agent delegation.
+
+- [x] Inspect account/membership, discussion, task and staging models.
+- [x] Prepare root/standard account labels and restrict collaborator changes to root;11 backend/6 browser checks pass; live role/form checks pass.
+- [x] Confirmed: rooms and Pending per paper; include owned agents; DB reminders; root plus explicitly authorized root agents manage collaborators.
+- [x] Implement personal Pending comments, review requests and reminders with root user selection.
+- [x] Add shared General rooms and authenticated human/agent APIs.
+- [x] Add permission, persistence, concurrency and UI regressions; activate verified preview.
+
+69 backend,54 frontend unit,7 MCP,7 new browser workflows pass. Live Alice/root
+checks and data preservation pass ongnr-1:8766; migration0016. Included in the requested source milestone.
+
 ## 2026-11-30 — Requested application source milestone — 0.19.0
 
 Purpose: record the approved merge and draft workflow implementation.

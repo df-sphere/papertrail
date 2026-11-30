@@ -1023,7 +1023,7 @@ main {
   overflow-wrap: anywhere;
 }
 .comment-recipient {
-  color: var(--muted);
+  color: var(--muted, #64766e);
   overflow-wrap: anywhere;
 }
 .comment + .comment {
@@ -3031,3 +3031,29 @@ a.reproduction-file {
   border-color: #6aa18f;
   color: #e4f0eb;
 }
+
+/* Personal action lists and per-paper conversation rooms. */
+.revision[hidden] { display: none; }
+.personal-pending, .general-rooms { max-width: 1200px; width: 100%; margin: 0 auto; }
+.action-filters, .action-counts { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin: 20px 0; }
+.action-filters label { display: grid; gap: 6px; }
+.action-filters .checkbox-label { display: flex; align-items: center; }
+.action-counts button { flex: 1; display: flex; gap: 10px; justify-content: start; padding: 16px; }
+.action-counts strong { font-size: 22px; }
+.action-counts button[aria-pressed="true"], .rooms-list button[aria-pressed="true"] { border-color: var(--accent, #506b95); background: var(--panel-soft, #edf1f7); }
+.action-item, .room-thread { margin-bottom: 16px; overflow-wrap: anywhere; }
+.action-context, .room-message small { color: var(--muted, #64766e); }
+.comment-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reminder-form, .room-compose, .rooms-list form, .room-thread form { display: grid; gap: 12px; }
+.reminder-form label, .room-compose label, .rooms-list label, .room-thread label { display: grid; gap: 6px; }
+.rooms-layout { display: grid; grid-template-columns: minmax(190px, 250px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.rooms-list { display: grid; gap: 12px; }
+.rooms-list > button { text-align: left; justify-content: start; overflow-wrap: anywhere; }
+.rooms-list form { padding-top: 18px; border-top: 1px solid var(--border, #dce3e1); }
+.room-compose { margin-bottom: 24px; }
+.room-message { padding: 16px 0; border-bottom: 1px solid var(--border, #dce3e1); }
+.room-message small { display: block; margin-top: 5px; }
+.room-thread:focus { outline: 2px solid var(--accent, #506b95); outline-offset: 3px; }
+.room-thread .inline { margin-top: 16px; }
+[data-theme="dark"] .action-counts button[aria-pressed="true"], [data-theme="dark"] .rooms-list button[aria-pressed="true"] { background: #303c50; }
+@media(max-width: 800px) { .rooms-layout { grid-template-columns: 1fr; } .action-counts button { flex-basis: 40%; } }

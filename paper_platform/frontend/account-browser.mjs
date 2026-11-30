@@ -127,6 +127,8 @@ try {
     "users create owned non-expiring tokens with working scope and recipient visibility",
     async () => {
       await openAccount();
+      await account.getByText("Standard user", {exact:true}).waitFor();
+      assert.equal(await account.getByRole("heading", {name:"Add a collaborator",exact:true}).count(),0);
       assert.equal(
         await account
           .getByRole("heading", { name: "Users", exact: true })
@@ -262,6 +264,8 @@ try {
         .click();
       await login("root", fixture.root);
       await openAccount();
+      await account.getByText("Root administrator", {exact:true}).waitFor();
+      await account.getByRole("heading", {name:"Add a collaborator",exact:true}).waitFor();
       const users = account.locator(".user-management");
       await users.getByLabel("New username", { exact: true }).fill("alice");
       await users

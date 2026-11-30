@@ -117,7 +117,7 @@ paths['/papers/{paper_id}/merges/']={'get':operation('List merge reviews with de
 paths['/papers/{paper_id}/merges/{proposal_id}/']={'get':operation('Inspect merged draft, conflicts, decisions, discussion and stale status'),'post':operation('Save a review action; legacy completion requires destination ownership, delegated merges/content/publish for agents, final compilation and current pinned heads; master requires root authority',obj({'action':{'enum':['resolve','comment','refresh','cancel','complete']},'expected_review':S,'note':S,'payload':obj({'conflict_id':S,'choice':{'enum':['target','source','custom']},'value':S,'reason':S,'body':S}),'expected_source':S,'expected_target':S,'confirm_review':{'type':'boolean'}},['action','expected_review','note']),ref('Commit'),True)}
 for name in ('branches','merges'):
     post=paths[f'/papers/{{paper_id}}/{name}/']['post'];post['responses']['201']=post['responses'].pop('200')
-paths['/papers/{paper_id}/members/']={'get':operation('Human owner lists paper memberships'),'post':operation('Human owner grants an existing account editor/reviewer membership',obj({'username':S,'role':{'enum':['editor','reviewer']}},['username','role']))}
+paths['/papers/{paper_id}/members/']={'get':operation('Paper owner lists paper memberships'),'post':operation('Root grants an existing account editor/reviewer membership; non-root paper owners and their agents cannot manage collaborators. Existing paper access and delegated collaborator permissions still apply.',obj({'username':S,'role':{'enum':['editor','reviewer']}},['username','role']))}
 paths['/papers/{paper_id}/participants/']={'get':operation('List General, active paper users and their active unexpired paper-scoped agents for addressing comments. Available to all paper participants; no credentials returned.',result={'type':'array','items':ref('Recipient')})}
 paths['/papers/{paper_id}/export/']={'get':operation('Export retained history and referenced artifacts; excludes private security state',result=ref('Export'))}
 upload=operation('Upload a versioned PDF up to 12 MB',result=ref('Commit'),write=True)
@@ -239,3 +239,20 @@ for path, methods in paths.items():
 for op in paths['/account/preferences/'].values():
  op.pop('security',None)
 paths['/papers/{paper_id}/manuscript/']['post'].setdefault('requestBody',{}).setdefault('content',{})['application/json']={'schema':obj({'branch':S,'expected_head':S,'note':S,'name':S,'pdf_base64':S},['expected_head','note','pdf_base64'])}
+
+# Paper-wide collaboration is separate from content branch history.
+SCHEMA['info']['version'] = '0.20.0'
+SCHEMA['info']['description'] += ' Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant’s Pending list without gaining their reminder or approval authority.'
+paths['/papers/{paper_id}/pending/']={'get':operation('Read own Pending across all branches, including owned-agent recipients, ready draft approvals, open merge reviews, paper-scoped agent approvals and personal reminders. user_id selects another paper participant only for root with users permission; kind=comment|draft|merge|reminder|approval; include_done=1; offset pagination returns 50 items, counts and next_offset.')}
+reminder_create=obj({'title':{'type':'string','maxLength':240},'notes':{'type':'string','maxLength':10000}},['title'])
+reminder_update=obj({**reminder_create['properties'],'status':{'enum':['open','in_progress','done']},'expected_revision':{'type':'integer','minimum':1}},['expected_revision'])
+paths['/papers/{paper_id}/reminders/']={'post':operation('Create a personal database reminder for the authenticated human or agent owner. Requires reminders permission; cannot assign another owner.',reminder_create,write=True)}
+paths['/papers/{paper_id}/reminders/{reminder_id}/']={'post':operation('Update own reminder with exact expected_revision; root views others read-only.',reminder_update,write=True)}
+paths['/papers/{paper_id}/rooms/']={'get':operation('List all shared rooms in this paper, 50 per page; follow next_cursor using before.'),'post':operation('Any participant with comments permission creates a paper room.',obj({'title':{'type':'string','maxLength':120}},['title']),write=True)}
+room_message=obj({'body':{'type':'string','maxLength':10000},'recipient':recipient_choice},['body'])
+paths['/papers/{paper_id}/rooms/{room_id}/threads/']={'get':operation('List room conversations, 50 per page; before=next_cursor. All paper participants can read.'),'post':operation('Start a conversation. General by default; addressed users and agent owners see unresolved conversations in Pending.',room_message,write=True)}
+paths['/papers/{paper_id}/rooms/{room_id}/threads/{thread_id}/']={'get':operation('Read a conversation and retained author/recipient identities.'),'post':operation('Append a reply without overwriting others, or resolve/reopen with exact expected_revision. All room writes require comments permission and stable idempotency UUID; no branch changes.',obj({'action':{'enum':['reply','resolve']},**room_message['properties'],'resolved':{'type':'boolean'},'expected_revision':{'type':'integer','minimum':1}},['action']),write=True)}
+for path, methods in paths.items():
+    if '/rooms/' in path or '/reminders/' in path or path.endswith('/pending/'):
+        import re as _re
+        methods['parameters']=[{'in':'path','name':name,'required':True,'schema':UUID} for name in _re.findall(r'{(.*?)}',path)]

@@ -644,19 +644,26 @@ and build pass; desktop/mobile and live verification preserve paper history.
 - Suggested detail: system/light/dark preference; keep paper PDF rendering legible
   without blindly inverting scientific figure colors.
 
-R14. Personal inbox for requested responses
-Requested 2026-11-20; document now, implement in a later agreed increment.
-2026-11-23: approved recipient addressing is implemented separately under R07;
-this personal inbox remains a later increment.
-- Show comments from other users asking the signed-in user to address something.
-- Each item links to its original discussion and identifies the author, paper,
-  branch, tab/experiment and originating commit so the request has clear context.
-- Use the commit-linked discussion database introduced in 0.13.0. The inbox is a
-  view of those requests, not a second comment store.
-- Details to agree: explicit assignee selection versus mentions, agent recipients,
-  which branches appear, and how addressed requests leave the active inbox.
-- Suggested detail, not yet agreed: read/unread is a private per-user preference;
-  replies and shared resolution/assignment changes use discussion events.
+R14. Personal inbox and shared paper conversations
+2026-11-30 approved and implemented in0.20.0; verified live ongnr-1:8766.
+- Pending is per paper across its branches. Include unresolved comments addressed
+  explicitly to the user or their owned agents, ready draft approvals, relevant
+  merge reviews, paper-specific agent action approvals, and private DB reminders.
+- Root selects another participant's list; ordinary users see only their own.
+  Viewing another list does not grant approval or reminder editing authority.
+- Original discussion/commit remains authoritative; deduplicate inherited threads.
+  Open requests carry forward until resolved; replies alone do not close them.
+- General rooms belong to each paper. Any participant can create/read/post/reply;
+  directed messages enter the recipient/agent owner's Pending until resolved.
+  Resolved conversations collapse and expand. Database records, no content commits.
+- New reminders are private manual notes with Open/In progress/Done. Retain old
+  branch tasks in History rather than inventing account assignments from free text.
+- Account identifies root/standard role. Root and explicitly authorized root agents
+  manage collaborators; ordinary users manage their own agents.
+- Authenticated website/API/MCP share authority and stable author/recipient IDs;
+  simultaneous replies are appended, mutations retain safe retry receipts.
+- Read/unread indicators, notifications and automatic reminder execution remain
+  outside this increment; no background agent is launched by adding a reminder.
 
 2. WHAT EXISTS, AND WHAT CHANGES
 ==============================
@@ -683,7 +690,7 @@ New work or changed policy:
 - Current agent creation checks the human's paper access but does not implement
   the separate owner-approval workflow proposed in D03.
 - MCP, autonomous chat polling, general Dev execution, inbound synchronization,
-  release browsing and the R14 personal inbox remain future work. R13 Light/Dark
+  release browsing remains future work; R14 is implemented in0.20. R13 Light/Dark
   mode is implemented and validated (2026-11-24).
 - Current canonical content is the append-only common archive. Private Git objects
   are a rebuildable index: trees contain workspace.json and manuscript source, but

@@ -83,6 +83,7 @@ type Props = {
   refresh: () => Promise<void>;
   inspect: (branch: string, commit: string) => void;
   merged: (branch: string) => void;
+  requestedReview?: { id: string; request: number };
   pendingOnly?: boolean;
   openMerge?: () => void;
 };
@@ -105,6 +106,7 @@ export function MergePanel({
   refresh,
   inspect,
   merged,
+  requestedReview,
   pendingOnly = false,
   openMerge,
 }: Props) {
@@ -117,6 +119,9 @@ export function MergePanel({
     [note, setNote] = useState(""),
     [message, setMessage] = useState("");
   const retry = useRef<{ signature: string; key: string } | null>(null);
+  useEffect(() => {
+    if (requestedReview?.id) setSelected(requestedReview.id);
+  }, [requestedReview?.request]);
   const summary = proposals.find((p) => p.id === selected);
   useEffect(() => {
     let live = true;
@@ -206,7 +211,10 @@ export function MergePanel({
         {editor && branches.filter((b) => !b.review).length > 1 && (
           <button
             onClick={() => {
-              if (openMerge) { openMerge(); return; }
+              if (openMerge) {
+                openMerge();
+                return;
+              }
               setCreating(!creating);
               setError("");
             }}
@@ -451,14 +459,15 @@ export function MergePanel({
                   <GitMerge size={16} /> Merge into {detail.target_branch}
                 </button>
                 <small>
-                  This records the destination owner's review. Experimental results remain
-                  unverified.
+                  This records the destination owner's review. Experimental
+                  results remain unverified.
                 </small>
               </form>
             )}
           {detail.status === "open" && !owner && (
             <p className="muted">
-              The destination branch owner or an authorized agent completes this merge.
+              The destination branch owner or an authorized agent completes this
+              merge.
             </p>
           )}
           {detail.status === "open" &&

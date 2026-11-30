@@ -1,5 +1,15 @@
 # Application versions
 
+0.20.0 — 2026-11-30, live ongnr-1:8766: per-paper personal Pending with owned-agent
+recipients, draft/merge/action approvals and database reminders; shared General rooms
+with attributed messages and collapsible resolved conversations. Root account label,
+root-only collaborator management, root user-list inspection and authenticated MCP
+parity. Migration0016 adds retained collaboration records without content commits.
+69 backend regressions,54 frontend units,7 MCP and7 browser workflows pass.
+Backed-up migration preserves all old DB rows and44 common files; live Alice/root
+checks pass. User requested the source milestone: Add personal Pending lists and
+shared paper rooms. Parent31f0d1e; no source push requested.
+
 0.19.0 source milestone — 2026-11-30, requested by the user.
 Title: Add branch merge reviews and separate staging drafts. Parent64b1d6a.
 Records completed merge/staging implementation, fixes, migrations, tests and docs.

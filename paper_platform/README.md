@@ -1426,3 +1426,47 @@ review links, account isolation and mobile/dark-mode scenarios.
 `PAPER_FRONTEND_ROOT` may point the test server at an isolated build directory.
 Run `bash paper_platform/dev.sh browser-accounts` for token expiry/revocation,
 root user creation, new-user agent ownership and selected-commit checkout checks.
+
+
+### Personal Pending and General rooms (0.20)
+
+Account & agents → Account identifies the username and Root administrator or
+Standard user role. Only root and root-owned agents explicitly granted Collaborators
+may add collaborators. Other users continue managing their own agents.
+
+Select a paper, then **Pending** for requests across all its branches: unresolved
+comments addressed to you or your owned agents, ready drafts you can approve,
+merge reviews you proposed or whose destination you own, paper-scoped agent action
+approvals, and personal reminders. General unaddressed comments remain in their
+original discussions. An inherited conversation is listed once; resolution removes
+it until reopened. Links open its retained paper revision, experiment/tab, room or
+review. Merely viewing or replying does not resolve it. Root can select another
+paper participant; this permits inspection, not editing their reminders or approving
+on their behalf. Existing cross-paper tools and saved draft lists remain available.
+
+Use **Add reminder** for a private title and notes. Status is Open, In progress or
+Done; completed reminders can be shown again. This is a manual note, never a job
+runner. Old branch-committed tasks remain under History → Tasks in this commit.
+
+**General** contains rooms for the selected paper. Every participant, including
+reviewers and agents with Comments permission, can create a room, start conversations,
+reply, resolve and reopen. All messages remain visible to all paper participants;
+a recipient adds an unresolved conversation to that user's or agent owner's Pending
+list. Resolved conversations collapse and can be expanded. Rooms do not depend on
+the selected content branch or revision.
+
+Migration0016 adds Reminder, GeneralRoom, RoomThread and CollaborationEvent tables.
+These records live in the service database; they do not advance paper branches or
+enter content merges. Keep database backups together with paper/common artifacts:
+Git exports and the existing paper discussion backup do **not** contain these new
+room/reminder tables. Writes retain authenticated attribution, request receipts and
+revision checks. Concurrent replies append to the latest conversation; stale status
+changes fail visibly. Reusing the original UUID and identical body safely retries an
+uncertain write without duplication. API reads are private/no-store and paginated.
+
+Authenticated MCP tools `papertrail_pending`, `papertrail_rooms`,
+`papertrail_room_write` and `papertrail_reminder` use the same API permissions and
+paper access. Room writes use Comments; reminders have their own per-agent grant.
+Root agents need Users permission to inspect another participant's Pending list.
+Existing attenuated review-task credentials cannot write rooms or reminders.
+See openapi.json for routes, required revisions, recipients and pagination.

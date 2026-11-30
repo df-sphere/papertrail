@@ -36,6 +36,8 @@ import * as pdfjs from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./style.css";
 import "./theme.css";
+import { Pending, type PendingItem } from "./Pending";
+import { General, type RoomDestination } from "./General";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
@@ -475,7 +477,9 @@ function Discussion({
   commitId,
   showResolved,
   inspectCommit,
+  focusedThread,
 }: {
+  focusedThread?: string;
   threads: Thread[];
   readonly: boolean;
   save: (c: Command, n: string) => Promise<void>;
@@ -487,6 +491,14 @@ function Discussion({
   showResolved: boolean;
   inspectCommit: (id: string) => void;
 }) {
+  useEffect(() => {
+    if (focusedThread)
+      requestAnimationFrame(() =>
+        document
+          .getElementById("discussion-" + focusedThread)
+          ?.scrollIntoView({ block: "center" }),
+      );
+  }, [focusedThread, threads.map((t) => t.id).join("|")]);
   const draftId = useId();
   const [draft, setDraft] = useState(""),
     [reply, setReply] = useState(""),
@@ -538,6 +550,7 @@ function Discussion({
           <article
             className={"thread " + (t.resolved ? "resolved" : "")}
             key={t.id}
+            id={"discussion-" + t.id}
             data-thread-id={t.id}
           >
             <div className="thread-status">
@@ -787,6 +800,60 @@ function App() {
     }),
     [newer, setNewer] = useState(false);
   const [mergeRequested, setMergeRequested] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0),
+    [pendingRefresh, setPendingRefresh] = useState(0);
+  const [legacyDestination, setLegacyDestination] = useState<{
+    paper: string;
+    id: string;
+    request: number;
+  }>();
+  const [roomDestination, setRoomDestination] = useState<RoomDestination>();
+  const [focusedDiscussion, setFocusedDiscussion] = useState<{
+    paper: string;
+    branch: string;
+    id: string;
+    target: Target;
+  }>();
+  useEffect(() => {
+    setPendingCount(0);
+  }, [paperId, session?.user?.username]);
+  useEffect(() => {
+    if (!paperId || !session?.user) return;
+    const controller = new AbortController();
+    let active = true,
+      running = false;
+    const refresh = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const result = await api<{ pending_count: number }>(
+          `papers/${paperId}/pending/`,
+          "GET",
+          undefined,
+          undefined,
+          { signal: controller.signal },
+        );
+        if (active) setPendingCount(result.pending_count);
+      } catch {
+        /* Pending itself provides a retry with its error. */
+      } finally {
+        running = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      active = false;
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [
+    paperId,
+    session?.user?.username,
+    pendingRefresh,
+    discussionData,
+    proposals,
+  ]);
   const preferences = useAccountPreferences(session?.user?.username || "", api);
   const {
     darkMode,
@@ -1194,16 +1261,38 @@ function App() {
       .sort(
         (a, b) => (a.number || 0) - (b.number || 0) || a.id.localeCompare(b.id),
       ),
-    pending =
-      tasks.filter((t) => t.status !== "done").length +
-      threads.filter((t) => !t.resolved).length +
-      (!historical
-        ? proposals.filter(
-            (p) =>
-              p.target_branch === branch &&
-              ["open", "stale"].includes(p.status),
-          ).length
-        : 0);
+    pending = pendingCount;
+  const paperWide = currentTab === "Pending" || currentTab === "General";
+  const focused =
+    focusedDiscussion?.paper === paperId && focusedDiscussion.branch === branch
+      ? focusedDiscussion
+      : undefined;
+  const paperCommentsVisible =
+    showPaperComments || focused?.target.kind === "paper";
+  function openPendingComment(item: PendingItem) {
+    if (item.source === "room" && item.room_id) {
+      setRoomDestination({
+        roomId: item.room_id,
+        threadId: item.thread_id,
+        request: Date.now(),
+      });
+      setTab("General");
+      return;
+    }
+    if (!item.target || !item.branch || !item.thread_id) return;
+    setBranch(item.branch);
+    setSelected(item.origin_commit || "");
+    setTarget(item.target);
+    setFocusedDiscussion({
+      paper: paperId,
+      branch: item.branch,
+      id: item.thread_id,
+      target: item.target,
+    });
+    setTab(
+      item.target.kind === "task" ? "History" : discussionTab(item.target),
+    );
+  }
   function inspect(b: string, c: string) {
     setPaperNavigation(undefined);
     setBranch(b);
@@ -1221,7 +1310,7 @@ function App() {
       owner={canEdit}
       editor={canEdit}
       root={!!session?.user?.root}
-      openMerge={() => setMergeRequested(value => value + 1)}
+      openMerge={() => setMergeRequested((value) => value + 1)}
       refresh={() => load()}
       inspect={inspect}
       merged={(b) => {
@@ -1230,6 +1319,9 @@ function App() {
         void load(paperId, "", b);
         void list();
       }}
+      requestedReview={
+        legacyDestination?.paper === paperId ? legacyDestination : undefined
+      }
       pendingOnly={currentTab === "Pending"}
     />
   );
@@ -1241,6 +1333,8 @@ function App() {
     setModal("");
   }
   function navigateTab(next: string) {
+    setFocusedDiscussion(undefined);
+    setRoomDestination(undefined);
     setPaperNavigation(undefined);
     setFocusedExperiment(null);
     setTab(next);
@@ -1290,6 +1384,7 @@ function App() {
     return (
       <Discussion
         key={[paperId, branch, selected, at.kind, at.id].join("|")}
+        focusedThread={focused?.id}
         threads={threads.filter(
           (thread) =>
             thread.target.kind === at.kind && thread.target.id === at.id,
@@ -1487,6 +1582,7 @@ function App() {
             [BookOpen, "Paper"],
             [FlaskConical, "Experiments"],
             [ListTodo, "Pending"],
+            [MessageSquare, "General"],
             [History, "History"],
           ].map(([Icon, label]) => {
             const I = Icon as typeof BookOpen;
@@ -1649,7 +1745,7 @@ function App() {
           </div>
           <div className="title-line">
             <h1>{state?.title || "Your next paper starts here"}</h1>
-            {state && canWrite && !historical && (
+            {state && canWrite && !historical && !paperWide && (
               <button className="subtle" onClick={() => setModal("Edit paper")}>
                 Edit details
               </button>
@@ -1659,7 +1755,7 @@ function App() {
             {state?.description ||
               "Create a paper to bring manuscripts, evidence, and discussions together."}
           </p>
-          <div className="revision">
+          <div className="revision" hidden={paperWide}>
             <span>
               <GitBranch size={15} />
               <select
@@ -1706,12 +1802,18 @@ function App() {
                 <FileDiff size={15} /> Git diff
               </button>
             )}
-            {record && canEdit && branches.filter(item => !item.review).length > 1 && (
-              <button disabled={busy || editing || comparing || !!modal || !!activeConflict}
-                onClick={() => setMergeRequested(value => value + 1)}>
-                <GitMerge size={15} /> Merge branches
-              </button>
-            )}
+            {record &&
+              canEdit &&
+              branches.filter((item) => !item.review).length > 1 && (
+                <button
+                  disabled={
+                    busy || editing || comparing || !!modal || !!activeConflict
+                  }
+                  onClick={() => setMergeRequested((value) => value + 1)}
+                >
+                  <GitMerge size={15} /> Merge branches
+                </button>
+              )}
             {record && canEdit && !reviewDraft && (
               <button
                 className="subtle"
@@ -1730,7 +1832,7 @@ function App() {
             {preferences.error}
           </div>
         )}
-        {record && (
+        {record && !paperWide && (
           <BranchSync
             branches={branches}
             branch={branch}
@@ -1791,7 +1893,7 @@ function App() {
             <button onClick={() => void load()}>Refresh snapshot</button>
           </div>
         )}
-        {historical && (
+        {historical && !paperWide && (
           <div className="banner">
             {reviewDraft
               ? "Merge draft preview. Unresolved choices are provisional; this is not a completed merge."
@@ -1819,7 +1921,7 @@ function App() {
             </button>
           </div>
         )}
-        {protectedMaster && !historical && (
+        {protectedMaster && !historical && !paperWide && (
           <div className="banner protected-master">
             <GitBranch size={17} />
             <span>
@@ -1840,6 +1942,7 @@ function App() {
           </div>
         )}
         {!historical &&
+          !paperWide &&
           !protectedMaster &&
           branch !== "master" &&
           !reviewDraft &&
@@ -1880,7 +1983,7 @@ function App() {
             className={
               "content " +
               (currentTab === "Paper"
-                ? showPaperComments
+                ? paperCommentsVisible
                   ? "paper-layout"
                   : "paper-layout paper-without-comments"
                 : "")
@@ -1936,7 +2039,7 @@ function App() {
                     </Empty>
                   )}
                 </section>
-                {showPaperComments && (
+                {paperCommentsVisible && (
                   <aside className="discussion" aria-label="Paper discussion">
                     {discussion({ kind: "paper", id: "paper" })}
                   </aside>
@@ -2132,107 +2235,39 @@ function App() {
               </section>
             )}
             {currentTab === "Pending" && (
-              <section>
-                {mergePanel}
-                <div className="section-heading">
-                  <div>
-                    <h2>Keep the review moving</h2>
-                    <p>
-                      {pending} open tasks and discussions across this
-                      workspace.
-                    </p>
-                  </div>
-                  {canWrite && !historical && (
-                    <button
-                      className="primary"
-                      onClick={() => setModal("Add task")}
-                    >
-                      <Plus size={16} /> Add task
-                    </button>
-                  )}
-                </div>
-                <div className="card">
-                  <h3>Tasks</h3>
-                  {!tasks.length && <p className="muted">No tasks yet.</p>}
-                  {tasks.map((t) => (
-                    <div key={t.id}>
-                      <div className="task">
-                        <span
-                          className={
-                            "task-circle " + (t.status === "done" ? "done" : "")
-                          }
-                        >
-                          {t.status === "done" && <Check size={13} />}
-                        </span>
-                        <div>
-                          <strong>{t.title}</strong>
-                          <small>{t.owner}</small>
-                        </div>
-                        <select
-                          aria-label={`Status: ${t.title}`}
-                          value={t.status}
-                          disabled={readonly || !canWrite}
-                          onChange={(e) =>
-                            void save(
-                              {
-                                type: "task",
-                                id: t.id,
-                                title: t.title,
-                                owner: t.owner,
-                                status: e.target.value,
-                              },
-                              "Updated task status",
-                            ).catch(() => {})
-                          }
-                        >
-                          <option value="open">Open</option>
-                          <option value="in_progress">In progress</option>
-                          <option value="done">Done</option>
-                        </select>
-                        <button
-                          onClick={() => setTarget({ kind: "task", id: t.id })}
-                        >
-                          Discuss
-                        </button>
-                      </div>
-                      {target.kind === "task" &&
-                        target.id === t.id &&
-                        discussion({ kind: "task", id: t.id })}
-                    </div>
-                  ))}
-                </div>
-                <div className="card">
-                  <h3>Unresolved discussions</h3>
-                  {!threads.some((t) => !t.resolved) && (
-                    <p className="muted">All discussions are resolved.</p>
-                  )}
-                  {threads
-                    .filter((t) => !t.resolved)
-                    .map((t) => (
-                      <button
-                        className="pending-thread"
-                        key={t.id}
-                        onClick={() => {
-                          setTab(discussionTab(t.target));
-                          setTarget(t.target);
-                        }}
-                      >
-                        <MessageSquare size={18} />
-                        <div>
-                          <strong>{t.comments[0]?.body}</strong>
-                          <small>
-                            {t.target.kind} ·{" "}
-                            {t.comments[0] &&
-                              commentAuthor(t.comments[0].actor)}{" "}
-                            · {t.comments.length} comments
-                          </small>
-                        </div>
-                        <ArrowUpRight size={16} />
-                      </button>
-                    ))}
-                </div>
-                {pageDiscussion()}
-              </section>
+              <>
+                <Pending
+                  key={paperId + session.user.username}
+                  paperId={paperId}
+                  request={api}
+                  onCount={setPendingCount}
+                  openComment={openPendingComment}
+                  openLegacy={(item) => {
+                    setBranch(item.branch || "master");
+                    setSelected("");
+                    setTab("History");
+                    if (item.review_id)
+                      setLegacyDestination({
+                        paper: paperId,
+                        id: item.review_id,
+                        request: Date.now(),
+                      });
+                  }}
+                />
+                {focused?.target.kind === "tab" &&
+                  focused.target.id === "pending" &&
+                  discussion(focused.target)}
+              </>
+            )}
+            {currentTab === "General" && (
+              <General
+                key={paperId + session.user.username}
+                paperId={paperId}
+                request={api}
+                participants={participants}
+                destination={roomDestination}
+                changed={() => setPendingRefresh((v) => v + 1)}
+              />
             )}
             {currentTab === "History" && (
               <section>
@@ -2248,6 +2283,35 @@ function App() {
                   </a>
                 </div>
                 {mergePanel}
+                {!!tasks.length && (
+                  <details className="card">
+                    <summary>Tasks in this commit ({tasks.length})</summary>
+                    <p>
+                      Retained branch history. New personal reminders are in
+                      Pending.
+                    </p>
+                    {tasks.map((task) => (
+                      <article className="task" key={task.id}>
+                        <h3>{task.title}</h3>
+                        <p>
+                          {task.owner} · {task.status}
+                        </p>
+                        <button
+                          onClick={() =>
+                            setTarget({ kind: "task", id: task.id })
+                          }
+                        >
+                          Discuss task
+                        </button>
+                        {target.kind === "task" &&
+                          target.id === task.id &&
+                          !focused &&
+                          discussion(target)}
+                      </article>
+                    ))}
+                  </details>
+                )}
+                {focused?.target.kind === "task" && discussion(focused.target)}
                 <HistoryGraph
                   records={history}
                   selected={record!.id}
@@ -2351,6 +2415,7 @@ function App() {
           ) : modal === "Account & agents" ? (
             <Account
               root={session.user.root}
+              username={session.user.username}
               papers={papers}
               addPaper={() => setModal("Add paper")}
               removedPaper={async (id) => {
@@ -2359,7 +2424,6 @@ function App() {
               }}
               paperId={paperId}
               preferences={preferences}
-              owner={role === "owner"}
               onError={setError}
               onLogout={async () => {
                 await api("logout/", "POST", {});
@@ -2588,23 +2652,23 @@ function App() {
 
 function Account({
   root,
+  username,
   papers,
   addPaper,
   removedPaper,
   paperId,
   preferences,
-  owner,
   onError,
   onLogout,
   onUpdated,
 }: {
   root: boolean;
+  username: string;
   papers: Paper[];
   addPaper: () => void;
   removedPaper: (id: string) => Promise<void>;
   paperId: string;
   preferences: ReturnType<typeof useAccountPreferences>;
-  owner: boolean;
   onError: (e: string) => void;
   onLogout: () => Promise<void>;
   onUpdated: () => Promise<void>;
@@ -2637,6 +2701,23 @@ function Account({
   }
   return (
     <div className="account-settings">
+      <section
+        className="card account-identity"
+        aria-labelledby="account-identity-heading"
+      >
+        <h3 id="account-identity-heading">Account</h3>
+        <p>
+          <strong>{username}</strong>{" "}
+          <span className="tag">
+            {root ? "Root administrator" : "Standard user"}
+          </span>
+        </p>
+        <p>
+          {root
+            ? "You manage user accounts and paper collaborators, as well as your own agents."
+            : "You can create and manage your own agents. Root manages user accounts and paper collaborators."}
+        </p>
+      </section>
       <section
         className="appearance-preferences"
         aria-labelledby="preferences-heading"
@@ -2806,7 +2887,7 @@ function Account({
           <textarea readOnly aria-label="New agent token" value={token} />
         </div>
       )}
-      {owner && paperId && (
+      {root && paperId && (
         <>
           <h3>Add a collaborator</h3>
           <form

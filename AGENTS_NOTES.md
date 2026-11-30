@@ -1,3 +1,21 @@
+CURRENT — 2026-11-30:0.20 personal Pending and General complete, livegnr-1:8766.
+Paper-scoped rooms and Pending include owned-agent recipients, DB reminders,
+root plus explicitly authorized root agents managing collaborators. Root list
+selection read-only for others' reminders/approvals; legacy tasks in History.
+Website/API/MCP and migration0016 complete.69 backend,54 frontend units,7 MCP,
+7 new browser workflows plus earlier6 account browser flows pass. Live Alice/root
+checks/read-only preserved heads, matching assets, no console errors; visual verified.
+Assets index-DTTirWRw.js/index-Cm6LaL4C.css. Original backup .runtime/preview/
+accounts-pre-pending-rooms-20261130T171849Z.sqlite3. All original DB rows and44 common
+files preserved. Initial strict table-hash check paused on expected Django4 model/
+16 permission additions; resumed after verifying unchanged existing rows. Helpers
+activate_pending_rooms.py/verify_pending_rooms.mjs, reports in test-results. gnr-2
+remains stopped. User requests the source commit: Add personal Pending lists and shared paper rooms.
+Parent31f0d1e; no source push requested. Preserve user
+AGENTS.md/pending_paper.txt/run-meeting.sh. Source milestone authorized; no additional implementation changes.
+Room/reminder records are DB-only; existing Git exports/discussion backup exclude
+these new tables. README documents DB backup requirement, access and manual reminders.
+
 SOURCE MILESTONE — 2026-11-30: user approves live interface and requests commit.
 Title: Add branch merge reviews and separate staging drafts. Parent64b1d6a.
 Include completed0.19 source, migrations, tests, run.sh and work-history docs.

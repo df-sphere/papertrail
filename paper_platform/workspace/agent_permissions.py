@@ -7,6 +7,7 @@ CAPABILITIES = {
     'content': ('Edit papers, experiments and sections', 'allowed'),
     'publish': ('Publish content commits', 'allowed'),
     'comments': ('Comment and resolve discussions', 'allowed'),
+    'reminders': ('Manage personal paper reminders', 'allowed'),
     'branches': ('Create branches and prepare merges', 'allowed'),
     'runs': ('Record experiment runs and results', 'allowed'),
     'papers': ('Add and remove papers', 'disabled'),

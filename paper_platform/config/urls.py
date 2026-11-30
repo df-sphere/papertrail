@@ -1,8 +1,14 @@
 from django.urls import path, re_path
 from workspace import views
-from workspace import staging_views, approval_views
+from workspace import staging_views, approval_views, community, pending
 
 urlpatterns = [
+    path('api/papers/<uuid:paper_id>/pending/', pending.inbox),
+    path('api/papers/<uuid:paper_id>/reminders/', community.reminder_create),
+    path('api/papers/<uuid:paper_id>/reminders/<uuid:reminder_id>/', community.reminder_update),
+    path('api/papers/<uuid:paper_id>/rooms/', community.rooms),
+    path('api/papers/<uuid:paper_id>/rooms/<uuid:room_id>/threads/', community.room_threads),
+    path('api/papers/<uuid:paper_id>/rooms/<uuid:room_id>/threads/<uuid:thread_id>/', community.room_thread),
     path('api/approvals/', approval_views.approval_list),
     path('api/approvals/<uuid:approval_id>/', approval_views.approval_detail),
     path('api/capabilities/', staging_views.capabilities_view),

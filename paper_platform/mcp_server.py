@@ -164,7 +164,7 @@ def create_server(service):
                 raise ToolError(str(error)) from None
         return wrapped
 
-    server = MCPServer('Papertrail', version='0.19.0', instructions=GUIDE)
+    server = MCPServer('Papertrail', version='0.20.0', instructions=GUIDE)
 
     @server.tool()
     @checked
@@ -267,6 +267,46 @@ def create_server(service):
     @server.resource('papertrail://workflow')
     def workflow() -> str:
         return GUIDE
+
+    @server.tool()
+    @checked
+    def papertrail_pending(paper_id: str, kind: str = '', offset: int = 0, user_id: str | None = None) -> dict[str, Any]:
+        """Read this paper's personal actions, including owned-agent requests. Only authorized root can select another user."""
+        query = {'kind': kind, 'offset': offset}
+        if user_id is not None:
+            query['user_id'] = user_id
+        return service.request(f'papers/{paper_id}/pending/?' + urlencode(query))
+
+    @server.tool()
+    @checked
+    def papertrail_rooms(paper_id: str, room_id: str | None = None, before: str | None = None) -> dict[str, Any]:
+        """List this paper's shared rooms or conversations in one room. Follow next_cursor using before."""
+        path = f'papers/{paper_id}/rooms/' + (f'{room_id}/threads/' if room_id else '')
+        return service.request(path + ('?' + urlencode({'before': before}) if before else ''))
+
+    @server.tool()
+    @checked
+    def papertrail_room_write(paper_id: str, body: dict, request_id: str,
+                             room_id: str | None = None, thread_id: str | None = None,
+                             approval_id: str | None = None) -> dict[str, Any]:
+        """Create a room with title; supply room_id to post body/recipient, and thread_id to reply or resolve.
+        Replies use action=reply; resolve/reopen uses action=resolve, resolved and expected_revision.
+        Every participant can join; author comes from your credential. Writes do not create content commits.
+        """
+        if thread_id and not room_id:
+            raise ValueError('A thread requires its room ID.')
+        path = f'papers/{paper_id}/rooms/' + (f'{room_id}/threads/' if room_id else '') + (f'{thread_id}/' if thread_id else '')
+        return service.request(path, 'POST', body, request_id, approval_id)
+
+    @server.tool()
+    @checked
+    def papertrail_reminder(paper_id: str, body: dict, request_id: str,
+                           reminder_id: str | None = None, approval_id: str | None = None) -> dict[str, Any]:
+        """Create an owner's personal reminder with title/notes or update one with expected_revision and optional status.
+        Status is open, in_progress or done. This database note never executes a job or commits paper content.
+        """
+        return service.request(f'papers/{paper_id}/reminders/' + (f'{reminder_id}/' if reminder_id else ''),
+                               'POST', body, request_id, approval_id)
 
     return server
 

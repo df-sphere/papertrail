@@ -1,3 +1,84 @@
+2026-11-30 — Requested source milestone — 0.20.0
+User approves the live Pending/General update and requests its commit.
+Title: Add personal Pending lists and shared paper rooms. Parent31f0d1e.
+Scope: account authority/collaborator restrictions, paper-scoped personal inbox,
+DB reminders and rooms, authenticated MCP parity, migration0016, tests and docs.
+Existing validation remains69 backend,54 frontend units,7 MCP,7 new browser flows,
+earlier6 account browser checks, and live Alice/root preservation checks. Diff check
+passes; no implementation changes or test reruns needed for this commit request.
+Exclude user AGENTS.md, pending_paper.txt and run-meeting.sh; runtime databases,
+credentials and generated assets remain ignored. No source push requested; live
+preview remainsgnr-1:8766. This entry records the authorized source milestone.
+
+2026-11-30 — Personal Pending and paper rooms completed and live — 0.20.0
+Implemented approved per-paper Pending across branches: explicitly addressed human/
+owned-agent conversations, ready draft approvals, destination-owner/proposer merge
+reviews, paper-specific agent action approvals and private DB reminders. Root selects
+another participant read-only for reminders/approvals. General rooms are shared by
+paper members, with stable author/recipient attribution, replies, resolve/reopen and
+collapsed resolved conversations. Original committed tasks remain in History.
+Account identifies root/standard; collaborator POST/form restricted to root and
+explicitly authorized root agents; non-root owners/agents cannot add collaborators.
+New community APIs and migration0016 add rooms, threads, reminders and immutable
+request receipts. Shared file lock+DB transaction preserves simultaneous replies;
+revision checks reject stale updates; stable UUID retries do not duplicate writes.
+Scoped authenticated MCP tools and OpenAPI cover the same operations. Comment links
+open their retained revision even when the saved comments preference is off; direct
+legacy review links select the correct review. Main branch banners hidden on paper-
+wide views. New records do not advance Git heads; database backups retain them.
+Validation:68 focused backend regressions plus1 real concurrency test;54 frontend
+units;7 MCP protocol/connector tests;7 new browser workflows and earlier6 account
+browser checks pass. Type/build/migration/diff checks pass. Initial test fixture lacked
+required actor (fixed). MCP sandbox timeouts pass outside sandbox. Final assets:
+index-DTTirWRw.js/index-Cm6LaL4C.css. Live Alice/root read-only verification passes,
+served bytes match, content heads unchanged, no browser errors; visual checks pass.
+Activation ongnr-1:8766 only; gnr-2 stays stopped. Original DB backup .runtime/preview/
+accounts-pre-pending-rooms-20261130T171849Z.sqlite3. Initial preservation check stopped
+on Django's expected4 content-type/16 permission additions; confirmed no old row
+changes/deletions, allowed only those metadata additions and resumed. Migration0016
+applied; all prior DB values and44 common files preserved before restart. Reports:
+paper_platform/test-results/{community-browser-summary,live-pending-rooms-preservation,
+live-pending-rooms-login-ice-gnr-1.pace.gatech.edu}.json; screenshots nearby.
+PLAN/VERSIONS/agent_pending/AGENTS_NOTES/README updated. No source commit or push
+requested; preserve user AGENTS.md/pending_paper.txt/run-meeting.sh. Baseline31f0d1e.
+
+2026-11-30 — Personal Pending and paper rooms implementation underway — 0.20.0
+User confirms General rooms and Pending per paper, owned-agent recipients included,
+database reminders, and explicitly granted root-agent collaborator management.
+Implemented new reminder/room/thread/audit models and migration0016; API lists,
+scoped writes, attribution, retry retention, revision checks; personal Pending
+aggregates DB comments across branches, staging reviews and own reminders. Frontend
+integration underway. New tests/validation and activation remain pending. No commit,
+no live migration or live writes; 0.19 service remains running on gnr-1:8766.
+
+2026-11-30 — Account controls prepared; Pending/rooms scope awaiting answers — 0.20.0
+User requests account root label, root-only collaborators, own-agent management,
+personal addressed-comment/approval/merge/reminder list with root user selection,
+and shared General rooms. Read instructions/history/reference docs and current models.
+Asked four async choices: global/per-paper rooms; owned agents/all-paper inbox scope;
+DB reminders/committed tasks; root-agent collaborator delegation. No answers received.
+Independent changes: Account shows username and Root administrator/Standard user,
+collaborator form root-only, membership POST requires root before existing access/
+capability checks. Existing explicitly granted root-agent rights retained pending
+answer. Added non-root-owner/agent denial and role/form browser coverage.
+Validation:11 backend AccountControlTests and6 account-browser workflows pass;
+staged build and diff checks pass. Build .runtime/pending-rooms-dist/index-DukUTHLi.js.
+No activation, migration, live content writes or commit. Live0.19 gnr-1 unchanged.
+PLAN/VERSIONS/agent_pending/notes track incomplete work; await choices before dependent
+inbox/reminder/room implementation. Source baseline31f0d1e; preserve user files.
+
+2026-11-30 — Explain current Pending controls and integration gaps — 0.19.0
+Read instructions/history and inspected Pending/Discussion/MergePanel, task commands
+and R14. Pending combines current branch tasks, unresolved visible discussion threads
+and older open/stale merge records. Add task/status changes create content commits;
+task/page discussions are commit-linked DB events. Owner is a free-text label, not
+validated assignment or agent execution. Done does not resolve task discussion.
+Review a merge opens the new shared merge view, but Pending's list/counter still
+omit new staging merges and saved drafts. Personal addressed-comment inbox remains
+unimplemented R14. Explain these boundaries and recommend a future unified action
+view; no product changes, tests, live writes or new commit this turn. Prior source
+milestone succeeded as31f0d1e; user instruction/scratch files remain untouched.
+
 2026-11-30 — Requested source milestone — 0.19.0
 User approves the live interface and requests committing the completed application
 work. Commit title: Add branch merge reviews and separate staging drafts.

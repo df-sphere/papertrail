@@ -175,6 +175,21 @@ class AccountControlTests(RuntimeMixin, TestCase):
         self.assertEqual(membership.status_code, 200, membership.content)
         self.assertEqual(self.create_agent(client, never_expires=True).status_code, 201)
 
+    def test_non_root_paper_owners_and_their_agents_cannot_add_collaborators(self):
+        Membership.objects.filter(paper_id=self.pid, user=self.alice).update(role='owner')
+        agent, token = issue_agent(self.alice, 'Membership helper', [self.pid], never_expires=True)
+        agent.permissions = {'collaborators': 'allowed'}
+        agent.save(update_fields=['permissions'])
+        endpoint = f'/api/papers/{self.pid}/members/'
+        body = {'username': self.bob.username, 'role': 'editor'}
+        for client in (self.alice_client, self.credential_client(token)):
+            response = client.post(endpoint, body, format='json')
+            self.assertEqual(response.status_code, 403, response.content)
+        self.assertEqual(Membership.objects.get(paper_id=self.pid, user=self.bob).role, 'reviewer')
+        response = self.root_client.post(endpoint, body, format='json')
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Membership.objects.get(paper_id=self.pid, user=self.bob).role, 'editor')
+
     def test_invalid_duplicate_or_privileged_user_requests_leave_accounts_unchanged(self):
         base = {'username': 'new-person', 'name': '', 'password': 'initial-strong-password-948'}
         before = get_user_model().objects.count()

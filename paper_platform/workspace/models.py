@@ -216,3 +216,60 @@ class AgentApproval(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+class Reminder(models.Model):
+    """Personal paper-specific work notes; never advance a content branch."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    title = models.CharField(max_length=240)
+    notes = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=16, default='open')
+    revision = models.PositiveIntegerField(default=1)
+    actor = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', 'id']
+
+
+class GeneralRoom(models.Model):
+    """Shared conversation room for every participant of one paper."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    title = models.CharField(max_length=120)
+    actor = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+
+class RoomThread(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    room = models.ForeignKey(GeneralRoom, on_delete=models.PROTECT, related_name='threads')
+    resolved = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=1)
+    comments = models.JSONField(default=list)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', 'id']
+
+
+class CollaborationEvent(models.Model):
+    """Retained, idempotent reminder and room changes in the private database."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    request_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    actor = models.JSONField()
+    action = models.CharField(max_length=40)
+    result = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['paper_id', 'request_id'], name='collaboration_request_unique')]

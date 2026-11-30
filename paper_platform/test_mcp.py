@@ -27,6 +27,22 @@ class ConnectorTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_personal_pending_rooms_and_reminders_forward_scoped_writes(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.request=Mock(return_value={'ok':True})
+        paper, room, thread, key = [str(uuid4()) for _ in range(4)]
+        async with Client(create_server(service),mode='legacy',read_timeout_seconds=15) as client:
+            result=await client.call_tool('papertrail_pending',{'paper_id':paper})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with(f'papers/{paper}/pending/?kind=&offset=0')
+            result=await client.call_tool('papertrail_room_write',{'paper_id':paper,'room_id':room,'thread_id':thread,
+                'body':{'action':'reply','body':'Hello'},'request_id':key})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with(f'papers/{paper}/rooms/{room}/threads/{thread}/','POST',{'action':'reply','body':'Hello'},key,None)
+            result=await client.call_tool('papertrail_reminder',{'paper_id':paper,'body':{'title':'Review'},'request_id':key})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with(f'papers/{paper}/reminders/','POST',{'title':'Review'},key,None)
+
     async def test_merge_paper_repair_forwards_exact_source_and_revision(self):
         service = Service('http://127.0.0.1:8766', 'synthetic-test-token')
         service.request = Mock(return_value={'ok': True})

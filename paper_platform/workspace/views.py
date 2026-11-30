@@ -706,6 +706,8 @@ def edit_paper_view(request, paper_id):
 
 @api_view(['GET', 'POST'])
 def members_view(request, paper_id):
+    if request.method == 'POST':
+        require_root(request, 'collaborators')
     access(request, paper_id, owner=True)
     if request.method == 'POST':
         role = request.data.get('role')
