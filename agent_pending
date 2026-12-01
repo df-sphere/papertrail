@@ -28,14 +28,25 @@ all retained paper files/heads and existing discussion history preserved.
 Earlier dated comment-in-content-commit requirements below are superseded by this
 approved policy. Retained historical records stay byte-for-byte unchanged.
 
-Editor scroll/search follow-up, 2026-12-01 — requested, not implemented:
-- Typing mid-document or near the bottom should keep the edited line visible at
-  a stable position, without jumping it to the bottom of the window.
-- Preserve source-to-PDF page tracking when compilation updates the preview.
-- PDF Find should highlight matching text, rather than only navigate to its page.
-- Add Find in the source editor with highlighted matches.
-The request's turn was interrupted before work began; the following source commit
-covers completed0.22.6 only. Implementation version will be assigned when started.
+General conversations and mentions, 2026-12-01 — requested, not implemented:
+- Add Hide resolved conversations in General and account Preferences; save in DB.
+- Allow open and resolved conversations to expand/collapse individually.
+  Persist each conversation's display state per user.
+- Pending should identify conversations where the user is tagged.
+- Highlight General rooms containing requests for the user and provide navigation
+  to their addressed comments/conversations so requests are easy to find.
+The request was interrupted before implementation. Source milestone0.22.7 contains
+completed editor navigation/search only; these General changes are next pending work.
+
+Editor navigation/search, 2026-12-01 — 0.22.7 implemented/validated and live:
+- Source typing preserves its viewport, including while PDF following is enabled.
+- PDF Find highlights matching text with previous/next match controls at every zoom.
+- Source Find highlights literal matches; Ctrl/Cmd+F opens it while editing.
+- Editing previews support continuous page scrolling and existing arrow controls.
+- Find page in source reveals/selects the first mapped line for the viewed page.
+  Requires a preview of current source; this is page-level, not clicked-word mapping.
+- Both manual preview buttons say Compile preview and never publish a commit.
+- Existing gray rendering, agent updates, annotations and preferences are preserved.
 
 PDF refresh/chat usability, 2026-12-01 — 0.22.6 implemented/validated and live:
 - Render PDF pages offscreen; reveal selected gray/original colors only when ready.

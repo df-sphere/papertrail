@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import * as pdfjs from "pdfjs-dist";
 import { PdfAnnotations, type AnnotationOptions } from "./PdfAnnotations";
 import { renderPdfPage } from "./pdfRender";
+import {
+  PdfSearchHighlights,
+  type PdfSearchState,
+} from "./PdfSearchHighlights";
 
 export type PageSize = { width: number; height: number };
 
@@ -17,6 +21,7 @@ export function PdfPage({
   navigate,
   root,
   lazy = false,
+  search,
 }: {
   doc: pdfjs.PDFDocumentProxy;
   page: number;
@@ -29,9 +34,11 @@ export function PdfPage({
   navigate: (page: number) => void;
   root: RefObject<HTMLDivElement | null>;
   lazy?: boolean;
+  search?: PdfSearchState;
 }) {
   const surface = useRef<HTMLDivElement>(null),
-    canvas = useRef<HTMLCanvasElement>(null);
+    canvas = useRef<HTMLCanvasElement>(null),
+    searchFollowed = useRef(-1);
   const [near, setNear] = useState(!lazy),
     [error, setError] = useState("");
   const renderIdentity = useMemo(
@@ -93,6 +100,16 @@ export function PdfPage({
         <span className="pdf-page-placeholder">Page {page}</span>
       )}
       {error && <p role="alert">{error}</p>}
+      {near && search?.matches.some((m) => m.page === page) && (
+        <PdfSearchHighlights
+          doc={doc}
+          page={page}
+          surface={surface}
+          root={root}
+          search={search}
+          followed={searchFollowed}
+        />
+      )}
       {annotations && (
         <PdfAnnotations
           doc={doc}

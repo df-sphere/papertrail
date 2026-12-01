@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   GitBranch,
   Pencil,
@@ -16,6 +23,7 @@ import type { Branch } from "./Review";
 import { useEditorDraft, EditorDraftStatus } from "./EditorDraft";
 import { editablePdfText, pageText } from "./manuscriptText";
 import { toLatex, sourceDiff, type Source } from "./latexSource";
+import { SourceEditor, revealSource } from "./SourceEditor";
 import { previewStatus } from "./previewStatus";
 import {
   hasManuscriptChanges,
@@ -24,6 +32,8 @@ import {
 } from "./editorValidation";
 import {
   sourceLine,
+  lineForPage,
+  lineRange,
   pageForLine,
   type DraftPreview,
   type PdfNavigation,
@@ -60,7 +70,11 @@ type Props = {
   preferenceError: string;
   request: Request;
   preview: (body: unknown) => Promise<DraftPreview>;
-  renderPdf: (url: string, navigation?: PdfNavigation) => ReactNode;
+  renderPdf: (
+    url: string,
+    navigation?: PdfNavigation,
+    pageChanged?: (page: number) => void,
+  ) => ReactNode;
   close: () => void;
   committed: (record: RecordData) => Promise<void>;
 };
@@ -115,12 +129,14 @@ export function PaperEditor({
     [showDiff, setShowDiff] = useState(false),
     [compiling, setCompiling] = useState(false);
   const [mapping, setMapping] = useState<SourcePage[]>([]),
+    [viewedPage, setViewedPage] = useState(1),
     [activeLine, setActiveLine] = useState(1),
     [followEdits, setFollowEdits] = useState(true),
     [navigation, setNavigation] = useState<PdfNavigation>(),
     [failedSignature, setFailedSignature] = useState("");
   const [latest, setLatest] = useState<RecordData | null>(null),
     [reviewed, setReviewed] = useState(false);
+  const skipFollow = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null),
     discardDialog = useRef<HTMLDialogElement>(null),
     extraction = useRef<ReturnType<typeof getDocument> | null>(null),
@@ -320,20 +336,31 @@ export function PaperEditor({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  useEffect(() => {
-    if (step !== "edit" || loadingText) return;
+  useLayoutEffect(() => {
+    const el = titlearea.current;
+    if (step !== "edit" || loadingText || !el) return;
     const resize = () => {
-      for (const el of [titlearea.current, textarea.current]) {
-        if (el) {
-          el.style.height = "auto";
-          el.style.height = el.scrollHeight + "px";
-        }
-      }
+      // Measure out of flow; never temporarily shrink the focused field.
+      const measure = el.cloneNode() as HTMLTextAreaElement;
+      measure.value = el.value;
+      Object.assign(measure.style, {
+        position: "absolute",
+        visibility: "hidden",
+        height: "0",
+        minHeight: "0",
+        width: `${el.getBoundingClientRect().width}px`,
+      });
+      measure.tabIndex = -1;
+      measure.removeAttribute("aria-label");
+      el.parentElement!.append(measure);
+      el.style.height = `${measure.scrollHeight}px`;
+      measure.remove();
     };
     resize();
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, [body, title, step, loadingText, showPreview]);
+    const observer = new ResizeObserver(resize);
+    observer.observe(el.parentElement!);
+    return () => observer.disconnect();
+  }, [title, step, loadingText, showPreview]);
   useEffect(() => {
     if (failedSignature && failedSignature !== signature) {
       setFailedSignature("");
@@ -371,8 +398,21 @@ export function PaperEditor({
       }));
   }
   useEffect(() => {
+    if (skipFollow.current) {
+      skipFollow.current = false;
+      return;
+    }
     if (followEdits) goToEdit();
   }, [followEdits, activeLine, previewed, signature, mapping, pdf]);
+  const viewedLine =
+    previewed === signature ? lineForPage(mapping, viewedPage) : null;
+  function findPageInSource() {
+    if (!textarea.current || !viewedLine) return;
+    const range = lineRange(body, viewedLine);
+    if (activeLine !== viewedLine) skipFollow.current = true;
+    revealSource(textarea.current, range.start, range.end);
+    setActiveLine(viewedLine);
+  }
   function trackSelection(element: HTMLTextAreaElement) {
     setActiveLine(sourceLine(element.value, element.selectionStart));
   }
@@ -467,7 +507,7 @@ export function PaperEditor({
       body.slice(0, a) + prefix + body.slice(a, b) + after + body.slice(b),
     );
     requestAnimationFrame(() => {
-      el.focus();
+      el.focus({ preventScroll: true });
       el.setSelectionRange(a + prefix.length, b + prefix.length);
     });
   }
@@ -990,33 +1030,14 @@ export function PaperEditor({
                     <List size={17} />
                   </button>
                 </div>
-                <label>
-                  <span className="editor-field-label">Manuscript text</span>
-                  <textarea
-                    ref={textarea}
-                    className={
-                      "manuscript-input" +
-                      (mode === "latex" ? " latex-input" : "")
-                    }
-                    aria-label="Manuscript text"
-                    value={body}
-                    onChange={(e) => {
-                      setBody(e.target.value);
-                      trackSelection(e.currentTarget);
-                    }}
-                    onSelect={(e) => trackSelection(e.currentTarget)}
-                    onClick={(e) => trackSelection(e.currentTarget)}
-                    onKeyUp={(e) => trackSelection(e.currentTarget)}
-                    maxLength={100000}
-                    disabled={busy}
-                    spellCheck={mode !== "latex"}
-                    placeholder={
-                      mode === "latex"
-                        ? "Paste your LaTeX document here…"
-                        : "## Abstract\n\nWrite your manuscript here…"
-                    }
-                  />
-                </label>
+                <SourceEditor
+                  value={body}
+                  onChange={setBody}
+                  inputRef={textarea}
+                  onSelection={trackSelection}
+                  disabled={busy}
+                  latex={mode === "latex"}
+                />
                 <small>
                   {mode === "latex"
                     ? "Edit the full LaTeX document. \\papertitle uses the title above. Standard article, math, geometry, tables and hyperlinks are available; external files and package downloads are disabled."
@@ -1042,20 +1063,25 @@ export function PaperEditor({
                 </div>
                 <button
                   disabled={busy || compiling || !title.trim() || !body.trim()}
+                  aria-label="Compile preview in PDF panel"
                   onClick={() => void makePreview().catch(() => {})}
                 >
                   <Eye size={15} />
-                  Update preview
+                  {compiling ? "Compiling…" : "Compile preview"}
                 </button>
               </div>
               {compileError && (
-                <div className="banner error preview-compile-error" role="alert">
+                <div
+                  className="banner error preview-compile-error"
+                  role="alert"
+                >
                   <strong>Preview not updated</strong>
                   <p>
                     {pdf
                       ? "The PDF below is the last successful preview, before your latest edits."
-                      : "The PDF below is the published paper; your draft has not compiled."}
-                    {" "}This draft cannot be committed until it compiles successfully.
+                      : "The PDF below is the published paper; your draft has not compiled."}{" "}
+                    This draft cannot be committed until it compiles
+                    successfully.
                   </p>
                   <details>
                     <summary>Compiler details</summary>
@@ -1075,6 +1101,15 @@ export function PaperEditor({
                 <button disabled={!editPage || !pdf} onClick={goToEdit}>
                   Go to current edit
                 </button>
+                {step === "edit" && (
+                  <button
+                    disabled={!viewedLine || !pdf}
+                    onClick={findPageInSource}
+                    title="Go to the first source line mapped to the PDF page you are viewing. Recompile after edits to refresh this mapping."
+                  >
+                    Find page in source
+                  </button>
+                )}
                 <small>
                   {editPage && pdf
                     ? `${activeLine === 0 ? "Title" : `Source line ${activeLine}`} · page ${editPage}`
@@ -1088,7 +1123,7 @@ export function PaperEditor({
                 a successfully compiled draft.
               </p>
               {pdf ? (
-                renderPdf(pdf, navigation)
+                renderPdf(pdf, navigation, setViewedPage)
               ) : base.state.manuscript ? (
                 renderPdf(
                   `/api/papers/${paperId}/artifacts/${base.state.manuscript.sha256}/`,

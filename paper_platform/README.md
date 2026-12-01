@@ -1,4 +1,4 @@
-# Papertrail — local paper collaboration, 0.19.0
+# Papertrail — local paper collaboration, 0.22.7
 
 Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
 share a saved Staging review, resolve conflicts one at a time, preview the combined
@@ -809,7 +809,22 @@ opens the page corresponding to the cursor's source line, including after a new
 compile. **Go to current edit** jumps there manually. Turn following off to keep your
 chosen PDF page while editing and recompiling; if the new PDF is shorter, the page
 is clamped to its last page. The preview stays visible alongside long source on desktop.
-Use **Hide PDF preview / View temporary PDF** to close or reopen it.
+Use **Hide PDF preview / View temporary PDF** to close or reopen it. Both buttons
+labeled **Compile preview** run the same compiler; neither saves a paper commit.
+
+The edit preview supports mouse-wheel/touch scrolling through all pages and the
+previous/next page buttons together. Scrolling the PDF does not move the source.
+**Find page in source** selects and reveals the first source line mapped to the
+page currently in view. This is page-level navigation, not an exact clicked-word
+lookup. It is enabled only for the currently compiled draft; recompile after edits.
+
+**Find** in the PDF highlights every text match and provides previous/next match
+buttons. Highlight positions follow page zoom and reading colors. Scanned pages
+without a text layer cannot be searched. **Find in source** highlights matching
+LaTeX/Markdown text in the main and staged editors, with previous/next controls;
+Ctrl/Cmd+F while typing opens source search. Source selection preserves Unicode
+offsets, and ordinary typing no longer briefly shrinks the editor or shifts its
+scroll position. Agent updates continue to use the same controlled source buffer.
 
 Enable **Continuous preview · after 3 seconds idle** to compile when typing stops.
 Errors retain the draft and last good PDF. **Preview not updated** appears beside

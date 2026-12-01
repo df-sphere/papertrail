@@ -1,5 +1,20 @@
 # Application versions
 
+0.22.7 source milestone — 2026-12-01, requested by the user.
+Title: Improve editor navigation and highlight search matches. Parent8f6d5e1.
+Includes completed0.22.7, tests and documentation. User files/credentials excluded.
+No source push requested. Interrupted General-conversation changes recorded as pending.
+
+0.22.7 — 2026-12-01, live on gnr-1:8766. Stable source
+viewport, highlighted PDF/source Find with match navigation, continuous edit PDF
+scrolling plus arrows, and current-page-to-source lookup. Both manual controls say
+Compile preview. First mapped source line is approximate at page level and requires
+a preview of current source. Source mirrors retain native textarea/agent editing;
+PDF highlight navigation stays inside its own pane, including lazy page remounts.
+77 units and32 browser checks pass (5 navigation/15 annotations/11 agents/1 gray
+refresh), plus build/schema/live Alice/root verification. All prior DB values and
+53 paper files preserved. No migration or source commit. Baseline8f6d5e1.
+
 0.22.6 source milestone — 2026-12-01, requested by the user.
 Title: Polish PDF rendering and agent chat history. Parent2fd15e1.
 Includes completed0.22.6, tests and documentation. User files/credentials excluded;

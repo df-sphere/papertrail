@@ -1,24 +1,48 @@
 # Paper platform plan
 
+## 2026-12-01 — Source milestone — 0.22.7
+
+Purpose: record completed editor navigation/search at the user's request.
+Title: Improve editor navigation and highlight search matches. Parent8f6d5e1.
+Passing checks recorded below; user files/credentials excluded. No push requested.
+
+## 2026-12-01 — General conversations and mentions — pending, next version unassigned
+
+Purpose: retain personal conversation visibility and make addressed requests easy to find.
+
+- [ ] Add Hide resolved conversations on General and in database-backed Preferences.
+- [ ] Allow every conversation to expand/collapse; persist each choice per user.
+- [ ] Identify conversations where the user is tagged in Pending.
+- [ ] Highlight General rooms with requests for the user and navigate to those conversations.
+- [ ] Validate persistence, targeting and existing discussion visibility.
+
+Interrupted before implementation. The requested source milestone includes completed0.22.7;
+these General-conversation changes remain pending.
+
+## 2026-12-01 — Editor navigation and highlighted search — 0.22.7 completed
+
+Purpose: keep the typing position stable while the PDF follows the edited page,
+and highlight search matches in both manuscript views.
+
+- [x] Reproduce the jump after typing in the middle/bottom of a long source document.
+- [x] Preserve editor scroll/caret position while retaining PDF page following.
+- [x] Highlight Find matches on the rendered PDF.
+- [x] Add source-editor Find with highlighted matches.
+- [x] Add regressions, update version/history and activate with preserved data.
+- [x] Enable continuous PDF scrolling with arrows and reverse page-to-source navigation.
+- [x] Use consistent Compile preview labels; preserve agent refresh and gray rendering.
+
+Resumed by explicit request, including scrolling and reverse navigation. Baseline8f6d5e1.
+
+77 units and32 browser workflows pass; build/schema/live Alice/root checks pass.
+All prior DB values and53 paper files retained. No migration, model call or source
+commit. The reverse lookup selects the first mapped line, not an exact clicked word.
+
 ## 2026-12-01 — Source milestone — 0.22.6
 
 Purpose: record the completed PDF/chat improvements at the user's request.
 Title: Polish PDF rendering and agent chat history. Parent2fd15e1.
 Passing validation recorded below; user files/credentials excluded. No push requested.
-
-## 2026-12-01 — Editor scroll and search follow-up — pending, next version unassigned
-
-Purpose: keep the typing position stable while the PDF follows the edited page,
-and highlight search matches in both manuscript views.
-
-- [ ] Reproduce the jump after typing in the middle/bottom of a long source document.
-- [ ] Preserve editor scroll/caret position while retaining PDF page following.
-- [ ] Highlight Find matches on the rendered PDF.
-- [ ] Add source-editor Find with highlighted matches.
-- [ ] Add appropriate regressions and update version/history on implementation.
-
-Requested before an interrupted turn; implementation has not started. The current
-commit request records completed0.22.6 only.
 
 ## 2026-12-01 — PDF refresh and chat usability — 0.22.6 completed
 

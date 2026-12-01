@@ -1,3 +1,4 @@
+import { SourceEditor } from "./SourceEditor";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X, Layers, Plus, RefreshCw } from "lucide-react";
 import { ExperimentForm, ExperimentCard } from "./Research";
@@ -1682,6 +1683,7 @@ function StagedPaper({
   save: (source: Source, revision: number) => Promise<void>;
 }) {
   const workspace = row.merge_source_branch ? row.state : row.draft_state;
+  const sourceInput = useRef<HTMLTextAreaElement>(null);
   const editingRevision = useRef(row.revision);
   const editor = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -1839,17 +1841,19 @@ function StagedPaper({
         </select>
       </label>
       <div className="staging-columns">
-        <label>
-          Paper source
-          <textarea
-            aria-label="Paper source"
+        <div>
+          <span>Paper source</span>
+          <SourceEditor
+            label="Paper source"
             className="staging-source"
-            spellCheck={false}
-            required
+            inputRef={sourceInput}
             value={source.body}
-            onChange={(e) => setSource({ ...source, body: e.target.value })}
+            onChange={(body) => setSource({ ...source, body })}
+            latex={source.format === "latex"}
+            required
+            disabled={busy}
           />
-        </label>
+        </div>
         {pdf && <div>{renderPdf(pdf)}</div>}
       </div>
       <label className="checkbox-label">

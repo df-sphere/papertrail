@@ -275,7 +275,7 @@ SCHEMA['info']['description'] += ' Passage/area comments retain original PDF ide
 SCHEMA['info']['version']='0.21.1'
 
 # Private chat uses separate owner-only database records and outbound workers.
-SCHEMA['info']['version']='0.22.6'
+SCHEMA['info']['version']='0.22.7'
 SCHEMA['info']['description'] = SCHEMA['info']['description'].replace('No general execution or chatbot endpoints.',
     'Private chat delegates requests to an owner-run Codex or Claude worker; the website does not call a model provider or run uploaded scripts.')
 SCHEMA['info']['description'] += (' Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. '

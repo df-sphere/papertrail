@@ -4,6 +4,9 @@ import * as pdfjs from "pdfjs-dist";
 import type { PdfNavigation } from "./previewNavigation";
 import type { AnnotationOptions } from "./PdfAnnotations";
 import { PdfPage, type PageSize } from "./PdfPage";
+import { textPage, strings } from "./pdfText";
+import { textMatches } from "./textSearch";
+import type { PdfSearchState } from "./PdfSearchHighlights";
 import { readingPage } from "./paperReading";
 export function Pdf({
   url,
@@ -15,8 +18,10 @@ export function Pdf({
   preferenceSaving,
   annotations,
   pageChanged,
+  continuousReading,
 }: {
   pageChanged?: (page: number) => void;
+  continuousReading?: boolean;
   annotations?: AnnotationOptions;
   url: string;
   navigation?: PdfNavigation;
@@ -26,9 +31,16 @@ export function Pdf({
   setOriginalColors: (value: boolean) => void;
   preferenceSaving: boolean;
 }) {
+  const searchSequence = useRef(0);
+  const [highlights, setHighlights] = useState<PdfSearchState>({
+    matches: [],
+    active: 0,
+    request: 0,
+  });
   const annotationControls = useRef<HTMLDivElement>(null);
   const [sizes, setSizes] = useState<PageSize[]>([]);
-  const continuous = !!annotations && !annotations.visible;
+  const continuous =
+    continuousReading ?? (!!annotations && !annotations.visible);
   const changed = useRef(pageChanged);
   changed.current = pageChanged;
   const scroll = useRef<HTMLDivElement>(null),
@@ -53,6 +65,8 @@ export function Pdf({
     if (!preservePage) setPage(1);
     setError("");
     setSearchResult("");
+    ++searchSequence.current;
+    setHighlights({ matches: [], active: 0, request: searchSequence.current });
     const task = pdfjs.getDocument({ url });
     let live = true;
     task.promise
@@ -167,27 +181,41 @@ export function Pdf({
       container.removeEventListener("scroll", update);
     };
   }, [continuous, sizes]);
+  function selectMatch(index: number, state = highlights) {
+    if (!state.matches.length) return;
+    const active = (index + state.matches.length) % state.matches.length;
+    const match = state.matches[active];
+    setHighlights({ ...state, active, request: ++searchSequence.current });
+    goTo(match.page);
+    setSearchResult(
+      state.matches.length === 1
+        ? `Match on page ${match.page}`
+        : `Match ${active + 1} of ${state.matches.length} · page ${match.page}`,
+    );
+  }
   async function search() {
     if (!doc || !query.trim()) return;
+    const sequence = ++searchSequence.current;
     setSearchResult("Searching…");
     try {
+      const matches: PdfSearchState["matches"] = [];
       for (let i = 1; i <= doc.numPages; i++) {
-        const content = await (await doc.getPage(i)).getTextContent();
-        if (currentDoc.current !== doc) return;
-        const text = content.items
-          .map((x) => ("str" in x ? x.str : ""))
-          .join(" ");
-        if (text.toLowerCase().includes(query.toLowerCase())) {
-          goTo(i);
-          setSearchResult(`Match on page ${i}`);
+        const content = await textPage(doc, i);
+        if (currentDoc.current !== doc || sequence !== searchSequence.current)
           return;
-        }
+        for (const match of textMatches(strings(content).join(" "), query))
+          matches.push({ ...match, page: i, id: matches.length });
       }
-      setSearchResult(
-        "No matching text. Scanned pages may lack searchable text.",
-      );
+      const next = { matches, active: 0, request: sequence };
+      if (matches.length) selectMatch(0, next);
+      else {
+        setHighlights(next);
+        setSearchResult(
+          "No matching text. Scanned pages may lack searchable text.",
+        );
+      }
     } catch {
-      if (currentDoc.current === doc)
+      if (currentDoc.current === doc && sequence === searchSequence.current)
         setSearchResult("Could not search this PDF. Please try again.");
     }
   }
@@ -196,6 +224,7 @@ export function Pdf({
       <div className="pdf-tools">
         <div className="inline">
           <button
+            type="button"
             className="icon"
             aria-label="Previous page"
             disabled={!doc || page === 1}
@@ -207,6 +236,7 @@ export function Pdf({
             {page} / {doc?.numPages || "–"}
           </span>
           <button
+            type="button"
             className="icon"
             aria-label="Next page"
             disabled={!doc || page === doc.numPages}
@@ -246,23 +276,49 @@ export function Pdf({
           <Download size={18} />
         </a>
       </div>
-      <form
-        className="pdf-search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
-        }}
-      >
+      <div className="pdf-search" role="search" aria-label="Find in PDF">
         <Search size={15} />
         <input
           aria-label="Search manuscript"
           placeholder="Find text in manuscript"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setSearchResult("");
+            setHighlights({
+              matches: [],
+              active: 0,
+              request: ++searchSequence.current,
+            });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void search();
+            }
+          }}
         />
-        <button type="submit">Find</button>
+        <button type="button" onClick={() => void search()}>
+          Find
+        </button>
+        <button
+          type="button"
+          aria-label="Previous PDF match"
+          disabled={!highlights.matches.length}
+          onClick={() => selectMatch(highlights.active - 1)}
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          aria-label="Next PDF match"
+          disabled={!highlights.matches.length}
+          onClick={() => selectMatch(highlights.active + 1)}
+        >
+          ›
+        </button>
         <small role="status">{searchResult}</small>
-      </form>
+      </div>
       {annotations && <div ref={annotationControls} />}
       <div
         className={"pdf-pages" + (continuous ? " pdf-continuous" : "")}
@@ -290,6 +346,7 @@ export function Pdf({
                 root={scroll}
                 lazy
                 annotations={page === index + 1 ? annotations : undefined}
+                search={highlights}
                 controls={annotationControls}
                 navigate={goTo}
               />
@@ -305,6 +362,7 @@ export function Pdf({
               originalColors={originalColors}
               root={scroll}
               annotations={annotations}
+              search={highlights}
               controls={annotationControls}
               navigate={goTo}
             />

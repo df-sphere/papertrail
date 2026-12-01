@@ -3162,3 +3162,30 @@ a.reproduction-file {
 .anchor-selection-actions { position: absolute; display: flex; flex-wrap: wrap; gap: 6px; z-index: 7; padding: 6px; max-width: calc(100% - 12px); background: #fff; border: 1px solid #b8c9c2; border-radius: 6px; box-shadow: 0 3px 12px #172d2929; line-height: 1.4; }
 .anchor-selection-actions button { font-size: 12px; }
 [data-theme="dark"] .anchor-selection-actions { background: #263237; border-color: #506266; }
+
+/* Mirrors provide natural source height without shrinking the focused textarea. */
+.source-editor { min-width: 0; }
+.source-surface { position: relative; }
+.source-surface .source-mirror, .source-surface .source-input {
+  display: block; box-sizing: border-box; width: 100%; margin: 0;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+  text-align: left; letter-spacing: normal; font-weight: 400;
+}
+.source-surface .source-mirror { color: transparent !important; pointer-events: none; max-height: none; overflow: visible; }
+.staging-dialog .source-surface .staging-source { padding: 10px; border: 1px solid #d7e0df; border-radius: 6px; }
+.source-surface .source-input {
+  position: absolute; inset: 0; height: 100%; min-height: 0;
+  background: transparent !important; overflow: hidden; resize: none;
+}
+.source-mirror mark { color: transparent; background: #efca4770; border-radius: 2px; }
+.source-mirror mark.current { background: #f0a53999; outline: 1px solid #a26119; }
+.source-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; line-height: 1.5; }
+.source-search input { flex: 1 1 160px; min-width: 0; }
+.source-search button { font-size: 12px; padding: 6px 8px; }
+.source-search small { font-size: 12px; }
+.pdf-search { flex-wrap: wrap; }
+.pdf-search-highlights { position: absolute; inset: 0; pointer-events: none; user-select: none; overflow: clip; }
+.pdf-search-highlights .paper-text-layer * { user-select: none !important; }
+.pdf-search-highlight { position: absolute; background: #f6cc3866; outline: 1px solid #9b7618; border-radius: 2px; }
+.pdf-search-highlight.current { background: #ff9e3b88; outline: 2px solid #b56513; }
+.pdf-pages { overscroll-behavior: contain; }

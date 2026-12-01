@@ -1,3 +1,56 @@
+2026-12-01 — User-requested source milestone — 0.22.7
+User requests commit of the completed editor navigation/search changes. Title:
+Improve editor navigation and highlight search matches; parent8f6d5e1. Includes
+stable source scrolling, PDF/source Find highlights, continuous PDF pages, reverse
+page lookup, consistent preview labels, tests and documentation. Recorded77 units,
+32 browser workflows, build/schema/live checks pass; final diff check clean. No
+code changed since validation; no additional test run needed for this commit.
+The intervening General-conversation request was interrupted before implementation:
+record hide-resolved preference, per-user expand/collapse, tagged Pending indicators
+and highlighted room/conversation navigation as pending. No partial code exists.
+Exclude user AGENTS.md, pending_paper.txt, run-meeting.sh and secret launchers.
+No runtime data, source push, live content change or service restart requested.
+
+2026-12-01 — Editor navigation and highlighted search activated — 0.22.7
+Live on gnr-1:8766. Native controlled source textarea now uses a mirror for natural
+height and highlighted Find, avoiding transient shrink/caret scroll jumps; prior
+repro displaced635px, fixed middle/end typing retains exact viewport. PDF tracking
+and agent updates remain functional. PDF Find highlights all matches, with previous/
+next navigation; shared text-layer ranges keep geometry aligned at zoom. Continuous
+PDF scrolling coexists with arrows. Find page in source selects/reveals the first
+mapped line on the viewed page, enabled only for a current compiled draft. Both
+manual preview buttons say Compile preview; neither publishes. Search navigation
+only scrolls the PDF pane, and lazy page remounts never refollow an old match.
+77 frontend units and32 isolated browser workflows pass:5 navigation,15 annotations,
+11 chat/agent and1 gray-frame test. Build, schema parity and final diff checks pass.
+Live Alice/root checks verify search highlights/assets and unchanged heads/preferences;
+no browser errors. Backup accounts-pre-editor-navigation-20261201T204536Z.sqlite3
+retains all prior DB values and53 common files. Reports test-results/live-editor-
+navigation-{preservation,verification}.json. No migration, actual model call, live
+content edit, agent-service restart or source commit. Source baseline8f6d5e1.
+User AGENTS.md, pending_paper.txt, run-meeting.sh and secret launchers untouched.
+Unanswered optional toolbar/comment-approval choices remain unchanged.
+
+2026-12-01 — Editor navigation checks pass — 0.22.7 in progress
+Reproduced old typing jump:635px displacement. New source mirror sizing retains
+exact viewport position in middle/end and adds highlighted source Find. Shared
+PDF text helpers support literal/all-match highlights with next/previous controls.
+Editing previews now scroll continuously, retaining arrows/source following and
+reverse first-mapped-line lookup guarded by current compiled source. Both preview
+buttons now say Compile preview.77 unit checks and5 isolated browser flows pass,
+including real manual/idle compilation, reverse navigation, zoom, Unicode search
+and narrow/dark layout. A scroll assertion initially sampled before animation-frame
+navigation; corrected timing passes. Fix staged mirror max-height inheritance before
+final agent/annotation regressions. No live activation, content changes or commit.
+
+2026-12-01 — Editor navigation and highlighted search — 0.22.7 in progress
+Read instructions/history/references; baseline8f6d5e1. User requests stable source
+scroll while typing, PDF/source search highlights, continuous PDF scrolling with
+arrows, and a preview-to-source button. Update/Compile preview use the same compiler;
+standardize labels. Inspect resize-induced scroll clamping, preserve agent buffer
+updates and gray rendering. Implement isolated regressions and validate before live
+activation. No commit requested; user files/credential launchers untouched.
+
 2026-12-01 — User-requested source milestone — 0.22.6
 User requests commit after the completed PDF/chat improvements. Milestone: Polish
 PDF rendering and agent chat history; parent2fd15e1. Includes offscreen gray PDF

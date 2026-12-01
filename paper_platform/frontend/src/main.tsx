@@ -1742,6 +1742,7 @@ function App() {
               renderPdf={(url) => (
                 <Pdf
                   url={url}
+                  continuousReading
                   preservePage
                   darkMode={darkMode}
                   originalColors={originalPaperColors}
@@ -1928,6 +1929,7 @@ function App() {
             renderPdf={(url) => (
               <Pdf
                 url={url}
+                continuousReading
                 preservePage
                 darkMode={darkMode}
                 originalColors={originalPaperColors}
@@ -2488,10 +2490,12 @@ function App() {
                 ?.scrollIntoView({ block: "start" }),
             );
           }}
-          renderPdf={(url, navigation) => (
+          renderPdf={(url, navigation, pageChanged) => (
             <Pdf
               url={url}
               navigation={navigation}
+              pageChanged={pageChanged}
+              continuousReading
               preservePage
               darkMode={darkMode}
               originalColors={originalPaperColors}

@@ -1,3 +1,34 @@
+CURRENT — 2026-12-01: user requests source milestone0.22.7, parent8f6d5e1.
+Title: Improve editor navigation and highlight search matches. Completed editor/PDF
+work, tests and documentation included. Recorded77 units/32 browser checks plus
+build/schema/live verification pass; no code changes since validation.
+Next pending request (interrupted before any implementation): General hide-resolved
+checkbox in Preferences, per-user persistent expand/collapse for all conversations,
+Pending tagged indicators and room highlights/navigation to addressed conversations.
+Preserve AGENTS.md/pending_paper.txt/run-meeting.sh and secret token.sh/zagent.sh.
+No source push or live changes requested by the commit action.
+
+CURRENT — 2026-12-01:0.22.7 editor navigation/search live on gnr-1:8766.
+SourceEditor uses an in-flow transparent pre mirror for natural height/highlights
+and an overlaid native controlled textarea. Never height:auto the focused source;
+old browser repro shifted635px, final typing keeps exact scroll. Title measured
+out of flow. revealSource only runs for explicit Find or reverse lookup; PDF
+navigation only adjusts its own container. lineForPage chooses first valid line
+on current page, lineRange preserves UTF-16 offsets. Reverse button guarded by
+current source signature; skipFollow prevents round-trip PDF repositioning.
+PdfViewer continuousReading enabled for main edit/staging/review previews. Shared
+pdfText helpers extracted from annotations; TextLayer ranges project real glyph
+bounds for Find. searchSequence cancels obsolete searches. PdfPage retains the
+followed request ref across lazy highlight remounts, preventing old-match jumps.
+Both preview controls say Compile preview; PDF-panel aria-label distinguishes it.
+77 units and32 browser checks pass:5 navigation,15 annotations,11 agents,1 gray.
+Live Alice/root check search highlights, matching assets and unchanged heads/prefs.
+Activation backup accounts-pre-editor-navigation-20261201T204536Z.sqlite3 preserved
+all prior DB values and53 paper files. Reports live-editor-navigation-{preservation,
+verification}.json in test-results. Schema parity/diff clean. No migration, model
+call, live content edit or agent-service restart. No commit authorized. Preserve
+user files/secret launchers. Optional toolbar/comment-approval choices unchanged.
+
 CURRENT — 2026-12-01: user requests source milestone0.22.6, parent2fd15e1.
 Title: Polish PDF rendering and agent chat history. All completed PDF/chat polish,
 regression tests and docs included; existing live0.22.6 remains unchanged.

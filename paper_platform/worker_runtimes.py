@@ -275,7 +275,7 @@ class CodexRuntime:
             return result['result']
 
         try:
-            rpc('initialize', {'clientInfo': {'name': 'papertrail', 'title': 'Papertrail', 'version': '0.22.6'},
+            rpc('initialize', {'clientInfo': {'name': 'papertrail', 'title': 'Papertrail', 'version': '0.22.7'},
                                'capabilities': {'experimentalApi': True}})
             proc.send({'method': 'initialized'})
             identity = job.get('session_id') or job['context'].get('resume_session')
