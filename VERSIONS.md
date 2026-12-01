@@ -1,5 +1,81 @@
 # Application versions
 
+0.22.5 source milestone — 2026-12-01, requested after user confirmation.
+Title: Add agent chat, shared drafts and preview controls. Parent5e13e88.
+Includes completed0.22.0–0.22.5 app/worker, migrations0017–0019, tests and docs.
+Validation is recorded in the entries below. User files/credentials excluded;
+no source push requested. Toolbar preference remains unanswered.
+
+0.22.5 — 2026-12-01, live on gnr-1:8766: failed paper compilation now shows
+Preview not updated beside the retained PDF, with local expandable compiler details.
+A failed retry cannot label older output current. Manual and idle human compilation,
+human edits after agent corrections, source-error recovery and staged repairs verified
+with real LaTeX. No synchronization failure reproduced; saved source had invalid
+formatting before documentclass and was preserved.68 units and12 browser workflows,
+build/schema/diff and live checks pass. No migration or source commit. All prior
+DB values and53 paper files retained. Toolbar preference awaiting user response.
+
+0.22.4 — 2026-12-01, live on gnr-1:8766: human owners can delete unpublished
+content drafts from saved cards and open reviews. Confirmation, exact revision,
+active-chat checks and publication protection preserve newer work and commits;
+deleted drafts disappear from lists/chat while revision history stays in the DB.
+Chat shows three distinct drafts by latest request, with rank, title, branch,
+status and time; number 1 is marked Latest. Repeated requests share one link.
+59 backend, 65 frontend unit checks and 5 isolated browser workflows pass, plus
+build/schema/live checks. No migration. All prior database values and 53 paper
+files retained through activation; no live draft deletion or source commit.
+
+0.22.3 — 2026-12-01, live ongnr-1:8766: content-draft commits close their window
+and return to the destination paper. Changed papers automatically show source diff
+and current/proposed PDFs; failed preview retains source and retry controls. Agent
+corrections update the open main/staged source editor and compile once even with
+continuous preview off. Draft comparison ignores key order and compiler feedback,
+but protects newer human edits. Bounded SQLite save retries preserve revision and
+idempotency checks.25 backend,65 frontend,11 chat,16 staging and12 merge browser
+checks pass; build/schema/live checks pass. No migration, worker restart or source
+commit. All pre-existing DB values and49 paper files preserved through activation.
+
+0.22.2 — 2026-12-01, live ongnr-1:8766: agent content changes require drafts and
+human review by default. Explicit owner commit checkbox is stored per agent; open
+paper/experiment editor assistance remains uncommitted even when commits are allowed.
+Chat reflects/enforces current policy; existing explicit grants retained. Fixed late
+experiment cleanup closing a newly opened editor.91 backend,64 frontend,31 worker/MCP,
+10 chat and16 staging browser workflows pass. Build/schema/live Alice/root checks
+pass; all previous DB values and47 paper files preserved. No migration or source
+commit. Comment-approval scope pending; existing comment policy unchanged.
+
+0.22.1 restart follow-up — 2026-12-01, live ongnr-1:8766: migration0019 tracks
+explicit worker shutdown. Clean exit immediately releases identity and interrupts
+unfinished work without replay; stale old-instance heartbeats/stops are fenced.
+Legacy shutdown payload supported.31 worker/MCP and32 backend chat/account tests
+pass. Backup preserves all existing DB values and47 paper files. No source commit.
+
+0.22.1 worker follow-up — 2026-12-01: explicitly approved routine Papertrail tool
+consent within existing grants/review. Questions and broader permissions remain
+interactive. Codex directory-only command writes enforced by explicit native policy;
+no command network or general temporary-directory writes. Both providers receive
+selected paper/experiment context at initialization and before subsequent turns.
+30 worker/MCP tests,17 backend tests and native filesystem boundary smoke pass.
+No website migration/restart; owner worker restart required. No source commit.
+
+0.22.1 — 2026-12-01, live ongnr-1:8766: Codex MCP tool consent reaches
+chat (Allow once/Deny/Cancel); unsupported interactions fail explicitly. Composer
+Tab focuses Send before review. Visible Stop covers queued/running/approval/input
+states and preserves unsent text.21 worker/MCP,16 backend,64 frontend tests and9
+browser workflows pass, plus build. No migration; all DB rows/47 paper files
+preserved. Owner worker restart required to load the adapter fix.
+
+0.22.0 — 2026-11-30, live ongnr-1:8766: private multi-chat and Codex/Claude
+outbound workers with native session IDs, human local permissions/questions,
+request-scoped MCP access, recoverable paper/experiment buffers, conflict review,
+diff/undo and automatic reading/staging updates. Migrations0017/0018; uploaded
+draft assets stored once, revision-only idle polls.107 backend regressions and43
+final focused checks,64 frontend assertions,17 adapter/MCP checks,8 browser flows
+pass. Live Alice/root verified; all old DB rows and47 common files preserved.
+Provider adapters use fake peers in tests; Codex native login check passes, Claude
+needs local login. No live worker registered or model inference performed. Source
+uncommitted by request; baseline5e13e88. See README for worker setup.
+
 0.21.1 — 2026-11-30, live ongnr-1:8766: General-recipient discussions appear in
 every paper participant's Pending until resolved, with a General comments filter.
 Reopening restores them; mixed replies and inherited branches count once. API/MCP

@@ -42,6 +42,8 @@ import type { Anchor, AnchorInput, Placement } from "./anchors";
 import { commentPageGroup } from "./paperReading";
 import { Pending, type PendingItem } from "./Pending";
 import { General, type RoomDestination } from "./General";
+import { Chat } from "./Chat";
+import { getChatDraft } from "./chatState";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
 import { CompareCommits } from "./Compare";
@@ -804,6 +806,24 @@ function App() {
   const accountRef = useRef(session?.user?.username);
   accountRef.current = session?.user?.username;
   paperRef.current = paperId + "|" + branch + "|" + selected;
+  const refreshState = useRef({
+    editing,
+    modal,
+    busy,
+    selected,
+    branch,
+    paperId,
+    record,
+  });
+  refreshState.current = {
+    editing,
+    modal,
+    busy,
+    selected,
+    branch,
+    paperId,
+    record,
+  };
   const initialConflictLink = useRef(window.location.search);
   function selectConflict(id: string) {
     setActiveConflict(id);
@@ -925,10 +945,11 @@ function App() {
     id = paperId,
     commit = selected,
     selectedBranch = branch,
+    quiet = false,
   ) {
     if (!id) return;
     const gen = ++generation.current;
-    setBusy(true);
+    if (!quiet) setBusy(true);
     try {
       const r = await api<Commit>(
         `papers/${id}/?branch=${encodeURIComponent(selectedBranch)}${commit ? "&commit=" + commit : ""}`,
@@ -963,7 +984,8 @@ function App() {
     } catch (e) {
       if (gen === generation.current) setError((e as Error).message);
     } finally {
-      if (gen === generation.current && !saving.current) setBusy(false);
+      if (!quiet && gen === generation.current && !saving.current)
+        setBusy(false);
     }
   }
   useEffect(() => {
@@ -1007,6 +1029,26 @@ function App() {
         if (live) {
           setBranches(result);
           setSyncUnavailable(false);
+          const current = refreshState.current;
+          const newest = result.find((b) => b.name === current.branch);
+          if (
+            newest &&
+            current.record &&
+            newest.head !== current.record.id &&
+            current.paperId === paperId
+          ) {
+            if (
+              !current.selected &&
+              !current.branch.startsWith("review/") &&
+              !current.editing &&
+              !current.modal &&
+              !current.busy &&
+              !saving.current &&
+              !getChatDraft()
+            ) {
+              await load(paperId, "", current.branch, true);
+            } else setNewer(true);
+          }
         }
       } catch {
         if (live) setSyncUnavailable(true);
@@ -2401,6 +2443,16 @@ function App() {
           </div>
         )}
       </main>
+      {paperId && session.user && (
+        <Chat
+          key={paperId + "|" + session.user.username}
+          paperId={paperId}
+          branch={branch}
+          commit={record?.id || ""}
+          username={session.user.username}
+          request={api}
+        />
+      )}
       {comparing && record && (
         <CompareCommits
           key={paperId}
@@ -2565,6 +2617,8 @@ function App() {
             record ? (
             <ExperimentForm
               paperId={paperId}
+              request={api}
+              branch={branch}
               experiment={
                 modal === "Edit experiment"
                   ? state?.experiments[experimentId]

@@ -7,6 +7,10 @@ class WorkspacePermission(IsAuthenticated):
     def has_permission(self, request, view):
         if not super().has_permission(request, view):
             return False
+        job = getattr(request, 'chat_job', None)
+        if job:
+            from .chat import restrict_job
+            restrict_job(request, job)
         credential = getattr(request, 'staging_credential', None)
         if credential:
             proposal = credential.proposal

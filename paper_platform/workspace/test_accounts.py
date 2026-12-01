@@ -215,7 +215,8 @@ class TokenMigrationTests(TransactionTestCase):
         after = [('workspace', '0009_agent_token_controls')]
         executor = MigrationExecutor(connection)
         executor.migrate(before)
-        self.addCleanup(lambda: MigrationExecutor(connection).migrate(after))
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
         apps = executor.loader.project_state(before).apps
         user = apps.get_model('auth', 'User').objects.create(username='migration-user')
         old = apps.get_model('workspace', 'Agent')

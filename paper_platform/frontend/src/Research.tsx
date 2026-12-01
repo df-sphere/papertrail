@@ -3,6 +3,8 @@ import { FileDiff, MessageSquare, Pencil, Plus, X } from "lucide-react";
 import type { Experiment, SectionTab } from "./sections";
 import { EvidenceEditor, EvidenceView } from "./Evidence";
 import { EvidencePreview } from "./EvidencePreview";
+import { useEditorDraft, EditorDraftStatus } from "./EditorDraft";
+import type { Request } from "./chatState";
 import {
   emptyEvidence,
   evidenceValidation,
@@ -28,7 +30,15 @@ export function ExperimentForm({
   close,
   paperId,
   staging = false,
+  request,
+  branch = "master",
+  draftBase,
+  proposalId,
 }: {
+  request?: Request;
+  branch?: string;
+  draftBase?: string;
+  proposalId?: string;
   staging?: boolean;
   experiment?: Experiment;
   tabs: SectionTab[];
@@ -48,8 +58,79 @@ export function ExperimentForm({
   const [diff, setDiff] = useState<DiffLine[] | null>(null);
   useEffect(() => setDiff(null), [scripts, evidence]);
   const formRef = useRef<HTMLFormElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [fields, setFields] = useState<Record<string, string | string[]>>({
+    title: experiment?.title || "",
+    question: experiment?.question || "",
+    summary: experiment?.summary || "",
+    conclusions: experiment?.conclusions || "",
+    metrics: experiment?.metrics.length
+      ? JSON.stringify(experiment.metrics, null, 2)
+      : "",
+    note: experiment
+      ? "Updated experiment evidence"
+      : "Added evidence for review",
+    tab_ids: experiment?.tab_ids || (initialTab ? [initialTab] : []),
+  });
+  function captureFields() {
+    if (!formRef.current) return;
+    const data = new FormData(formRef.current);
+    setFields(
+      Object.fromEntries([
+        ...[
+          "title",
+          "question",
+          "summary",
+          "conclusions",
+          "metrics",
+          "note",
+        ].map((name) => [name, String(data.get(name) || "")]),
+        ["tab_ids", data.getAll("tab_ids").map(String)],
+      ]),
+    );
+  }
+  const sharedDraft = useEditorDraft({
+    paperId,
+    branch,
+    base: draftBase || base,
+    kind: "experiment",
+    target: [proposalId, experiment?.id].filter(Boolean).join(":"),
+    proposalId,
+    request,
+    blocked: !!readingFiles,
+    payload: { fields, evidence, scripts, uploads },
+    apply: (payload) => {
+      const next = payload.fields as Record<string, string | string[]>;
+      setFields(next);
+      setEvidence(payload.evidence as typeof evidence);
+      setScripts(payload.scripts as typeof scripts);
+      setUploads(payload.uploads as typeof uploads);
+      setDiff(null);
+      setError("");
+      if (formRef.current)
+        for (const element of Array.from(formRef.current.elements)) {
+          if (!(
+            element instanceof HTMLInputElement ||
+            element instanceof HTMLTextAreaElement
+          ))
+            continue;
+          if (element.name === "tab_ids" && element instanceof HTMLInputElement)
+            element.checked = ((next.tab_ids as string[]) || []).includes(
+              element.value,
+            );
+          else if (Object.hasOwn(next, element.name))
+            element.value = String(next[element.name]);
+        }
+    },
+  });
   function draft(form: FormData) {
     let metrics;
     try {
@@ -110,20 +191,27 @@ export function ExperimentForm({
     <form
       className="editor-form experiment-editor-form"
       ref={formRef}
-      onChange={() => setDiff(null)}
+      onChange={() => {
+        setDiff(null);
+        captureFields();
+      }}
       onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         setError("");
         setBusy(true);
         try {
+          if (request) await sharedDraft.prepareCommit();
           await save(
             draft(form),
             String(form.get("note")),
             pinnedBase,
             pendingUploads(evidence, uploads),
           );
-          close();
+          await sharedDraft.finish();
+          // Staging may have already unmounted this editor after saving. Its
+          // delayed buffer cleanup must not close a subsequently opened editor.
+          if (mounted.current) close();
         } catch (error) {
           setError((error as Error).message);
         } finally {
@@ -131,6 +219,7 @@ export function ExperimentForm({
         }
       }}
     >
+      <EditorDraftStatus draft={sharedDraft} />
       <label>
         Title
         <input

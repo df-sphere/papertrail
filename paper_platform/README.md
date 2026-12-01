@@ -13,6 +13,11 @@ title and branch; save changes and reopen it with **Open draft** whenever needed
 see drafts on papers you can access. Each draft belongs to one paper, branch and
 starting commit. Humans and their authorized agents can edit the same draft.
 Other paper participants can view it and comment on a retained revision.
+The human owner can use **Delete draft** on a saved-draft card or inside an open
+review. Confirming removes an unpublished draft from saved lists and chat links;
+its database history is retained and paper commits are unchanged. Deletion checks
+the current revision and waits for any agent request using that draft to finish
+or be stopped. Committed drafts and merge reviews cannot be deleted this way.
 
 New drafts start with an empty **Changes in this draft** view. Existing content
 is preserved in the underlying workspace. Use **Add experiment**, **Edit existing
@@ -20,6 +25,12 @@ experiment**, **Add section**, **Edit existing section**, or **Edit staged paper
 Only changed experiments and sections appear by default, with added/updated/removed/
 restored labels. **Full workspace preview** includes unchanged content for context.
 Saving creates a draft revision; **Approve and commit** creates the branch commit.
+After a successful draft commit, the review window closes and the paper opens at
+the destination branch. Failed validation or publication keeps the draft open.
+When the paper has changed, its source diff opens automatically and the current
+and proposed PDFs render without clicking **Compile proposed paper**. Compilation
+errors appear beside the comparison; its source diff remains available for repair.
+Unchanged papers are omitted from the default changes view.
 
 **Merge branches**, beside the branch selector, opens a separate view with source
 and destination choices and **Saved merge reviews**. **Start merge review** compares
@@ -80,9 +91,12 @@ page links bind to the proposal's starting manuscript, preserving the existing
 version-specific link rule. A link to newly written paper pages can be added after
 publication; section titles and experiment assignments can be staged together now.
 
-Under **Account & agents → Your agents → Permissions**, choose **Disabled**,
-**Requires approval**, or **Allowed** for each capability. Existing agents retain
-research permissions; administration, deletion and conflict decisions start disabled.
+Under **Account & agents → Your agents → Permissions**, **Allow this agent to
+commit without human approval** is off by default. Paper, experiment and section
+changes go into a draft for human approval. Only the human owner can enable this
+database-backed preference for an agent; previously saved explicit grants are retained.
+Other capabilities offer **Disabled**, **Requires approval**, or **Allowed**.
+Administration, deletion and conflict decisions start disabled.
 Your current paper memberships and branch rights bound every grant. Content and
 publication marked Requires approval use staging. Administrative, branch and
 published-comment actions return a link under **Agent approvals**, where the human
@@ -795,7 +809,12 @@ is clamped to its last page. The preview stays visible alongside long source on 
 Use **Hide PDF preview / View temporary PDF** to close or reopen it.
 
 Enable **Continuous preview · after 3 seconds idle** to compile when typing stops.
-Errors retain the draft and last good PDF and show diagnostics. **Done** stays
+Errors retain the draft and last good PDF. **Preview not updated** appears beside
+that PDF, identifying it as older output; **Compiler details** opens the error log
+in the same panel. A failed retry never labels the previous PDF as current, even
+if identical source compiled earlier. Human typing and incoming agent corrections
+both render the current source; later human edits continue to compile normally.
+**Done** stays
 available to retry compilation; changing the source clears the old error. It opens
 commit review only after a successful current build, and **Commit changes** remains
 blocked until then. A failed retry also requires recompilation even if that same
@@ -1045,8 +1064,170 @@ ownership plus final compilation. New shared reviews are listed in Staging.
 Scientific interpretation remains the reviewer's responsibility.
 
 The prototype requires a unique common ancestor. Ambiguous histories with multiple
-lowest common ancestors are rejected. Branch deletion, automatic conflict advice
-and a chatbot are not implemented.
+lowest common ancestors are rejected. Branch deletion and automatic conflict
+advice are not implemented. Private terminal-agent chat is described below.
+
+## Private chat with a terminal agent (0.22)
+
+**Agent chat** is available at the lower right of each paper, including paper and
+experiment editors and Staging. Chats belong to the signed-in human and selected
+agent; other collaborators, including root, cannot read them through the website.
+Shared comments remain separate. **Chats** lists retained conversations and local
+services. New chat preserves older chats, queues native session creation, and
+shows copyable Papertrail chat and native session IDs when the worker confirms them.
+The worker reads the selected commit's manuscript, description, experiment sections
+and experiments before initialization, then supplies them to the agent for context.
+The initial response confirms what it read without making changes. This uses the
+terminal provider's normal usage allowance. The snapshot is loaded again before
+each later request, including resumed chats, with that request's restricted credential.
+Large context is explicitly marked partial; missing details and PDF-only manuscripts
+must be read through Papertrail tools before the agent relies on them. An offline
+worker leaves requests queued.
+
+Run the worker on a Linux or macOS machine with your data and terminal-agent login. A research
+working directory and existing compute access remain yours to choose; TB-scale data
+stays there. The website receives messages and explicitly published artifacts.
+Create a Papertrail agent under **Account & agents**, give it access to the paper,
+and store its token in a private file outside your repository (owner-readable only).
+Use the existing MCP Python environment or install `requirements-mcp.txt` into one.
+
+```bash
+# Check dependencies and an existing local login; this makes no model request.
+python3 paper_platform/agent_worker.py --agent codex \
+  --mcp-python /absolute/path/to/mcp-venv/bin/python \
+  --cwd /absolute/path/to/research --check
+
+# Keep this process running while the website sends requests.
+python3 paper_platform/agent_worker.py --agent codex \
+  --api-url http://127.0.0.1:8766 \
+  --token-file /absolute/path/to/private-papertrail-token \
+  --mcp-python /absolute/path/to/mcp-venv/bin/python \
+  --cwd /absolute/path/to/research \
+  --state-dir /absolute/path/to/private-worker-state
+```
+
+For Claude Code, replace `--agent codex` with `--agent claude`, sign in locally
+with Claude, and use a different state directory. The website stores no model
+provider API key. Codex uses its App Server protocol; Claude uses its noninteractive
+CLI with an MCP permission tool. Current adapters require those CLI capabilities;
+an unsupported or signed-out runtime reports **Needs attention**. `--executable`
+selects a specific installed CLI. The service is an outbound client: it exposes
+no incoming network listener. Use HTTPS for remote sites or a loopback SSH tunnel.
+If the worker runs on the same host as Papertrail, its API URL is that host's
+loopback address; a worker on your laptop needs your forwarded local URL.
+
+Optional startup flags:
+
+- `--paper-id PAPER_UUID --branch my/branch` creates a new chat and native session.
+- Add `--session-id NATIVE_ID` to resume an existing native conversation instead.
+  Already-linked sessions reopen the corresponding chat.
+- Without `--paper-id`, the service listens for **New chat** requests from the site.
+- `--label "Research workstation"` names the service in the website.
+
+Keep the state directory across restarts: it stores the service identity, native
+session mapping and uncertain final responses. A file lock prevents two worker
+processes from using it. Each service handles one request at a time; additional
+requests queue. To open a conversation locally, **Pause new requests**, wait for
+its current task to finish, then use `codex resume NATIVE_ID` or
+`claude --resume NATIVE_ID` on that same machine/account and working directory.
+Resume website requests after closing the local session. Local terminal turns
+stay in the native history; they are not imported into website chat history.
+
+**Local permissions and questions.** Built-in Papertrail tools run without repeated
+consent prompts under the current request's credential. Saved agent grants, paper
+membership, branch ownership and review-before-commit requirements still apply.
+Permission to invoke `ask_user` or the permission host does not answer a question or
+grant the underlying command permission. Clarifying questions still wait for you.
+Other runtime command/file and MCP tool permission requests appear in chat with the
+actual requested action. Choose **Allow once**,
+**Deny**, or **Cancel task**. Clarifying questions have an answer form. No timeout,
+disconnection or missing answer grants permission. Codex retains its workspace
+sandbox and on-request approval policy; its explicit command write roots are the
+worker's `--cwd` directory, with general `/tmp`, `$TMPDIR` and command network access
+excluded. Ordinary work inside the directory uses that native sandbox; broader
+permissions still require a decision. The worker does not auto-approve a shell
+command just because its displayed working directory is inside the project.
+Protected control directories may also require approval. Claude retains its default permission
+policy. Their ordinary already-permitted operations can run without prompting.
+User-agent publication grants and branch ownership remain separate checks.
+Approval is not a remote-desktop replacement: native interactive login or other
+unsupported terminal prompts require attention on the worker machine.
+Unrecognized Codex tool consent (`mcpServer/elicitation/request`, empty form) also
+appears here; Allow once never enables session-wide or permanent access. Other MCP forms or
+sign-in flows stop with an explicit unsupported-flow error. After updating worker
+code, stop that worker with Ctrl+C and rerun its launch command; existing chats
+and native sessions remain available. A previously declined message is not replayed.
+Clean Ctrl+C shutdown releases the service immediately, so you can restart the
+same launcher without waiting. Unfinished work becomes Interrupted and requires
+inspection before resuming; saved native sessions and proposals are retained.
+After a crash or lost connection, the heartbeat/lease reservation can take up to
+90 seconds to expire. A running worker normally appears as `agent_worker.py` in
+the process list; `zagent.sh` is only its launcher.
+
+**Draft assistance.** Opening a paper or experiment editor creates a recoverable
+DB buffer, including unfinished LaTeX, raw measurement text, figures, tables,
+recipes and pending uploads. Sending flushes the latest buffer before queuing;
+the message displays its target. The agent reads `papertrail_chat_context`, then
+`papertrail_editor_draft`, and updates using the current revision. No commit is
+made. Agent updates appear automatically when safe; newer human edits trigger
+**Keep my edits / Use incoming draft**, with a diff. Undo restores the last agent
+update while that buffer is still unchanged. Agent paper corrections update the
+visible source and trigger one preview compilation in both the main and staged
+paper editors, even with continuous compilation off. The preference stays unchanged.
+Compiler-error text and JSON object ordering do not count as newer human edits;
+actual source, experiment and uploaded-file changes still require comparison.
+The human's ordinary Done/Save workflow still validates before committing. This
+draft-only restriction applies even when the agent has permission to commit.
+
+**Publication.** From a reading view, related paper/section/experiment edits use
+one staging proposal and one validated commit. Without the explicit commit grant,
+chat shows **Human review required** and the server enforces it even if a client
+requests direct publication. Once the owner enables the grant, **Review before
+committing** can be unchecked for a request; it still starts checked. An explicit
+review request takes precedence over direct instructions. When review is required,
+the request token cannot publish. Direct publication still requires the agent's
+current grants and branch ownership. A proposal
+link opens the paper diff and experiment results. Chat in an existing staging
+review targets that proposal. Current reading/staging views refresh after changes;
+active editors and historical snapshots are preserved. Comments remain DB records.
+
+Chat's **Recent drafts** shows up to three distinct drafts, ordered by the newest
+request referencing each one. **1 · Latest** is at the top; every link includes its
+title, branch, status and request time. Repeated requests for one draft produce one
+link. Deleted drafts disappear, and older saved drafts remain accessible in Staging.
+
+History loads the recent 50 messages with **Load older messages**. Closing the
+panel preserves the selected chat, composer and reading position and does not
+cancel work. Rename, archive and unarchive are available. **Stop** beside the task status cancels the current queued/running
+request, including requests waiting for approval or an answer. It preserves unsent
+text and saved changes. Access is revoked immediately; the worker stops its active
+CLI on its next heartbeat (normally within five seconds). Tab from a nonempty
+composer focuses **Send** before the review checkbox. Service presence refreshes
+from heartbeats; a missing heartbeat becomes **Disconnected**, and an expired
+request becomes **Interrupted**. Inspect retained files, drafts, proposals and
+external jobs before choosing **Resume after inspecting saved work**. An external
+job already submitted by a CLI may continue after cancellation; cancellation
+stops the worker's active CLI, not an independent scheduler job. Final-response
+retries are idempotent and never automatically rerun a completed model turn.
+
+Migrations0017–0019 add chat, service, request, approval and editor-history tables,
+draft upload storage, and explicit service shutdown timestamps.
+Uploaded draft files are stored once by checksum and shared by revisions; idle
+draft polls return revision metadata instead of resending file contents.
+Include them in private DB backups; these records are not exported to paper Git.
+Native CLI conversation files and the worker journal remain on the worker machine
+and need their own backup if native-session recovery is required.
+Request credentials expire with the lease, are revoked at completion/cancellation,
+and never allow a draft assistant to mutate an unrelated buffer or publish.
+
+Validation: `bash paper_platform/dev.sh browser-chat` runs isolated website flows.
+`bash paper_platform/dev.sh browser-draft-links` checks draft deletion, stale-save
+protection and the numbered recent links on desktop/mobile with temporary data.
+`python -m unittest test_worker test_mcp` from `paper_platform` with MCP dependencies
+checks protocol behavior using deterministic peers, with no provider inference.
+Provider references: [Codex App Server](https://developers.openai.com/codex/app-server),
+[Claude headless](https://code.claude.com/docs/en/headless), and
+[Claude permission tool result format](https://code.claude.com/docs/en/errors#permission-prompt-tool-returned-an-invalid-result).
 
 ## Agent quick-start
 
@@ -1405,8 +1586,8 @@ server and fixture credentials are not a production deployment.
    manifests, Slurm submission/status, selected result publication and provenance.
    Training data measured in terabytes stays on the cluster, alongside workers.
    The website receives approved small result artifacts and metadata.
-3. Isolated per-human/per-agent Dev execution and integrated model-provider chat,
-   with approved credentials, context-sharing and resource limits.
+3. Managed isolated Dev execution and compute resource limits. Private chat now
+   connects an owner-run terminal agent; it does not provision isolated machines.
 4. Private production deployment and operational recovery validation.
 
 In **History**, select a commit and click **Check out this commit** to open the
@@ -1415,8 +1596,9 @@ view: branch heads and server Git working files are unchanged. **Branch from thi
 revision** creates an editable branch; **Return to current** loads the branch's
 latest state. Discussion visibility continues to follow its database commit anchors.
 
-There are no general-purpose execution or chatbot endpoints in this release.
-Neither an API token nor clicking a chart can run a scientific job. The approved
+The website does not run uploaded scripts or provide a general execution endpoint.
+Private chat can ask the connected terminal agent to work on its own machine.
+Neither an API token nor clicking a chart alone runs a scientific job. The approved
 real manuscript, common-folder destination, reviewers and compute allocations
 remain decisions for the next applicable stage.
 

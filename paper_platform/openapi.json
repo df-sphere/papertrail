@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.21.1",
-    "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically."
+    "version": "0.22.5",
+    "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically. Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. Only the owner and the selected account agent can read a conversation; root has no override. Each claimed request has a 90-second renewable lease and a short-lived paper/draft/proposal-scoped token. Agent content publication requires human review by default; the owner may explicitly allow commits in per-agent preferences. Draft-only requests cannot publish even with that grant; review-first requests cannot approve themselves. Native command approvals never grant paper publication rights."
   },
   "servers": [
     {
@@ -2080,6 +2080,10 @@
           "commit_id",
           "paper_version"
         ]
+      },
+      "EditorBuffer": {
+        "type": "object",
+        "description": "Paper: document {format,title,body}, description and optional compile_error. Experiment: fields {title,question,summary,conclusions,metrics,note,tab_ids}; metrics remains raw text; evidence {subsections:[{id,title,explanation,charts,tables}],reproductions:{id:recipe}}; scripts [{name,content}]; uploads {sha256:{sha256,content_base64}}. Same evidence shapes as committed experiments, with empty/unfinished values allowed. Every update replaces the entire buffer: preserve unchanged fields and uploads. Maximum 16 MiB."
       }
     }
   },
@@ -5362,8 +5366,8 @@
                           "approval",
                           "allowed"
                         ],
-                        "description": "Publish content commits",
-                        "default": "allowed"
+                        "description": "Commit paper and experiment changes without human approval",
+                        "default": "approval"
                       },
                       "comments": {
                         "enum": [
@@ -5883,6 +5887,71 @@
               "format": "uuid"
             },
             "description": "For a delegated action requiring approval, retry its exact original request and Idempotency-Key with this ID after the human approves. Content publication requiring review uses staging instead."
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Human owner deletes an unpublished content draft at its exact revision. Requires confirmed=true; active agent requests must finish or stop first. Retains history, revokes review credentials and removes the draft from normal reads/lists/chat links. Published drafts and merges cannot be deleted.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "expected_revision",
+                  "confirmed"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
           }
         ]
       }
@@ -6841,6 +6910,1253 @@
         {
           "in": "path",
           "name": "thread_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/chat/context/": {
+      "get": {
+        "summary": "Current request context for a scoped runtime token, including attachments, captured draft, policy and proposal; job is null for ordinary credentials.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      }
+    },
+    "/chat/services/": {
+      "get": {
+        "summary": "List only your services; readiness includes native login check and last contact.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Account-level agent registers its worker. Live instance takeover and provider changes are refused.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "instance": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "provider": {
+                    "enum": [
+                      "codex",
+                      "claude"
+                    ]
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "machine": {
+                    "type": "string"
+                  },
+                  "working_directory": {
+                    "type": "string"
+                  },
+                  "runtime_ready": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "instance",
+                  "provider",
+                  "label",
+                  "machine",
+                  "working_directory"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/chat/services/{service_id}/": {
+      "post": {
+        "summary": "Worker heartbeat renews active leases. action=stop, sent after native process shutdown, releases the service immediately, revokes unfinished requests and preserves them as interrupted. runtime_ready=false alone means connected but not ready.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "instance": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "action": {
+                    "enum": [
+                      "heartbeat",
+                      "stop"
+                    ],
+                    "default": "heartbeat"
+                  },
+                  "runtime_ready": {
+                    "type": "boolean"
+                  },
+                  "error": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "instance"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Owner pauses/resumes new requests; current work continues.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "paused"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "service_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/chat/services/{service_id}/claim/": {
+      "post": {
+        "summary": "Account-level worker atomically claims one queued job. A nonempty result includes a scoped token, claim and session ID; do not log the token.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "instance": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "instance"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "service_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/chat/jobs/{job_id}/": {
+      "post": {
+        "summary": "Account-level worker callback; exact instance and claim required. complete/fail event_id is stable across delivery retries. release acknowledges a stopped cancelled process.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "instance": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "claim": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "action": {
+                    "enum": [
+                      "status",
+                      "release",
+                      "session",
+                      "progress",
+                      "approval",
+                      "complete",
+                      "fail"
+                    ]
+                  },
+                  "event_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": "string"
+                  },
+                  "body": {
+                    "type": "string"
+                  },
+                  "runtime_id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "permission",
+                      "input"
+                    ]
+                  },
+                  "payload": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "instance",
+                  "claim",
+                  "action"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "job_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/chat/": {
+      "get": {
+        "summary": "Owner-only conversations and services for this paper; archived=1 includes archived chats.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a conversation and queue native initialization; same Idempotency-Key returns the same chat.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "service_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "session_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "service_id"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/chat/{chat_id}/": {
+      "get": {
+        "summary": "Private conversation, recent jobs, service presence and pending local permissions/questions. Includes recent_drafts: up to three distinct non-deleted proposals ordered by their newest request in this conversation, with title, branch, status and last_requested_at.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Human owner renames, archives, pauses or saves chat display state.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "client_state": {
+                    "type": "object",
+                    "properties": {
+                      "composer": {
+                        "type": "string"
+                      },
+                      "read_id": {
+                        "type": "integer"
+                      },
+                      "scroll": {
+                        "type": "number"
+                      },
+                      "selected_at": {
+                        "type": "number"
+                      },
+                      "review_first": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": []
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "chat_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/chat/{chat_id}/messages/": {
+      "get": {
+        "summary": "Recent 50 user-visible messages; before/after integer cursors page retained history; response items and has_more.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human owner queues a request and saves its exact branch/editor context. Save and supply draft_revision before sending. Draft requests force review and cannot publish.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "maxLength": 32000
+                  },
+                  "context": {
+                    "type": "object",
+                    "properties": {
+                      "branch": {
+                        "type": "string"
+                      },
+                      "base_commit": {
+                        "type": "string"
+                      },
+                      "draft_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "draft_revision": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "proposal_id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "attachments": {
+                        "type": "array",
+                        "maxItems": 3,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "maxLength": 240
+                            },
+                            "text": {
+                              "type": "string",
+                              "maxLength": 256000
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "text"
+                          ]
+                        }
+                      }
+                    },
+                    "required": []
+                  },
+                  "review_first": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "chat_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/chat/{chat_id}/jobs/{job_id}/": {
+      "post": {
+        "summary": "Human owner cancels or explicitly resumes failed/interrupted work after inspecting saved results. Never automatically repeat an uncertain local command.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "cancel",
+                      "retry"
+                    ]
+                  },
+                  "confirmed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "action"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "chat_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "job_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/chat/{chat_id}/approvals/{approval_id}/": {
+      "post": {
+        "summary": "Human owner answers an exact live approval. Local permissions allow once/deny/cancel; input requests answer with question-ID keys. Expired decisions cannot authorize work.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "enum": [
+                      "allow",
+                      "deny",
+                      "cancel",
+                      "answer"
+                    ]
+                  },
+                  "answer": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "chat_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "approval_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/drafts/": {
+      "get": {
+        "summary": "Human owner finds recoverable open editor drafts; optional kind, branch, base_commit, target filters.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "post": {
+        "summary": "Human owner creates an unfinished paper or experiment buffer; no compilation or Git commit.",
+        "responses": {
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          },
+          "201": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "paper",
+                      "experiment"
+                    ]
+                  },
+                  "branch": {
+                    "type": "string"
+                  },
+                  "base_commit": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  },
+                  "payload": {
+                    "$ref": "#/components/schemas/EditorBuffer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "branch",
+                  "base_commit",
+                  "payload"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ]
+    },
+    "/papers/{paper_id}/drafts/{draft_id}/": {
+      "get": {
+        "summary": "Read owner editor buffer and revision; history=1 includes last ten snapshots. Agent needs the matching request token.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Replace buffer only at expected_revision. Conflicts return 409 without overwrite. Only the human owner can close the buffer.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "payload": {
+                    "$ref": "#/components/schemas/EditorBuffer"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "expected_revision"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Keep this UUID across retries of the same operation."
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "paper_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "in": "path",
+          "name": "draft_id",
           "required": true,
           "schema": {
             "type": "string",

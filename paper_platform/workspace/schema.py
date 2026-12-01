@@ -273,3 +273,60 @@ SCHEMA['info']['description'] += ' Passage/area comments retain original PDF ide
 
 # Shared General recipients are included in every authorized participant's Pending.
 SCHEMA['info']['version']='0.21.1'
+
+# Private chat uses separate owner-only database records and outbound workers.
+SCHEMA['info']['version']='0.22.5'
+SCHEMA['info']['description'] = SCHEMA['info']['description'].replace('No general execution or chatbot endpoints.',
+    'Private chat delegates requests to an owner-run Codex or Claude worker; the website does not call a model provider or run uploaded scripts.')
+SCHEMA['info']['description'] += (' Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. '
+    'Only the owner and the selected account agent can read a conversation; root has no override. '
+    'Each claimed request has a 90-second renewable lease and a short-lived paper/draft/proposal-scoped token. '
+    'Agent content publication requires human review by default; the owner may explicitly allow commits in per-agent preferences. '
+    'Draft-only requests cannot publish even with that grant; review-first requests cannot approve themselves. Native command approvals never grant paper publication rights.')
+draft_payload = {'type':'object','description':'Paper: document {format,title,body}, description and optional compile_error. '
+    'Experiment: fields {title,question,summary,conclusions,metrics,note,tab_ids}; metrics remains raw text; '
+    'evidence {subsections:[{id,title,explanation,charts,tables}],reproductions:{id:recipe}}; scripts [{name,content}]; '
+    'uploads {sha256:{sha256,content_base64}}. Same evidence shapes as committed experiments, with empty/unfinished '
+    'values allowed. Every update replaces the entire buffer: preserve unchanged fields and uploads. Maximum 16 MiB.'}
+SCHEMA['components']['schemas']['EditorBuffer']=draft_payload
+context = obj({'branch':S,'base_commit':S,'draft_id':UUID,'draft_revision':{'type':'integer','minimum':1},'proposal_id':UUID,
+    'attachments':{'type':'array','maxItems':3,'items':obj({'name':{'type':'string','maxLength':240},'text':{'type':'string','maxLength':256000}},['name','text'])}})
+chat_paths={
+ '/chat/context/':{'get':operation('Current request context for a scoped runtime token, including attachments, captured draft, policy and proposal; job is null for ordinary credentials.')},
+ '/chat/services/':{'get':operation('List only your services; readiness includes native login check and last contact.'),
+    'post':operation('Account-level agent registers its worker. Live instance takeover and provider changes are refused.',obj({
+        'id':UUID,'instance':UUID,'provider':{'enum':['codex','claude']},'label':S,'machine':S,'working_directory':S,'runtime_ready':{'type':'boolean'},'error':S},
+        ['id','instance','provider','label','machine','working_directory']))},
+ '/chat/services/{service_id}/':{'post':operation('Worker heartbeat renews active leases. action=stop, sent after native process shutdown, releases the service immediately, revokes unfinished requests and preserves them as interrupted. runtime_ready=false alone means connected but not ready.',obj({'instance':UUID,'action':{'enum':['heartbeat','stop'],'default':'heartbeat'},'runtime_ready':{'type':'boolean'},'error':S},['instance'])),
+    'patch':operation('Owner pauses/resumes new requests; current work continues.',obj({'paused':{'type':'boolean'}},['paused']))},
+ '/chat/services/{service_id}/claim/':{'post':operation('Account-level worker atomically claims one queued job. A nonempty result includes a scoped token, claim and session ID; do not log the token.',obj({'instance':UUID},['instance']))},
+ '/chat/jobs/{job_id}/':{'post':operation('Account-level worker callback; exact instance and claim required. complete/fail event_id is stable across delivery retries. release acknowledges a stopped cancelled process.',obj({
+    'instance':UUID,'claim':UUID,'action':{'enum':['status','release','session','progress','approval','complete','fail']},'event_id':UUID,
+    'session_id':S,'detail':S,'body':S,'runtime_id':S,'kind':{'enum':['permission','input']},'payload':{'type':'object'}},['instance','claim','action']))},
+ '/papers/{paper_id}/chat/':{'get':operation('Owner-only conversations and services for this paper; archived=1 includes archived chats.'),
+    'post':operation('Create a conversation and queue native initialization; same Idempotency-Key returns the same chat.',obj({'service_id':UUID,'branch':S,'title':S,'session_id':S},['service_id']),write=True)},
+ '/papers/{paper_id}/chat/{chat_id}/':{'get':operation('Private conversation, recent jobs, service presence and pending local permissions/questions.'),
+    'patch':operation('Human owner renames, archives, pauses or saves chat display state.',obj({'title':S,'archived':{'type':'boolean'},'paused':{'type':'boolean'},
+        'client_state':obj({'composer':S,'read_id':{'type':'integer'},'scroll':{'type':'number'},'selected_at':{'type':'number'},'review_first':{'type':'boolean'}})}))},
+ '/papers/{paper_id}/chat/{chat_id}/messages/':{'get':operation('Recent 50 user-visible messages; before/after integer cursors page retained history; response items and has_more.'),
+    'post':operation('Human owner queues a request and saves its exact branch/editor context. Save and supply draft_revision before sending. Draft requests force review and cannot publish.',obj({'body':{'type':'string','maxLength':32000},'context':context,'review_first':{'type':'boolean','default':True}},['body']),write=True)},
+ '/papers/{paper_id}/chat/{chat_id}/jobs/{job_id}/':{'post':operation('Human owner cancels or explicitly resumes failed/interrupted work after inspecting saved results. Never automatically repeat an uncertain local command.',obj({'action':{'enum':['cancel','retry']},'confirmed':{'type':'boolean'}},['action']))},
+ '/papers/{paper_id}/chat/{chat_id}/approvals/{approval_id}/':{'post':operation('Human owner answers an exact live approval. Local permissions allow once/deny/cancel; input requests answer with question-ID keys. Expired decisions cannot authorize work.',obj({'decision':{'enum':['allow','deny','cancel','answer']},'answer':{'type':'object','additionalProperties':S}},['decision']))},
+ '/papers/{paper_id}/drafts/':{'get':operation('Human owner finds recoverable open editor drafts; optional kind, branch, base_commit, target filters.'),
+    'post':operation('Human owner creates an unfinished paper or experiment buffer; no compilation or Git commit.',obj({'kind':{'enum':['paper','experiment']},'branch':S,'base_commit':S,'target':S,'payload':ref('EditorBuffer')},['kind','branch','base_commit','payload']),write=True)},
+ '/papers/{paper_id}/drafts/{draft_id}/':{'get':operation('Read owner editor buffer and revision; history=1 includes last ten snapshots. Agent needs the matching request token.'),
+    'patch':operation('Replace buffer only at expected_revision. Conflicts return 409 without overwrite. Only the human owner can close the buffer.',obj({'expected_revision':{'type':'integer','minimum':1},'payload':ref('EditorBuffer'),'closed':{'type':'boolean'}},['expected_revision']),write=True)},
+}
+for path, methods in chat_paths.items():
+    import re as _re
+    if '{' in path:
+        methods['parameters']=[{'in':'path','name':name,'required':True,'schema':UUID} for name in _re.findall(r'{(.*?)}',path)]
+    paths[path]=methods
+for path in ('/chat/services/','/papers/{paper_id}/chat/','/papers/{paper_id}/chat/{chat_id}/messages/','/papers/{paper_id}/drafts/'):
+    paths[path]['post']['responses']['201']=paths[path]['post']['responses'].pop('200')
+
+# Saved draft deletion retains history and never deletes content commits.
+paths['/papers/{paper_id}/staging/{proposal_id}/']['delete'] = operation(
+    'Human owner deletes an unpublished content draft at its exact revision. Requires confirmed=true; active agent requests must finish or stop first. Retains history, revokes review credentials and removes the draft from normal reads/lists/chat links. Published drafts and merges cannot be deleted.',
+    obj({'expected_revision': {'type': 'integer', 'minimum': 1}, 'confirmed': {'type': 'boolean'}}, ['expected_revision', 'confirmed']), write=True)
+paths['/papers/{paper_id}/chat/{chat_id}/']['get']['summary'] += ' Includes recent_drafts: up to three distinct non-deleted proposals ordered by their newest request in this conversation, with title, branch, status and last_requested_at.'

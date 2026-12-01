@@ -1,8 +1,20 @@
 from django.urls import path, re_path
 from workspace import views
-from workspace import staging_views, approval_views, community, pending
+from workspace import staging_views, approval_views, community, pending, chat
 
 urlpatterns = [
+    path('api/chat/context/', chat.context_view),
+    path('api/chat/services/', chat.services_view),
+    path('api/chat/services/<uuid:service_id>/', chat.service_view),
+    path('api/chat/services/<uuid:service_id>/claim/', chat.claim_view),
+    path('api/chat/jobs/<uuid:job_id>/', chat.worker_job_view),
+    path('api/papers/<uuid:paper_id>/chat/', chat.chats_view),
+    path('api/papers/<uuid:paper_id>/chat/<uuid:chat_id>/', chat.chat_view),
+    path('api/papers/<uuid:paper_id>/chat/<uuid:chat_id>/messages/', chat.messages_view),
+    path('api/papers/<uuid:paper_id>/chat/<uuid:chat_id>/jobs/<uuid:job_id>/', chat.job_action_view),
+    path('api/papers/<uuid:paper_id>/chat/<uuid:chat_id>/approvals/<uuid:approval_id>/', chat.approval_view),
+    path('api/papers/<uuid:paper_id>/drafts/', chat.drafts_view),
+    path('api/papers/<uuid:paper_id>/drafts/<uuid:draft_id>/', chat.draft_view),
     path('api/papers/<uuid:paper_id>/pending/', pending.inbox),
     path('api/papers/<uuid:paper_id>/reminders/', community.reminder_create),
     path('api/papers/<uuid:paper_id>/reminders/<uuid:reminder_id>/', community.reminder_update),

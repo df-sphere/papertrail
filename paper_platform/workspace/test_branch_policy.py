@@ -31,6 +31,8 @@ class BranchPolicyTests(RuntimeMixin, TestCase):
         self.prepare_evidence()
         Membership.objects.filter(paper_id=self.pid, user=self.bob).update(role='editor')
         self.agent, token = issue_agent(self.alice, 'Writer', [self.pid])
+        # These tests isolate branch ownership after the owner permits commits.
+        self.agent.permissions = {'publish': 'allowed'}; self.agent.save()
         self.agent_client = APIClient()
         self.agent_client.credentials(HTTP_AUTHORIZATION='Bearer '+token)
 

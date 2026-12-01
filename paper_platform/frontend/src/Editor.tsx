@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { getDocument } from "pdfjs-dist";
 import type { Branch } from "./Review";
+import { useEditorDraft, EditorDraftStatus } from "./EditorDraft";
 import { editablePdfText, pageText } from "./manuscriptText";
 import { toLatex, sourceDiff, type Source } from "./latexSource";
+import { previewStatus } from "./previewStatus";
 import {
   hasManuscriptChanges,
   manuscriptProblem,
@@ -76,7 +78,7 @@ export function PaperEditor({
   request,
   preview,
   renderPdf,
-  close,
+  close: closeEditor,
   committed,
 }: Props) {
   function canSaveTo(value: string) {
@@ -131,7 +133,10 @@ export function PaperEditor({
     compileSequence = useRef(0),
     retry = useRef<{ signature: string; key: string } | null>(null);
   const source: Source = { format: mode, title, body };
+  const [agentCompile, setAgentCompile] = useState(false);
   const signature = JSON.stringify({ base: base?.id, source });
+  const compileError = failedSignature === signature ? error : "";
+  const previewVisible = step === "commit" || showPreview;
   currentSignature.current = signature;
   const diff = useMemo(
     () => (showDiff ? sourceDiff(initialText, source) : []),
@@ -143,6 +148,42 @@ export function PaperEditor({
       title !== initialText.title ||
       description !== base.state.description ||
       body !== initialText.body);
+  const sharedDraft = useEditorDraft({
+    paperId,
+    branch,
+    base: base?.id || "",
+    kind: "paper",
+    payload: {
+      document: source,
+      description,
+      compile_error: failedSignature === signature ? error : "",
+    },
+    request,
+    enabled: !loadingText && !!base,
+    apply: (payload) => {
+      const updated = payload.document as Source;
+      setTitle(updated.title);
+      setBody(updated.body);
+      setMode(updated.format);
+      setDescription(String(payload.description || ""));
+      setError("");
+      setFailedSignature("");
+      setPreviewed("");
+      setShowPreview(true);
+      setAgentCompile(true);
+    },
+  });
+  function close() {
+    void sharedDraft.finish();
+    closeEditor();
+  }
+  useEffect(() => {
+    if (!agentCompile || compiling || loadingText || !base) return;
+    setAgentCompile(false);
+    void makePreview().catch((problem) => {
+      if (live.current) setError(problem.message);
+    });
+  }, [agentCompile, compiling, loadingText, signature]);
   const protectedMaster = !root && branch === "master";
   const protectedBranch = !canSaveTo(branch);
   const target = newBranch ? name : branch;
@@ -433,6 +474,7 @@ export function PaperEditor({
   async function save() {
     if (!base) return;
     if (commitProblem) throw new Error(commitProblem);
+    await sharedDraft.prepareCommit();
     const envelope = {
       branch,
       expected_head: base.id,
@@ -453,6 +495,7 @@ export function PaperEditor({
         retry.current.key,
       );
       retry.current = null;
+      await sharedDraft.finish();
       await committed(r);
     } catch (e) {
       if ((e as { status?: number }).status === 409) setStale(true);
@@ -589,7 +632,7 @@ export function PaperEditor({
           {commitProblem}
         </p>
       )}
-      {error && (
+      {error && (!compileError || !previewVisible) && (
         <div className="banner error" role="alert">
           {failedSignature === signature && (
             <strong>
@@ -632,6 +675,7 @@ export function PaperEditor({
           </button>
         </div>
       )}
+      <EditorDraftStatus draft={sharedDraft} />
       <div className="editor-branch-bar">
         <GitBranch size={17} />
         <label>
@@ -987,13 +1031,13 @@ export function PaperEditor({
                 <div>
                   <h3>Temporary PDF preview</h3>
                   <small>
-                    {compiling
-                      ? "Compiling current draft…"
-                      : previewed === signature
-                        ? "Matches this draft"
-                        : pdf
-                          ? "Preview needs updating"
-                          : "Current published PDF"}
+                    {previewStatus({
+                      compiling,
+                      current: signature,
+                      rendered: previewed,
+                      failed: failedSignature,
+                      hasPdf: !!pdf,
+                    })}
                   </small>
                 </div>
                 <button
@@ -1004,6 +1048,21 @@ export function PaperEditor({
                   Update preview
                 </button>
               </div>
+              {compileError && (
+                <div className="banner error preview-compile-error" role="alert">
+                  <strong>Preview not updated</strong>
+                  <p>
+                    {pdf
+                      ? "The PDF below is the last successful preview, before your latest edits."
+                      : "The PDF below is the published paper; your draft has not compiled."}
+                    {" "}This draft cannot be committed until it compiles successfully.
+                  </p>
+                  <details>
+                    <summary>Compiler details</summary>
+                    <pre>{compileError}</pre>
+                  </details>
+                </div>
+              )}
               <div className="preview-follow-controls">
                 <label className="checkbox-label">
                   <input

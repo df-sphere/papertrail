@@ -1,3 +1,584 @@
+2026-12-01 — User-requested source milestone — 0.22.5
+User confirms editing works and requests commit. Milestone: Add agent chat, shared
+drafts and preview controls; parent5e13e88. Includes completed0.22.0–0.22.5 app,
+worker, migrations0017–0019, tests and documentation: private terminal-agent chat,
+permissions/stop/restart, shared buffers, human review by default, automatic draft
+comparisons, owner draft deletion, unique recent links and truthful compile feedback.
+Latest validation:68 frontend units,12 chat browser flows, build and live Alice/root
+checks pass; prior59 backend/5 draft-link browser and31 worker checks recorded above.
+Final diff check clean. Excludes user AGENTS.md edits, pending_paper.txt,
+run-meeting.sh and credential scripts token.sh/zagent.sh; no runtime data is staged.
+No source push requested. Toolbar preference and comment-approval scope remain
+unanswered; existing behavior retained. User's confirmation supersedes earlier
+unresolved preview symptoms; no further source repair performed by this task.
+
+2026-12-01 — Preview failure feedback and human/agent validation live — 0.22.5
+Live on gnr-1:8766. New Preview not updated notice beside the PDF identifies older
+output and exposes Compiler details locally. Failed retry takes priority over an
+older successful same-source render; obsolete failures do not taint corrected source.
+Read-only diagnosis: latest retained buffer has empty bold/italic/itemize wrappers
+before documentclass, producing Missing begin{document}; source not modified.
+No human/agent synchronization regression reproduced. Both unchanged0.22.4 and
+updated0.22.5 pass12 browser workflows with manual/idle human edits before/after
+agent correction, undo, conflicts and staged repairs. Updated tests also reproduce
+the malformed prefix, verify stale PDF notice and recovery after human correction.
+68 frontend units, TypeScript/Vite build, schema export and diff checks pass. Live
+Alice/root verification passes with unchanged heads/preferences and current assets.
+Idle backup accounts-pre-preview-status-20261201T190848Z.sqlite3 preserves all prior
+DB values and53 paper files. Reports test-results/live-preview-status-{preservation,
+verification}.json. No migration, real worker/model request, live source change or
+source commit. Explained toolbar inserts LaTeX (last icon is a bullet list).
+Asked remove toolbar vs clear labels; no answer yet, so existing toolbar retained.
+Current saved source needs the empty prefix removed; app displays why it cannot compile.
+
+2026-12-01 — Preview regression reproduced as invalid retained source — 0.22.5
+Read-only inspection finds empty bold/italic/itemize commands before documentclass
+in the latest saved paper buffer; compiler reports Missing begin{document}. No
+live source changed. Expanded real-LaTeX browser checks on unchanged0.22.4 pass:
+manual/idle human updates, subsequent human edits after agent correction, undo and
+collision protection, and staged repairs (12 workflows). No synchronization failure
+reproduced. Add failure status beside PDF and expandable local compiler log; never
+label a failed retry current. Three unit regressions plus65 existing pass; build
+passes. Expanded failure/recovery browser checks running. Toolbar choice pending;
+user asked explanation, not removal. No actual worker/model action or source commit.
+
+2026-12-01 — Manual/agent paper preview regression investigation — 0.22.5 in progress
+User reports both manual and continuous preview omit new human edits after shared
+agent editor support. Read instructions/history/reference requirements. Trace
+source synchronization, compilation and PDF rendering; reproduce in isolated tests
+with human changes before/after agent updates. Explain existing LaTeX insertion
+toolbar; no removal requested. No source commit or live content changes planned.
+
+2026-12-01 — Draft deletion and recent chat links activated — 0.22.4
+Live on gnr-1:8766. Delete draft is available to human owners on saved content
+cards and open reviews; confirmation/revision checks and active-job/publication
+guards prevent lost work. Deleted drafts leave lists, Pending and recent links;
+state/revision history remains retained, and scoped review credentials are revoked.
+Chat lists three distinct drafts by latest request, numbered with 1 Latest and
+title/branch/status/time. Deduplication spans the whole conversation.
+59 backend, 65 frontend unit checks and 5 isolated browser workflows pass, plus
+TypeScript/Vite build, schema/migration/diff checks. Live Alice/root verification
+passes with matching assets, unchanged heads/preferences and no browser errors.
+Idle activation backup accounts-pre-draft-links-20261201T184922Z.sqlite3 preserves
+all previous database values and 53 paper files. Reports under paper_platform/
+test-results/live-draft-links-{preservation,verification}.json. No migration,
+actual draft deletion, worker restart, model request or source commit. Prior
+comment-approval question remains unresolved; existing comment behavior unchanged.
+
+2026-12-01 — Draft deletion/recent-link validation passed — 0.22.4
+59 backend,65 frontend unit checks and5 isolated browser workflows pass. Browser
+covers distinct newest-first ranks/titles, cancelled/confirmed card deletion,
+revision mismatch preservation, deletion from open review and refreshed mobile
+links with unchanged branch heads. Non-root owner permissions, published Git state,
+active chat exclusion, credential revocation/history retention and more-than20-job
+deduplication covered in backend tests. Build/schema/migration/diff checks pass.
+Preparing backed-up idle local activation. No actual draft deletion, live worker/
+model request, credential mutation or source commit.
+
+2026-12-01 — Saved draft deletion/recent links backend validated — 0.22.4
+Owner-only DELETE checks exact revision, confirmation, active chat use, and retained
+Git publication before marking an unpublished content draft deleted. Retains state/
+revision history, revokes scoped review credentials, excludes from reads/lists/Pending
+and recent chat links; repeat request is idempotent. Published drafts/merge reviews
+remain protected. Chat returns three distinct proposals ordered by latest request,
+including older entries beyond the20-job display window; links show rank/title/
+branch/status/date and mark1 Latest. UI delete actions in list and open review.
+59 backend tests,65 frontend units/build pass. Focused browser run pending. No live
+mutation, real worker/model requests or source commit. No migration required.
+
+2026-12-01 — Saved-draft deletion and recent chat links requested — 0.22.4 in progress
+Read instructions/history/references. User requests deleting saved drafts and showing
+only three clearly ordered chat draft links. Existing chat limit counts jobs, so
+repeated jobs duplicate one draft. Implement owner-controlled deletion of unpublished
+content drafts as a retained-history deleted status; omit from lists/chat, prevent
+publication/access and preserve branch history. Add three distinct recent drafts,
+newest request first, numbered with title/status. No actual drafts to be deleted
+by this implementation task and no source commit requested.
+
+2026-12-01 — Draft review/editor refresh activated — 0.22.3
+Live ongnr-1:8766. Successful content-draft commits close the window and open the
+destination paper; failed saves remain editable. Changed papers show source diff
+and automatically compiled current/proposed PDFs, with inline failures and retry.
+Agent corrections update visible main/staged source buffers and compile once even
+with continuous preview off; no commit is made. Semantic comparison ignores JSON
+key order/compiler diagnostics but preserves real concurrent edits and uploads.
+Bounded SQLite draft retries keep exact revision/idempotency checks and roll back
+failed attempts; exhausted locks return recoverable409. MCP guidance requires
+saving corrected source rather than compiling an unrelated document.
+25 backend,65 frontend,11 chat,16 staging and12 merge browser checks pass, plus
+TypeScript/Vite build, schema/migration/diff checks. Real missing-brace repair tests
+verify corrected source, PDF, unchanged heads and safe conflict handling. Live
+Alice/root checks pass with current assets and retained preferences/branch heads.
+Idle-only activation backup accounts-pre-draft-review-20261201T181552Z.sqlite3;
+all previous DB values and49 paper files preserved through restart. No migration,
+actual worker restart, model call, request replay, live content mutation or source
+commit. Reports test-results/live-draft-review-{preservation,verification}.json;
+example screenshot draft-review-agent-staged.png. Earlier user files/secret launchers
+retained. Comment-approval scope from prior task remains unanswered and unchanged.
+
+2026-12-01 — Draft review final validation passed — 0.22.3
+25 backend chat tests,65 frontend unit checks,11 chat,16 staging and12 merge browser
+workflows pass. Missing-brace tests use real isolated LaTeX: agent update replaces
+source in the open main/staged editor, clears errors and renders corrected PDF with
+continuous preview off. Saving stages the corrected paper; comparison renders both
+PDFs automatically and content stays uncommitted. Newer typing remains protected.
+SQLite retry regressions verify rollback, idempotency, bounded exhaustion and no
+lost intervening revision. Build/schema/migration/diff checks pass. Preparing idle
+backed-up activation. No actual worker/model action, live content write or commit.
+
+2026-12-01 — Concurrent editor save exposed SQLite lock upgrade — 0.22.3
+The real chat race test hit SQLite SQLITE_BUSY during editor PATCH while worker
+heartbeat wrote. Added at most3 retries of the rolled-back DB-only draft update,
+preserving request identity and expected revision; each retry reloads current state.
+Persistent lock returns a recoverable409; unrelated database errors propagate.
+Tests cover rollback/idempotency, bounded exhaustion and an intervening human save
+that must never be overwritten. Focused backend/chat browser runs in progress.
+16 staging and12 merge browser workflows pass,65 frontend units/build pass. No live
+changes, actual worker requests or source commit.
+
+2026-12-01 — Draft review UI and source synchronization implemented — 0.22.3
+Successful content-draft publication closes the review and opens its branch paper;
+failed publication remains editable. New PaperComparison automatically renders
+current/proposed PDFs when manuscript changes; revision keys and aborts discard
+old responses, errors stay beside the comparison, source diff remains visible.
+Main/staged editors apply incoming corrected source; staged editor now compiles once
+on incoming updates even if continuous preview is off. Semantic draft equality is
+key-order independent and ignores compiler feedback for collision checks, while
+full-payload saves still preserve errors for agent context. Real human edits and
+uploads remain protected. MCP guidance explicitly requires saving corrected source.
+65 frontend unit checks/build and16 staging browser workflows pass. Chat regressions
+proved missing-brace source/PDF repair in both editors; correcting test button labels
+before final full run. Merge regressions in progress. No live changes or commit.
+
+2026-12-01 — Draft review and agent editor refresh requested — 0.22.3 in progress
+Read instructions/history/reference tasks. User requests closing draft review after
+successful commit, automatic paper comparison only when changed, and agent fixes
+updating the open source editor plus compiled preview. Existing main editor applies
+buffer updates; staged editor lacks one-shot compilation on incoming corrections.
+Inspecting comparison and synchronization races. User clarified paper diff should
+appear by default only with actual paper changes. Preserve newer human edits,
+explicit commit control and existing data; no source commit requested.
+
+2026-12-01 — Agent drafts by default activated — 0.22.2
+Live ongnr-1:8766 after idle check and backup accounts-pre-draft-policy-
+20261201T173000Z.sqlite3. All pre-existing DB values and47 paper files preserved
+through restart; no migration. Missing publish permission now requires human review;
+explicit stored grants retained. Owner checkbox under Account & agents / Your agents
+/ Permissions persists per agent. Chat enforces review from current grants. Open
+paper/experiment editor assistance stays draft-only even for commit-enabled agents;
+explicit review, delegated grants and branch ownership remain enforced.
+Also fixed late experiment buffer cleanup closing a newly opened editor; deterministic
+browser regression delays cleanup. Permission panel now uses full dialog width.
+91 backend,64 frontend,31 worker/MCP,10 chat and16 staging browser workflows pass;
+TypeScript/Vite build, schema parity, migration consistency and diff checks pass.
+Live Alice/root verification confirms current assets, saved preferences/heads and
+no browser errors; Alice's active agent checkbox remains off. No real worker start/
+stop, model call, request replay, credential change, paper mutation or source commit.
+Server policy needs no worker restart. Comments retain existing grants pending the
+user's unanswered clarification on whether discussion comments also need approval.
+Reports: test-results/live-draft-policy-{preservation,verification}.json. Source
+remains uncommitted on5e13e88, preserving earlier work and secret user launchers.
+
+2026-12-01 — Default review final isolated validation passed — 0.22.2
+91 backend,64 frontend,31 worker/MCP,10 chat and16 staging browser workflows pass.
+The staging suite includes default denial, explicit permission, human publication,
+DB preference persistence, compound updates, compilation and delayed buffer cleanup
+while opening another experiment. TypeScript/Vite build and schema export checks
+pass, no migration drift or diff whitespace errors. Preparing idle-only local
+activation with account backup and before/after preservation checks. Comment scope
+still unanswered; existing comments policy retained. No actual worker/model action,
+paper write, new credentials or source commit.
+
+2026-12-01 — Staging regression exposed editor cleanup race — 0.22.2
+Broader isolated staging flow saved an experiment, opened Add experiment, then a
+late shared-buffer close callback dismissed the new editor. This is a real race,
+not a selector issue. ExperimentForm now ignores close callbacks after unmount;
+browser test deliberately holds old draft cleanup while entering the next draft.
+Rebuilt frontend; full staging regression rerun in progress. Previous91 backend,
+64 frontend,31 protocol and10 chat workflows pass. Live preview still unchanged.
+No agent calls, actual content changes or source commit.
+
+2026-12-01 — Default review and editor isolation validated — 0.22.2
+Missing publish grant now requires approval; existing explicit grants remain.
+Added owner-only commit checkbox backed by Agent.permissions, enforced chat review
+flag and draft-only controls. Paper/experiment editor requests cannot commit even
+with publish allowed; delegated grants, explicit review and branch policy retained.
+91 backend,64 frontend,31 worker/MCP checks and10 chat browser workflows pass;
+staging browser regression still running. Corrected stale collaborator test to use
+root, consistent with existing policy. Sandbox blocks worker sockets/compiler;
+approved host reruns pass. First staging run used a wrong relative build path;
+rerunning with absolute path. No live writes, model requests or source commit.
+Permission form now uses full dialog width. Final build/idle backed-up activation
+next. Comment-approval scope question remains unanswered; existing behavior retained.
+
+2026-12-01 — Agent draft-first policy requested — 0.22.2 in progress
+User requires default human review, explicit owner preference to allow agent
+commits, and assistance in open paper/experiment drafts without commits. Re-read
+instructions/history/references. Existing publish default is allowed when omitted;
+live agents have no explicit publish grant. Changing default to approval with clear
+per-agent checkbox and enforced chat review state; preserve explicit saved grants.
+Existing shared editor path already isolates drafts, to be regression-tested with
+commit-enabled agents. Comment scope question pending; no comment-policy change.
+No live content/permissions writes, model calls, commits or worker restarts.
+
+2026-12-01 — Worker restart fix activated — 0.22.1
+Applied migration0019 ongnr-1:8766 with idle-request check and backup accounts-pre-
+worker-shutdown-20261201T163422Z.sqlite3. All pre-existing DB field values and47
+paper files preserved. Clean stop now releases the service immediately; stale
+heartbeats cannot revive it, concurrent workers remain excluded.31 worker/MCP and
+32 backend chat/account tests pass; no migration drift or diff whitespace errors.
+Live Alice/root checks pass: current assets/schema, retained heads/preferences,
+1 Alice service/chat,0 root services/chats and no JS errors. No user worker start,
+kill, native model turn, request replay, paper mutation or commit. User may rerun
+./zagent.sh; process inspection should target agent_worker.py, the Python worker,
+not only its shell launcher. Unexpected exits still retain bounded lease protection.
+Reports: test-results/live-worker-shutdown-preservation.json and refreshed
+live-chat-controls-verification.json. User-owned files and secret launchers retained.
+
+2026-12-01 — Clean worker shutdown fix validated — 0.22.1
+Added nullable service stopped_at (migration0019), explicit worker stop message,
+transactional instance checks, immediate reservation release and expired approval/
+revoked-token handling for interrupted work. Last-contact timestamp remains real;
+not-ready workers remain protected from takeover. Late old-instance heartbeat/stop
+is rejected after restart. Supports exact legacy shutdown notice from already
+running workers. Clarifies crash reservations up to90 seconds.31 worker/MCP and32
+backend chat/account tests pass; migration consistency/diff checks clean. No live
+change yet; preparing idle-only backed-up migration/restart. No provider inference,
+new credentials, task replay, paper writes or commit.
+
+2026-12-01 — Worker restart reservation bug diagnosed — 0.22.1 follow-up
+Read repository instructions/history. User gets already-running error after exit.
+Live DB at16:21 UTC reports worker stopped at16:19:29, runtime_ready=false and no
+active job. live() checks only a45-second heartbeat, so normal shutdown refreshes
+last_seen and incorrectly blocks immediate registration. Expiry has now passed;
+user can retry. Implementing explicit stopped_at/stop lifecycle with backward
+compatibility for existing shutdown payload, guarded restart, lease/token cleanup
+and tests. No processes killed, model calls, job replay or source commit.
+
+2026-12-01 — Routine Papertrail consent and startup context implemented — 0.22.1 worker follow-up
+Explicit user approval covers automatic built-in Papertrail calls within existing
+grants/review rules. Codex now bypasses only empty-form mcp_tool_call consent for
+registered built-in tools and permission/question wrappers; underlying questions,
+local command/file/permission escalation and unknown servers/tools still reach the
+owner. No persistent native policy grant. Exact tool registry parity is tested.
+Codex turn policy pins write roots to resolved worker cwd, disables command network
+access, excludes /tmp and TMPDIR. No shell-text heuristic or unsandboxed auto-allow.
+Worker preloads selected branch/base-commit manuscript/description/sections and
+experiments using the short-lived job credential before initialization and each
+later request. Initial response reads context rather than just Ready. Large inputs
+are explicitly partial with a full-record reference; failed context reads prevent
+model launch. Shared for Codex/Claude; Claude local permission policy unchanged.
+Tests:30 worker/MCP and17 backend chat pass, git diff --check clean. Installed Codex
+App Server command/exec test using the actual turn policy allows inside write,
+blocks sibling/parent and symlink-escape writes. No model inference used. The
+sandbox CLI first required a named profile; switched to the installed command/exec
+protocol to test the exact policy. Host sandbox restricted Codex startup; approved
+outside-sandbox test passed. Helper .runtime/check_worker_sandbox.py.
+No website deployment/migration needed; live pending user request/session and
+website left running. Owner must finish or Stop current request, then Ctrl+C and
+./zagent.sh to load new worker code. Saved chats/proposals retained; no replay,
+credential changes, paper writes, scientific jobs, source commit or push.
+
+2026-12-01 — Automatic routine access and startup context requested — 0.22.1 follow-up
+Re-read repository instructions/history and relevant docs. Live approval metadata
+confirms repeated consent is for built-in Papertrail tools, including ask_user.
+User explicitly approved automatically allowing those within existing permissions
+and review rules; also requests initial paper/experiment reading. Implementing
+narrow trusted-tool consent, explicit Codex workspace bounds and scoped context
+preload. Do not infer local command safety from cwd or command text; retain native
+escalation decisions. Preserve pending live request/session; no auto-replay, worker
+restart, model calls, content writes or source commit performed in this work.
+
+2026-12-01 — Chat approval and Stop fixes activated — 0.22.1
+Website updated onlogin-ice-gnr-1:8766 after21 worker/MCP,16 backend chat,64 frontend
+assertions,9 isolated browser workflows and build/schema checks pass. Existing
+native user worker was idle; did not stop/replay it or launch provider inference.
+Backed upaccounts-pre-chat-controls-20261201T155453Z.sqlite3; every pre-existing DB
+row and47 common files preserved, no migration. Live Alice/root browser checks
+confirm current assets/schema, retained heads/preferences,1 Alice service/chat,
+0 root services/chats and no JS errors. Hostname/browser sandbox restrictions
+required approved outside-sandbox activation/verification; first attempts made no
+live changes. Reports: test-results/live-chat-controls-preservation.json and
+live-chat-controls-verification.json. Worker adapter code on disk needs owner
+Ctrl+C then./zagent.sh restart; refresh website and resend the previously declined
+request in the retained chat. No source commit, scientific job or paper mutation.
+Preserved user-owned files and secret-bearing launchers; source baseline5e13e88.
+
+2026-12-01 — Chat approval/control fix validated — 0.22.1
+Implemented Codex MCP empty-form consent through existing owner-only permission
+cards, exact accept/decline/cancel replies and no persistent grants. Unsupported
+forms/sign-in/client requests now fail visibly rather than masquerading as user
+denial. Composer natural tab order is Send before review/attachment controls;
+visible Stop next to status covers queued/running/permission/input waits and keeps
+unsent text. Existing cancellation revokes runtime token and releases slot only
+after CLI shutdown.21 worker/MCP tests,16 backend chat tests,64 frontend assertions,
+TypeScript/Vite build and9 isolated browser workflows pass. Browser checks include
+MCP permission, keyboard forward/reverse, all four Stop states, revoked credentials,
+retained unsent text, drafts/conflict/publication/history/privacy. Fixed a test-clock
+installation race in existing concurrency test after a legitimate409. No provider
+inference by this agent. Website activation remains next; running user worker must
+be restarted by owner for new adapter code. No commit, token or paper changes.
+
+2026-12-01 — Chat access rejection diagnosed — 0.22.1 in progress
+Read repository instructions/history/reference tasks and OpenAI docs skill. Real
+user worker PACE Codex/sqr_chat has completed native turns; context MCP calls record
+user rejected MCP tool call, but no website approval exists. Adapter omits Codex
+mcpServer/elicitation/request, whose installed schema and upstream implementation
+use an empty form for tool consent. Implementing owner-only Allow once/Deny bridge,
+clear errors for unsupported interactions, Send-first keyboard order and visible
+Stop. Preserve native session, credentials, papers and existing source changes.
+No worker restart, model calls, request replay or commit performed by this agent.
+
+2026-12-01 — Corrected launcher credential copy typo — 0.22.0
+User reports Invalid, expired or revoked agent credential from ./zagent.sh.
+Both zagent.sh and token.sh contained the same49-character value. Removing only
+the leading character yields an exact hash match for alice/sqr_chat (active,
+nonexpiring, owner active). Corrected that verified typo in both local scripts,
+preserving their permissions and other content. sh -n passes for both. Read-only
+GET /api/capabilities/ with corrected credential returns HTTP200. No credential
+value/hash displayed, new token issued, database mutation, worker start, model
+call or commit. Secret-bearing scripts must remain excluded from source commits.
+
+2026-12-01 — Agent persistence investigation — 0.22.0, no application change
+User reports an agent missing under Account & agents after restart. Re-read
+instructions; checked auth, list filters, running process configuration and both
+local SQLite files without exposing credentials. Live server runs current app on
+gnr-1:8766 with default .runtime/preview/accounts.sqlite3. sqr_chat is retained,
+active, never expiring, owned by alice; sqr is retained/revoked. root owns none.
+Live authenticated browser/API checks confirm Alice sees sqr_chat/sqr/ResearchAgent
+and root sees an empty list, with no JS errors. Account list is owner-scoped;
+only token hashes are stored and raw token is displayed once on creation. No
+agent record/token changed, service restart, model call or commit. Diagnostic
+browser logins only. User confirmed missing agent entry; current account question
+pending. Token values parsed privately from local launcher files do not match a
+stored agent hash; no token or hash printed/retained in reports. Artifacts:
+.runtime/check_agents_live.mjs, test-results/agents-persistence.json and screenshots.
+
+2026-12-01 — Reviewed user zagent.sh launcher — 0.22.0
+Read repository instructions/history and compared launcher to agent_worker.py.
+Found line3 combines export with the Python command; export consumes executable
+paths/options instead of launching the worker. bash -n passes; ShellCheck warns
+SC2163 because --cwd argument is parsed as an export operand. Launcher is700 and
+Python path exists. zagent.sh and token.sh contain token assignments; secret values
+were redacted from review output. Recommend separate export/launch statements,
+with optional token.sh sourcing. Scripts left unchanged and never executed; no
+worker registered, model call, application change or commit. Exclude token-bearing
+local scripts from any future source commit.
+
+2026-11-30 — Chat worker startup command provided — 0.22.0
+Checked agent_worker.py and README. Provided foreground Codex worker command
+forgnr-1:8766 using installed MCP Python and a hidden Bash token prompt; owner
+creates/copies the Papertrail agent credential in Account & agents. Website New
+chat initializes sessions; Ctrl+C stops worker. No process started, credential
+read, model call, application change or commit in this turn.
+
+2026-11-30 — Private agent chat and shared editor assistance live — 0.22.0
+Implemented owner-only per-paper conversations/history, rename/archive, composer
+persistence, copyable chat/native IDs, service readiness, queued requests and
+leased workers. Codex App Server and Claude CLI adapters use local native login,
+forward supported permissions/questions to the owner, support session resumption,
+explicit cancellation/interruption recovery, and idempotent final/startup delivery.
+Short-lived runtime credentials enforce selected paper/draft/proposal and review
+policy. Editor assistance saves incomplete buffers before sending, applies safe
+updates, compares overlapping edits, supports diff/undo, and waits for active
+agent work before human commit. Related publication uses one staging snapshot.
+Current reading/staging views refresh; historical snapshots and editors stay put.
+Draft files are checksum-verified and retained once per draft; revision-only polls
+and small chat status responses avoid repeatedly moving uploaded evidence.
+Tests:107 backend regressions passed, then43 focused storage/auth/staging/migration
+checks passed after the upload change;64 frontend assertions,17 worker/MCP protocol
+checks,8 isolated browser workflows, TypeScript/Vite build and migration/schema
+checks pass. Fixed old account migration test cleanup to restore latest schema.
+An earlier broad nested-sandbox run ended143; the outside-sandbox run passed after
+that test fix. Provider adapters tested with deterministic local peers, not model
+inference. Codex native login/dependencies check passes; Claude is not signed in.
+Activated0017/0018 and .runtime/chat-dist ongnr-1:8766 only. Backup accounts-pre-chat-
+20261130T214653Z.sqlite3; all existing DB rows and47 common files retained. Live
+Alice/root verify assets, controls, unchanged heads/preferences and no JS errors.
+No agents/services/chats created in live data, no model calls or scientific jobs.
+No source commit or push. User AGENTS.md, pending_paper.txt, run-meeting.sh preserved.
+README includes worker setup, native session handoff, permissions, backups and
+runtime limitations. Reports: test-results/chat-backend-regression.log,
+live-chat-preservation.json, live-chat-verification.json; activation/verification
+helpers in .runtime. Source baseline5e13e88; connect a user-owned worker to begin
+real conversations. Real provider inference remains an operational smoke test.
+
+2026-11-30 — Private chat implementation and first verification — 0.22.0 in progress
+Implemented private DB conversations/history, services and leased requests,
+request-scoped MCP credentials, human approvals/questions, recoverable editor
+buffers, Codex app-server and Claude CLI adapters, and context-aware chat UI.
+40 backend chat/staging/permission tests, 15 worker/MCP protocol tests and 64
+frontend unit tests pass; TypeScript/Vite build passes in .runtime/chat-dist.
+Worker adapter tests use deterministic fake processes, not actual model turns.
+Browser integration testing remains in progress; no live migration/activation
+or source commit. Existing 0.21.1 preview remains available. User-approved scope
+recorded in PLAN; no additional approval needed for implementation/testing.
+
+2026-11-30 — Private agent chat implementation approved — 0.22.0 in progress
+User explicitly requests implementation and confirms approval. Re-read instructions,
+history, requirements and existing auth/staging/editors; preserve user files. Build
+owner-scoped durable chat/workers/approvals, scoped execution credentials, shared
+unfinished drafts, Codex/Claude adapters and responsive chat/history/services UI.
+Tests, documentation and backed-up preview activation required before completion.
+No source commit requested; baseline5e13e88. Current0.21.1 preview stays available
+while implementation proceeds. No model calls or scientific runs launched.
+
+2026-11-30 — Copyable IDs and automatic new sessions — design agreement
+User requires chat ID displayed with Copy and a fresh agent session automatically
+created by the Python service on New chat; asks for outstanding questions. Record
+clear Papertrail conversation/native session identifiers, selected-service binding,
+worker-confirmed asynchronous initialization and retained prior chats. Native ID
+supports local reopening; disconnected service shows Waiting for service rather
+than false readiness. No blocking product question; runtime-specific initialization
+and retry recovery need implementation validation, not assumed tested behavior.
+No application code, tests, agent turn, restart or commit; baseline0.21.1/source5e13e88.
+
+2026-11-30 — Connected services and live conversation status — design agreement
+User approves multiple retained chats and requires a section for live ready
+services plus agent status such as working/listening inside chat. Updated PLAN.
+Recommend separate worker presence/readiness and per-conversation task status,
+including last contact, busy/paused/disconnected/needs-attention and queued/working/
+waiting-for-input-or-approval/review/completed/failed. Heartbeats alone do not prove
+runtime/auth readiness; avoid false online labels or inference just to probe liveness.
+Listening means waiting for website messages. No implementation, tests, jobs,
+restart or commit; baseline0.21.1/source5e13e88. Specific labels/check intervals and
+scheduling behavior remain design details, not implemented guarantees.
+
+2026-11-30 — Multiple retained private chats — design discussion
+User approves history/reopening behavior and asks whether New chat loses the old
+conversation and whether to add a multi-chat section. Recommend a Chats list in
+the panel scoped to the current user/paper. New chat creates another retained
+conversation and distinct agent session, preserving earlier messages and work.
+List titles/agents/targets/activity and unread status; selecting restores that
+conversation. Propose rename/archive without deleting history. Starting/switching
+chats does not cancel prior work or imply parallel execution. Record history
+agreement and proposed multi-chat design in PLAN. No implementation, tests, jobs,
+restart or commit; baseline0.21.1/source5e13e88.
+
+2026-11-30 — Chat history and reopening — design discussion
+User confirms same chat across reader/editor and asks whether to show all history
+or recent messages and what repeated closing/reopening does. Recommend DB retention
+of full user-visible messages with recent-first loading (illustrative50) and older
+history loaded on upward scroll. Closing hides the panel, preserving selected
+conversation/session, reading position and unsent text; running tasks continue and
+unread/approval badges surface activity. Do not force-scroll while reading older
+messages; offer Jump to latest. Paging is independent of agent context/session
+resumption. Updated PLAN; retention/deletion details not yet agreed. No code, tests,
+jobs, restart or source commit; baseline0.21.1/source5e13e88.
+
+2026-11-30 — Same chat across browsing and editing — design clarification
+User approves draft-aware assistance and asks whether editor chat is a different
+conversation. Clarify proposed same selected private conversation/panel in reader
+and editor, retaining history and agent session. Show explicit context for new
+messages (paper/branch or current draft); already-running requests keep their
+original target. Separate chats require an explicit New chat action. Updated PLAN
+to record agreement on draft assistance. No implementation, tests, runtime changes
+or commit; baseline0.21.1/source5e13e88. Continue design at the user's pace.
+
+2026-11-30 — Chat assistance inside unfinished editors — design only
+User asks where chat appears and how it can fix a currently edited paper's LaTeX
+or add a table to an unfinished experiment. Inspected Editor.tsx, Research.tsx,
+Staging.tsx and staging.apply_commands. Saved proposals already support MCP, but
+live form buffers/uploads remain browser-local; existing experiment save validates
+required evidence/JSON before persistence. Proposed collapsible context-aware chat
+inside editors, shared DB draft IDs/revisions, incomplete/noncompiling draft saves,
+flush-before-send with selected files and current compile errors, and revision-safe
+agent updates to that same draft. Preserve newer human typing, show diff/undo and
+resolve overlaps. Draft assistance does not itself authorize publication. Reuse
+staging with editor persistence/validation extensions. No application changes,
+tests, jobs, restart or commit; baseline0.21.1/source5e13e88. Await design agreement.
+
+2026-11-30 — Automatic current-page updates confirmed — design agreement
+User approves grouped multi-part changes and explicitly requires automatic updates
+when they affect the page currently viewed. PLAN records both decisions: refresh
+affected views after confirmed saves/publication, preserve tab/filters/position
+where possible, update staging for unpublished changes and latest-branch content
+after publication. Earlier protection for active edits and historical versions
+remains. No chat/refresh implementation, tests, jobs, restart or commit; baseline
+0.21.1/source5e13e88. Continuing design discussion in user-paced sections.
+
+2026-11-30 — Coordinating multi-part chat requests — design only
+User asks about editing the paper, adding experiments and other changes at once.
+Inspected existing staging batch/submit/publish path. Recommend one proposal for
+related content changes on one branch, incremental draft progress, full validation,
+and one publication commit. Human review gates the final revision when requested;
+authorized direct completion uses the same prepared snapshot without a human step.
+Failed/incomplete steps retain the proposal; published content stays unchanged.
+Browser should switch to the complete published snapshot, preserving active edits
+as previously proposed. DB comments and external experiment execution are outside
+the Git transaction. No implementation, tests, jobs, restart or commit; baseline
+0.21.1/source5e13e88. Multi-part chat policy proposed, not yet agreed.
+
+2026-11-30 — Website updates after agent changes — design discussion
+User agrees to routing both agents' supported local permission requests through
+private chat; marked this design decision in PLAN. User next asks how the website
+responds after MCP changes. Inspected current UI: history checks10s with newer
+banner, branches/comments poll3s. Propose server-confirmed incremental updates:
+staging preview after draft saves, same-branch latest paper/experiment snapshot
+after publication, independent DB discussion refresh, and private chat result links.
+Preserve user edits and historical views with an update notice instead of replacing
+them. Other authorized readers receive published changes; chat remains private.
+No chat/event/automatic-content-refresh implementation, tests, deployment or commit.
+Baseline0.21.1/source5e13e88; website-update behavior awaits agreement.
+
+2026-11-30 — Local permission handling for both agents — design only
+User confirms a missing startup session ID creates a new conversation and asks
+what happens when either Codex or Claude needs local execution permission.
+Checked installed Codex0.172.0 and Claude help; consulted official non-interactive,
+Codex App Server approvals and Claude permission-host/hook documentation. Unattended
+actions may be denied/blocked without an approval handler; a denied action does
+not necessarily terminate the conversation. Propose browser Waiting for approval
+cards and a runtime-specific decision bridge: Codex App Server, Claude permission
+host/tool. Refines earlier simplified exec example; no runtime integration has
+been implemented/tested. Decisions must match the current action/request, preserve
+machine restrictions and keep content publication review separate; disconnection
+is not approval. No jobs, permission/config changes, tests, restart or source commit.
+Baseline0.21.1/source5e13e88; await agreement on this section before broadening.
+
+2026-11-30 — Session ID startup and local reopening — design agreement
+User likes explicit conversation resumption and requests supplying the session ID
+at service startup for later local access. Record proposed --session-id support,
+displaying newly created IDs, and reopening using the same worker's saved session
+files. Verified installed codex resume CLI supports explicit IDs. Recommend paused
+website processing during local use; detailed handoff/transcript synchronization
+remains undecided. Updated PLAN; no worker implementation, runtime execution, tests
+or commit. Baseline 0.21.1/source5e13e88; discussion continues in small sections.
+
+2026-11-30 — Conversation continuity for terminal agents — design only
+Explained proposed website conversation -> worker/runtime/session ID mapping:
+first request captures Codex thread_id or Claude session_id; follow-ups resume that
+explicit session instead of selecting the latest conversation. Verified installed
+codex exec resume help and official Codex/Claude non-interactive documentation.
+Website DB would retain private messages and mapping; runtime session files must
+remain available on the worker for native resumption. Process requests sequentially
+per conversation. No implementation, agent execution, tests or source commit;
+baseline 0.21.1/source5e13e88. Continue section-by-section at the user's direction.
+
+2026-11-30 — Local worker to Codex handoff explanation — design only
+User asks to proceed in small sections and pause after explaining local message
+delivery. Read openai-docs skill; inspected installed codex exec/app-server help
+and official documentation. Explain simplest proposed worker: start a local Python
+process, poll authenticated Papertrail requests, invoke codex exec with the prompt,
+read structured output and post the reply. Codex exec supports saved CLI auth and
+explicit session resumption. Worker script/queue do not exist yet. No agent turn,
+application change, test, deployment or commit; baseline 0.21.1/source5e13e88.
+Continue the design only when the user requests the next section.
+
+2026-11-30 — Private chat through external terminal agents — design only
+Baseline 0.21.1/source5e13e88. User requests brainstorming a website chat that sends
+work to terminal agents through MCP without a website model-provider API key.
+Confirmed: support different terminal agents (e.g. Codex/Claude), and conversations
+private to the user and their agent. Inspected existing MCP guide/connector, scoped
+credentials, staging, polling, requirements and durable-task roadmap; consulted
+official MCP server/client concepts. Existing connector exposes authenticated tools
+but has no chat queue or agent process runner. Proposed: DB conversations/requests,
+outbound local worker with runtime adapters, saved progress/recovery, existing
+review-first staging and branch permissions, and incremental browser updates that
+preserve edits. Provider-neutral MCP access does not guarantee unattended execution
+in every client; adapters/authentication need validation before implementation.
+No application changes, scientific jobs, tests, restart or commit. Next: agree on
+workflow and implementation scope; runtime adapter details remain to be selected.
+
 2026-11-30 — Requested source milestone — 0.21.1
 User requests committing General Pending. Title: Add shared General comments to
 Pending. Parente5e9a15. Scope includes aggregation/filter/count semantics, website,

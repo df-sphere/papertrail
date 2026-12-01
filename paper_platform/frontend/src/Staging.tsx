@@ -11,6 +11,9 @@ import type { Request } from "./AgentPermissions";
 import type { Branch } from "./Review";
 import { stagingRead, stagingRequest } from "./stagingRequests";
 import { reviewFeedback } from "./stagingReview";
+import { EditorDraftStatus, useEditorDraft } from "./EditorDraft";
+import { setChatProposal } from "./chatState";
+import { PaperComparison } from "./PaperComparison";
 
 type Manuscript = { sha256?: string; name?: string; source?: Source } | null;
 type Workspace = {
@@ -50,6 +53,7 @@ type Proposal = {
   stale: boolean;
   can_edit: boolean;
   can_approve: boolean;
+  can_delete?: boolean;
   historical?: boolean;
   state: Workspace;
   draft_state: Workspace;
@@ -136,15 +140,16 @@ export function StagingTools(props: Props) {
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [form, setForm] = useState("");
-  const [errorLocation, setErrorLocation] = useState<"top" | "validation">("top");
+  const [errorLocation, setErrorLocation] = useState<"top" | "validation">(
+    "top",
+  );
   const [loading, setLoading] = useState(false),
     [loadError, setLoadError] = useState(""),
     [retryingLoad, setRetryingLoad] = useState(false),
     [reloadVersion, setReloadVersion] = useState(0);
   const [validating, setValidating] = useState(false),
     [copied, setCopied] = useState(false);
-  const [pdf, setPdf] = useState(""),
-    [note, setNote] = useState(""),
+  const [note, setNote] = useState(""),
     [confirmed, setConfirmed] = useState(false);
   const [comment, setComment] = useState(""),
     [newTitle, setNewTitle] = useState(""),
@@ -158,21 +163,87 @@ export function StagingTools(props: Props) {
   const validationErrorBox = useRef<HTMLDivElement>(null),
     validationArea = useRef<HTMLDivElement>(null);
   const creationRetry = useRef<{
-    signature: string; key: string;
-    body: { title: string; branch: string; expected_head: string; review_first: boolean; merge_source_branch?: string; expected_source?: string };
+    signature: string;
+    key: string;
+    body: {
+      title: string;
+      branch: string;
+      expected_head: string;
+      review_first: boolean;
+      merge_source_branch?: string;
+      expected_source?: string;
+    };
   } | null>(null);
   const endpoint = row ? `papers/${row.paper_id}/staging/${row.id}/` : "";
-  function timedRequest<T>(path: string, method = "GET", body?: unknown, key?: string) {
-    return stagingRequest(signal => request<T>(path, method, body, key, {signal}));
+  function timedRequest<T>(
+    path: string,
+    method = "GET",
+    body?: unknown,
+    key?: string,
+  ) {
+    return stagingRequest((signal) =>
+      request<T>(path, method, body, key, { signal }),
+    );
   }
   useEffect(() => {
     if (open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [open]);
   useEffect(() => {
-    const owned = branches.filter(item => !item.review && (mergeMode || item.can_edit));
-    setNewBranch(current => owned.some(item => item.name === current)
-      ? current : owned.find(item => item.name === branch)?.name || owned[0]?.name || "");
+    setChatProposal(
+      open && row
+        ? {
+            paperId: row.paper_id,
+            id: row.id,
+            branch: row.branch,
+            base: row.base_commit,
+            title: row.title,
+          }
+        : null,
+    );
+    return () => setChatProposal(null);
+  }, [open, row?.id, row?.base_commit]);
+  useEffect(() => {
+    if (!open || !link || !row || form || busy || loading) return;
+    let active = true,
+      pending = false;
+    const timer = setInterval(async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const updated = await timedRequest<Proposal>(
+          `papers/${link.paper}/staging/${link.id}/`,
+        );
+        if (active && !acting.current)
+          setRow((previous) =>
+            previous?.id === updated.id &&
+            (previous.revision !== updated.revision ||
+              previous.status !== updated.status)
+              ? updated
+              : previous,
+          );
+      } catch {
+        /* Existing review stays visible; explicit refresh reports failures. */
+      } finally {
+        pending = false;
+      }
+    }, 3000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [open, link?.id, row?.id, form, busy, loading]);
+  useEffect(() => {
+    const owned = branches.filter(
+      (item) => !item.review && (mergeMode || item.can_edit),
+    );
+    setNewBranch((current) =>
+      owned.some((item) => item.name === current)
+        ? current
+        : owned.find((item) => item.name === branch)?.name ||
+          owned[0]?.name ||
+          "",
+    );
   }, [branch, branches, mergeMode]);
   useEffect(() => {
     if (!props.mergeRequested) return;
@@ -181,28 +252,28 @@ export function StagingTools(props: Props) {
     setItems([]);
     setNewTitle("");
     setNewBranch("master");
-    setSourceBranch(branch !== "master" && !branch.startsWith("review/") ? branch : branches.find(b => !b.review && b.name !== "master")?.name || "");
+    setSourceBranch(
+      branch !== "master" && !branch.startsWith("review/")
+        ? branch
+        : branches.find((b) => !b.review && b.name !== "master")?.name || "",
+    );
     setOpen(true);
   }, [props.mergeRequested]);
   useEffect(() => {
     setConfirmed(false);
-    setPdf("");
     setCopied(false);
   }, [row?.id, row?.revision]);
   useEffect(() => {
     if (!error) return;
     if (errorLocation === "validation" && validationErrorBox.current) {
-      validationErrorBox.current.focus({preventScroll: true});
-      validationArea.current?.scrollIntoView({block: "nearest"});
+      validationErrorBox.current.focus({ preventScroll: true });
+      validationArea.current?.scrollIntoView({ block: "nearest" });
     } else errorBox.current?.focus();
   }, [error, errorLocation]);
-  useEffect(
-    () => () => {
-      if (pdf) URL.revokeObjectURL(pdf);
-    },
-    [pdf],
-  );
-  function choose(value: { paper: string; id: string } | null, created?: Proposal) {
+  function choose(
+    value: { paper: string; id: string } | null,
+    created?: Proposal,
+  ) {
     setRow(created || null);
     setLink(value);
     setForm("");
@@ -211,7 +282,6 @@ export function StagingTools(props: Props) {
     setLoadError("");
     setLoading(false);
     setReloadVersion(0);
-    setPdf("");
     setNote("");
     setComment("");
     setSelectedConflict("");
@@ -229,23 +299,39 @@ export function StagingTools(props: Props) {
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }
   async function refresh() {
-    setReloadVersion(value => value + 1);
+    setReloadVersion((value) => value + 1);
   }
   useEffect(() => {
     if (!open) return;
     // Creation already returned the complete draft. Show it immediately rather
     // than discarding it and waiting for an unnecessary second request.
-    if (link && row?.id === link.id && row.paper_id === link.paper && reloadVersion === 0) return;
+    if (
+      link &&
+      row?.id === link.id &&
+      row.paper_id === link.paper &&
+      reloadVersion === 0
+    )
+      return;
     let active = true;
     const controller = new AbortController();
     setLoadError("");
     setLoading(true);
     setRetryingLoad(false);
-    const read = <T,>(path: string) => stagingRead(signal => request<T>(path, "GET", undefined, undefined, {signal}), {
-      signal: controller.signal,
-      label: link ? "saved review" : mergeMode ? "merge review list" : "draft list",
-      onRetry: () => { if (active) setRetryingLoad(true); },
-    });
+    const read = <T,>(path: string) =>
+      stagingRead(
+        (signal) => request<T>(path, "GET", undefined, undefined, { signal }),
+        {
+          signal: controller.signal,
+          label: link
+            ? "saved review"
+            : mergeMode
+              ? "merge review list"
+              : "draft list",
+          onRetry: () => {
+            if (active) setRetryingLoad(true);
+          },
+        },
+      );
     const fetch = link
       ? read<Proposal>(`papers/${link.paper}/staging/${link.id}/`).then(
           (value) => {
@@ -272,7 +358,10 @@ export function StagingTools(props: Props) {
       controller.abort();
     };
   }, [open, link, mine, closed, reloadVersion, mergeMode]);
-  async function act(fn: () => Promise<void>, location: "top" | "validation" = "top") {
+  async function act(
+    fn: () => Promise<void>,
+    location: "top" | "validation" = "top",
+  ) {
     if (acting.current) return;
     acting.current = true;
     setBusy(true);
@@ -288,8 +377,36 @@ export function StagingTools(props: Props) {
       setBusy(false);
     }
   }
-  function run(fn: () => Promise<void>, location: "top" | "validation" = "top") {
+  function run(
+    fn: () => Promise<void>,
+    location: "top" | "validation" = "top",
+  ) {
     void act(fn, location).catch(() => {});
+  }
+  function deleteDraft(item: Proposal) {
+    if (
+      !window.confirm(
+        `Delete saved draft “${item.title}”? It will be removed from saved drafts and chat links. Its review history is retained; paper commits are not changed.`,
+      )
+    )
+      return;
+    run(async () => {
+      const signature = `delete:${item.paper_id}:${item.id}:${item.revision}`;
+      if (retry.current?.body !== signature)
+        retry.current = { body: signature, key: crypto.randomUUID() };
+      await request(
+        `papers/${item.paper_id}/staging/${item.id}/`,
+        "DELETE",
+        {
+          expected_revision: item.revision,
+          confirmed: true,
+        },
+        retry.current.key,
+      );
+      retry.current = null;
+      setItems((current) => current.filter((draft) => draft.id !== item.id));
+      if (row?.id === item.id) choose(null);
+    });
   }
   async function action(name: string, extra: Record<string, unknown> = {}) {
     if (!row) throw new Error("Reload this proposal first.");
@@ -306,44 +423,106 @@ export function StagingTools(props: Props) {
     retry.current = null;
     setRow(value);
     if (name === "resolve" || name === "refresh")
-      setSelectedConflict(value.conflicts.find(c => !c.resolution && c.can_resolve !== false)?.id || value.conflicts.find(c => !c.resolution)?.id || "");
+      setSelectedConflict(
+        value.conflicts.find((c) => !c.resolution && c.can_resolve !== false)
+          ?.id ||
+          value.conflicts.find((c) => !c.resolution)?.id ||
+          "",
+      );
     setForm("");
-    if (value.status === "published")
+    if (value.status === "published") {
+      if (!value.merge_source_branch) {
+        setOpen(false);
+        choose(null);
+      }
       await props.published(value.paper_id, value.branch);
+    }
   }
   const editable =
-    !!row?.can_edit && !row.historical && !loading && !loadError && openStates.has(row.status);
+    !!row?.can_edit &&
+    !row.historical &&
+    !loading &&
+    !loadError &&
+    openStates.has(row.status);
   const sections = row ? orderedTabs(row.state.tabs) : [];
   const showWorkspace = fullPreview || !!row?.merge_source_branch;
-  const visibleSections = sections.filter(section => showWorkspace || row?.changes.tabs[section.id]);
-  const experiments = row ? Object.values(row.state.experiments).filter(experiment => !experiment.deleted) : [];
-  const visibleExperiments = experiments.filter(experiment => showWorkspace || row?.changes.experiments[experiment.id]);
-  const existingExperiments = row ? Object.values(row.draft_state.experiments).filter(experiment => !experiment.deleted) : [];
+  const visibleSections = sections.filter(
+    (section) => showWorkspace || row?.changes.tabs[section.id],
+  );
+  const experiments = row
+    ? Object.values(row.state.experiments).filter(
+        (experiment) => !experiment.deleted,
+      )
+    : [];
+  const visibleExperiments = experiments.filter(
+    (experiment) => showWorkspace || row?.changes.experiments[experiment.id],
+  );
+  const existingExperiments = row
+    ? Object.values(row.draft_state.experiments).filter(
+        (experiment) => !experiment.deleted,
+      )
+    : [];
   const existingSections = row ? orderedTabs(row.draft_state.tabs) : [];
-  const visibleItems = items.filter(item => !!item.merge_source_branch === mergeMode);
+  const visibleItems = items.filter(
+    (item) => !!item.merge_source_branch === mergeMode,
+  );
   const reviewingMerge = row ? !!row.merge_source_branch : mergeMode;
-  const conflict = row?.conflicts.find(c => c.id === selectedConflict) || row?.conflicts.find(c => !c.resolution && c.can_resolve !== false) || row?.conflicts.find(c => !c.resolution) || row?.conflicts[0];
-  const conflictIndex = row?.conflicts.findIndex(c => c.id === conflict?.id) ?? -1;
-  const canChoose = !loading && !loadError && (conflict?.can_resolve ?? editable);
+  const conflict =
+    row?.conflicts.find((c) => c.id === selectedConflict) ||
+    row?.conflicts.find((c) => !c.resolution && c.can_resolve !== false) ||
+    row?.conflicts.find((c) => !c.resolution) ||
+    row?.conflicts[0];
+  const conflictIndex =
+    row?.conflicts.findIndex((c) => c.id === conflict?.id) ?? -1;
+  const canChoose =
+    !loading && !loadError && (conflict?.can_resolve ?? editable);
   const feedback = row ? reviewFeedback(row) : null;
   async function validate() {
     setValidating(true);
     try {
       await action("submit");
       requestAnimationFrame(() => feedbackBox.current?.focus());
-    } finally { setValidating(false); }
+    } finally {
+      setValidating(false);
+    }
   }
-  const feedbackPanel = feedback && <div className="staging-feedback" role="status" aria-live="polite" aria-atomic="true" tabIndex={-1} ref={feedbackBox}>
-    <strong>{validating ? "Validating paper and experiments…" : feedback.title}</strong>
-    <p>{validating ? "Checking the combined manuscript and evidence. The branch will change only after final approval." : feedback.detail}</p>
-    {!validating && feedback.waiting && <div className="inline">
-      <a href={row!.review_url}>Review link</a>
-      <button disabled={busy} onClick={() => run(async () => {
-        await navigator.clipboard.writeText(new URL(row!.review_url, window.location.origin).href);
-        setCopied(true);
-      })}>{copied ? "Review link copied" : "Copy review link"}</button>
-    </div>}
-  </div>;
+  const feedbackPanel = feedback && (
+    <div
+      className="staging-feedback"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      tabIndex={-1}
+      ref={feedbackBox}
+    >
+      <strong>
+        {validating ? "Validating paper and experiments…" : feedback.title}
+      </strong>
+      <p>
+        {validating
+          ? "Checking the combined manuscript and evidence. The branch will change only after final approval."
+          : feedback.detail}
+      </p>
+      {!validating && feedback.waiting && (
+        <div className="inline">
+          <a href={row!.review_url}>Review link</a>
+          <button
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await navigator.clipboard.writeText(
+                  new URL(row!.review_url, window.location.origin).href,
+                );
+                setCopied(true);
+              })
+            }
+          >
+            {copied ? "Review link copied" : "Copy review link"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
   return (
     <>
       <button
@@ -362,7 +541,9 @@ export function StagingTools(props: Props) {
       <dialog
         ref={dialog}
         className="staging-dialog"
-        aria-label={reviewingMerge ? "Branch merge workspace" : "Staging workspace"}
+        aria-label={
+          reviewingMerge ? "Branch merge workspace" : "Staging workspace"
+        }
         onCancel={(e) => {
           if (busy || form) e.preventDefault();
           else {
@@ -373,11 +554,19 @@ export function StagingTools(props: Props) {
       >
         <header className="section-heading">
           <div>
-            <p className="eyebrow">{reviewingMerge ? "BRANCH MERGE REVIEW" : "STAGING · SAVED DRAFTS"}</p>
-            <h2>{row?.title || (mergeMode ? "Merge branches" : "Staging drafts")}</h2>
+            <p className="eyebrow">
+              {reviewingMerge
+                ? "BRANCH MERGE REVIEW"
+                : "STAGING · SAVED DRAFTS"}
+            </p>
+            <h2>
+              {row?.title || (mergeMode ? "Merge branches" : "Staging drafts")}
+            </h2>
           </div>
           <button
-            aria-label={reviewingMerge ? "Close merge workspace" : "Close staging"}
+            aria-label={
+              reviewingMerge ? "Close merge workspace" : "Close staging"
+            }
             disabled={busy || !!form}
             onClick={() => {
               setOpen(false);
@@ -388,7 +577,12 @@ export function StagingTools(props: Props) {
           </button>
         </header>
         {error && (
-          <div className="banner error" role={errorLocation === "validation" ? undefined : "alert"} tabIndex={-1} ref={errorBox}>
+          <div
+            className="banner error"
+            role={errorLocation === "validation" ? undefined : "alert"}
+            tabIndex={-1}
+            ref={errorBox}
+          >
             {error}{" "}
             {!form && (
               <button disabled={busy} onClick={() => run(refresh)}>
@@ -398,15 +592,32 @@ export function StagingTools(props: Props) {
           </div>
         )}
         {busy && <p role="status">Working…</p>}
-        {loading && <p role="status">{retryingLoad ? "Loading is taking longer than usual. Retrying…" : link ? "Loading saved review…" : mergeMode ? "Loading merge reviews…" : "Loading drafts…"}</p>}
-        {loadError && <div className="banner error" role="alert">
-          {loadError}{" "}
-          <button disabled={busy || !!form} onClick={() => void refresh()}>Retry loading</button>
-        </div>}
+        {loading && (
+          <p role="status">
+            {retryingLoad
+              ? "Loading is taking longer than usual. Retrying…"
+              : link
+                ? "Loading saved review…"
+                : mergeMode
+                  ? "Loading merge reviews…"
+                  : "Loading drafts…"}
+          </p>
+        )}
+        {loadError && (
+          <div className="banner error" role="alert">
+            {loadError}{" "}
+            <button disabled={busy || !!form} onClick={() => void refresh()}>
+              Retry loading
+            </button>
+          </div>
+        )}
         {!link && (
           <>
             <p>
-              {mergeMode ? "Merge committed changes from a source branch into a destination branch. Saved drafts are not included. The destination owner approves the merge; root approves merges into master." : "Create a draft, save changes and return later. Approve and commit publishes the reviewed paper, experiments and sections together to the selected branch."} All paper participants can view and comment.
+              {mergeMode
+                ? "Merge committed changes from a source branch into a destination branch. Saved drafts are not included. The destination owner approves the merge; root approves merges into master."
+                : "Create a draft, save changes and return later. Approve and commit publishes the reviewed paper, experiments and sections together to the selected branch."}{" "}
+              All paper participants can view and comment.
             </p>
             <div className="inline">
               <label className="checkbox-label">
@@ -436,29 +647,57 @@ export function StagingTools(props: Props) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   run(async () => {
-                    const signature = JSON.stringify({ paperId, branch: newBranch, title: newTitle, mergeMode, sourceBranch });
+                    const signature = JSON.stringify({
+                      paperId,
+                      branch: newBranch,
+                      title: newTitle,
+                      mergeMode,
+                      sourceBranch,
+                    });
                     if (creationRetry.current?.signature !== signature) {
                       const [current, incoming] = await Promise.all([
-                        timedRequest<{ id: string }>(`papers/${paperId}/?branch=${encodeURIComponent(newBranch)}`),
-                        mergeMode ? timedRequest<{ id: string }>(`papers/${paperId}/?branch=${encodeURIComponent(sourceBranch)}`) : Promise.resolve(null),
+                        timedRequest<{ id: string }>(
+                          `papers/${paperId}/?branch=${encodeURIComponent(newBranch)}`,
+                        ),
+                        mergeMode
+                          ? timedRequest<{ id: string }>(
+                              `papers/${paperId}/?branch=${encodeURIComponent(sourceBranch)}`,
+                            )
+                          : Promise.resolve(null),
                       ]);
                       creationRetry.current = {
-                        signature, key: crypto.randomUUID(),
-                        body: { title: newTitle || `Merge ${sourceBranch} into ${newBranch}`, branch: newBranch, expected_head: current.id, review_first: true,
-                          ...(incoming ? {merge_source_branch: sourceBranch, expected_source: incoming.id} : {}) },
+                        signature,
+                        key: crypto.randomUUID(),
+                        body: {
+                          title:
+                            newTitle ||
+                            `Merge ${sourceBranch} into ${newBranch}`,
+                          branch: newBranch,
+                          expected_head: current.id,
+                          review_first: true,
+                          ...(incoming
+                            ? {
+                                merge_source_branch: sourceBranch,
+                                expected_source: incoming.id,
+                              }
+                            : {}),
+                        },
                       };
                     }
                     let value: Proposal;
                     try {
                       value = await timedRequest<Proposal>(
-                        `papers/${paperId}/staging/`, "POST",
-                        creationRetry.current.body, creationRetry.current.key,
+                        `papers/${paperId}/staging/`,
+                        "POST",
+                        creationRetry.current.body,
+                        creationRetry.current.key,
                       );
                     } catch (error) {
                       const status = (error as { status?: number }).status;
                       // An explicit rejection (e.g. a changed branch head) did
                       // not create a draft; allow the next attempt to refresh.
-                      if (status && status >= 400 && status < 500) creationRetry.current = null;
+                      if (status && status >= 400 && status < 500)
+                        creationRetry.current = null;
                       throw error;
                     }
                     creationRetry.current = null;
@@ -476,12 +715,25 @@ export function StagingTools(props: Props) {
                     onChange={(e) => setNewTitle(e.target.value)}
                   />
                 </label>
-                {mergeMode && <label>Source branch
-                  <select aria-label="Source branch" value={sourceBranch} onChange={e => setSourceBranch(e.target.value)}>
-                    <option value="" disabled>Choose source</option>
-                    {branches.filter(b => !b.review).map(b => <option key={b.name}>{b.name}</option>)}
-                  </select>
-                </label>}
+                {mergeMode && (
+                  <label>
+                    Source branch
+                    <select
+                      aria-label="Source branch"
+                      value={sourceBranch}
+                      onChange={(e) => setSourceBranch(e.target.value)}
+                    >
+                      <option value="" disabled>
+                        Choose source
+                      </option>
+                      {branches
+                        .filter((b) => !b.review)
+                        .map((b) => (
+                          <option key={b.name}>{b.name}</option>
+                        ))}
+                    </select>
+                  </label>
+                )}
                 <label>
                   {mergeMode ? "Destination branch" : "Branch"}
                   <select
@@ -499,7 +751,12 @@ export function StagingTools(props: Props) {
                 <button
                   disabled={
                     busy ||
-                    !branches.some((b) => b.name === newBranch && !b.review && (mergeMode || b.can_edit)) ||
+                    !branches.some(
+                      (b) =>
+                        b.name === newBranch &&
+                        !b.review &&
+                        (mergeMode || b.can_edit),
+                    ) ||
                     (mergeMode && (!sourceBranch || sourceBranch === newBranch))
                   }
                 >
@@ -510,14 +767,24 @@ export function StagingTools(props: Props) {
             )}
             <h3>{mergeMode ? "Saved merge reviews" : "Saved drafts"}</h3>
             {!visibleItems.length && !loading && !loadError && !busy && (
-              <p className="empty">{mergeMode ? "No merge reviews in this view." : "No drafts in this view."}</p>
+              <p className="empty">
+                {mergeMode
+                  ? "No merge reviews in this view."
+                  : "No drafts in this view."}
+              </p>
             )}
             {visibleItems.map((item) => (
               <article className="card staging-item" key={item.id}>
                 <div>
                   <h3>{item.title}</h3>
                   <p>
-                    {item.paper_title} · <code>{item.merge_source_branch ? `${item.merge_source_branch} → ` : ""}{item.branch}</code>
+                    {item.paper_title} ·{" "}
+                    <code>
+                      {item.merge_source_branch
+                        ? `${item.merge_source_branch} → `
+                        : ""}
+                      {item.branch}
+                    </code>
                   </p>
                   <small>
                     {commentAuthor(item.actor)} ·{" "}
@@ -525,11 +792,25 @@ export function StagingTools(props: Props) {
                     Revision {item.revision}
                   </small>
                 </div>
-                <button
-                  onClick={() => choose({ paper: item.paper_id, id: item.id })}
-                >
-                  {mergeMode ? "Open merge review" : "Open draft"}
-                </button>
+                <div className="inline">
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      choose({ paper: item.paper_id, id: item.id })
+                    }
+                  >
+                    {mergeMode ? "Open merge review" : "Open draft"}
+                  </button>
+                  {item.can_delete && (
+                    <button
+                      disabled={busy}
+                      onClick={() => deleteDraft(item)}
+                      aria-label={`Delete draft: ${item.title}`}
+                    >
+                      Delete draft
+                    </button>
+                  )}
+                </div>
               </article>
             ))}
           </>
@@ -543,11 +824,26 @@ export function StagingTools(props: Props) {
           >
             <div className="inline">
               <button disabled={busy || !!form} onClick={() => choose(null)}>
-                {row.merge_source_branch ? "Saved merge reviews" : "Saved drafts"}
+                {row.merge_source_branch
+                  ? "Saved merge reviews"
+                  : "Saved drafts"}
               </button>
               <a href={row.review_url}>Review link</a>
+              {row.can_delete && (
+                <button
+                  disabled={busy || !!form || loading}
+                  onClick={() => deleteDraft(row)}
+                >
+                  Delete draft
+                </button>
+              )}
               <code>{row.branch}</code>
-              {row.merge_source_branch && <span>Merge from <code>{row.merge_source_branch}</code> · source <code>{row.merge_source_commit?.slice(0, 8)}</code></span>}
+              {row.merge_source_branch && (
+                <span>
+                  Merge from <code>{row.merge_source_branch}</code> · source{" "}
+                  <code>{row.merge_source_commit?.slice(0, 8)}</code>
+                </span>
+              )}
               <span className="tag">
                 {row.historical ? "Historical revision" : labels[row.status]} ·{" "}
                 {row.revision}
@@ -558,15 +854,35 @@ export function StagingTools(props: Props) {
               <code>{row.base_commit.slice(0, 8)}</code>; comparing with{" "}
               <code>{row.target_commit.slice(0, 8)}</code>.
             </p>
-            {!row.merge_source_branch && openStates.has(row.status) && <p className="staging-save-note">
-              Saved draft · Changes stay here until you approve and commit to <strong>{row.branch}</strong>.
-              You can close this window and reopen the draft from Staging.
-            </p>}
-            {feedback && !form && (editable ? <div className="inline">
-              <span>{feedback.title}</span>
-              <button disabled={busy} onClick={() => feedbackBox.current?.focus()}>View next step</button>
-            </div> : feedbackPanel)}
-            {row.result_commit && <ProposalSync request={request} paper={row.paper_id} branch={row.branch} />}
+            {!row.merge_source_branch && openStates.has(row.status) && (
+              <p className="staging-save-note">
+                Saved draft · Changes stay here until you approve and commit to{" "}
+                <strong>{row.branch}</strong>. You can close this window and
+                reopen the draft from Staging.
+              </p>
+            )}
+            {feedback &&
+              !form &&
+              (editable ? (
+                <div className="inline">
+                  <span>{feedback.title}</span>
+                  <button
+                    disabled={busy}
+                    onClick={() => feedbackBox.current?.focus()}
+                  >
+                    View next step
+                  </button>
+                </div>
+              ) : (
+                feedbackPanel
+              ))}
+            {row.result_commit && (
+              <ProposalSync
+                request={request}
+                paper={row.paper_id}
+                branch={row.branch}
+              />
+            )}
             {row.result_commit && (
               <p role="status">
                 Published in commit <code>{row.result_commit}</code>.
@@ -575,9 +891,15 @@ export function StagingTools(props: Props) {
             {!form && (
               <div className="inline">
                 <label>
-                  {row.merge_source_branch ? "Review revision" : "Draft revision"}
+                  {row.merge_source_branch
+                    ? "Review revision"
+                    : "Draft revision"}
                   <select
-                    aria-label={row.merge_source_branch ? "Review revision" : "Draft revision"}
+                    aria-label={
+                      row.merge_source_branch
+                        ? "Review revision"
+                        : "Draft revision"
+                    }
                     disabled={busy || loading}
                     value={row.historical ? row.revision : "latest"}
                     onChange={(e) =>
@@ -624,23 +946,64 @@ export function StagingTools(props: Props) {
               <section className="card">
                 <h3>Resolve conflict · {row.remaining} remaining</h3>
                 <div className="inline">
-                  <button disabled={busy || conflictIndex <= 0} onClick={() => setSelectedConflict(row.conflicts[conflictIndex - 1].id)}>Previous conflict</button>
-                  <span>Conflict {conflictIndex + 1} of {row.conflicts.length}{conflict.resolution ? " · Decision saved" : ""}</span>
-                  <button disabled={busy || conflictIndex >= row.conflicts.length - 1} onClick={() => setSelectedConflict(row.conflicts[conflictIndex + 1].id)}>Next conflict</button>
+                  <button
+                    disabled={busy || conflictIndex <= 0}
+                    onClick={() =>
+                      setSelectedConflict(row.conflicts[conflictIndex - 1].id)
+                    }
+                  >
+                    Previous conflict
+                  </button>
+                  <span>
+                    Conflict {conflictIndex + 1} of {row.conflicts.length}
+                    {conflict.resolution ? " · Decision saved" : ""}
+                  </span>
+                  <button
+                    disabled={busy || conflictIndex >= row.conflicts.length - 1}
+                    onClick={() =>
+                      setSelectedConflict(row.conflicts[conflictIndex + 1].id)
+                    }
+                  >
+                    Next conflict
+                  </button>
                 </div>
                 <p>{conflict.path.join(" / ")}</p>
-                {conflict.root_required && <p className="banner">Root review is required for removal or restoration of an experiment.</p>}
-                <details><summary>Common starting version</summary><pre>{typeof conflict.base === "string" ? conflict.base : JSON.stringify(conflict.base, null, 2)}</pre></details>
+                {conflict.root_required && (
+                  <p className="banner">
+                    Root review is required for removal or restoration of an
+                    experiment.
+                  </p>
+                )}
+                <details>
+                  <summary>Common starting version</summary>
+                  <pre>
+                    {typeof conflict.base === "string"
+                      ? conflict.base
+                      : JSON.stringify(conflict.base, null, 2)}
+                  </pre>
+                </details>
                 <div className="staging-columns">
                   <div>
-                    <h4>{conflict.paper_repair ? "Updated combined paper" : row.merge_source_branch ? `Destination: ${row.branch}` : "Current branch"}</h4>
+                    <h4>
+                      {conflict.paper_repair
+                        ? "Updated combined paper"
+                        : row.merge_source_branch
+                          ? `Destination: ${row.branch}`
+                          : "Current branch"}
+                    </h4>
                     <pre>
                       {typeof conflict.current === "string"
                         ? conflict.current
                         : JSON.stringify(conflict.current, null, 2)}
                     </pre>
                     <button
-                      disabled={!canChoose || busy || row.stale || row.historical || !openStates.has(row.status)}
+                      disabled={
+                        !canChoose ||
+                        busy ||
+                        row.stale ||
+                        row.historical ||
+                        !openStates.has(row.status)
+                      }
                       onClick={() =>
                         run(() =>
                           action("resolve", {
@@ -650,18 +1013,34 @@ export function StagingTools(props: Props) {
                         )
                       }
                     >
-                      {conflict.paper_repair ? "Keep updated paper" : row.merge_source_branch ? "Keep destination" : "Keep current"}
+                      {conflict.paper_repair
+                        ? "Keep updated paper"
+                        : row.merge_source_branch
+                          ? "Keep destination"
+                          : "Keep current"}
                     </button>
                   </div>
                   <div>
-                    <h4>{conflict.paper_repair ? "Saved paper correction" : row.merge_source_branch ? `Source: ${row.merge_source_branch}` : "Proposed changes"}</h4>
+                    <h4>
+                      {conflict.paper_repair
+                        ? "Saved paper correction"
+                        : row.merge_source_branch
+                          ? `Source: ${row.merge_source_branch}`
+                          : "Proposed changes"}
+                    </h4>
                     <pre>
                       {typeof conflict.incoming === "string"
                         ? conflict.incoming
                         : JSON.stringify(conflict.incoming, null, 2)}
                     </pre>
                     <button
-                      disabled={!canChoose || busy || row.stale || row.historical || !openStates.has(row.status)}
+                      disabled={
+                        !canChoose ||
+                        busy ||
+                        row.stale ||
+                        row.historical ||
+                        !openStates.has(row.status)
+                      }
                       onClick={() =>
                         run(() =>
                           action("resolve", {
@@ -671,7 +1050,11 @@ export function StagingTools(props: Props) {
                         )
                       }
                     >
-                      {conflict.paper_repair ? "Keep correction" : row.merge_source_branch ? "Use source" : "Keep proposed"}
+                      {conflict.paper_repair
+                        ? "Keep correction"
+                        : row.merge_source_branch
+                          ? "Use source"
+                          : "Keep proposed"}
                     </button>
                   </div>
                 </div>
@@ -695,10 +1078,22 @@ export function StagingTools(props: Props) {
                       <textarea
                         name="value"
                         aria-label="Combined text"
-                        defaultValue={String(conflict.resolution?.choice === "custom" ? conflict.resolution.value : conflict.incoming || "")}
+                        defaultValue={String(
+                          conflict.resolution?.choice === "custom"
+                            ? conflict.resolution.value
+                            : conflict.incoming || "",
+                        )}
                       />
                     </label>
-                    <button disabled={!canChoose || busy || row.stale || row.historical || !openStates.has(row.status)}>
+                    <button
+                      disabled={
+                        !canChoose ||
+                        busy ||
+                        row.stale ||
+                        row.historical ||
+                        !openStates.has(row.status)
+                      }
+                    >
                       Use combined text
                     </button>
                   </form>
@@ -716,37 +1111,78 @@ export function StagingTools(props: Props) {
                 >
                   Add experiment
                 </button>
-                <button disabled={busy || !existingExperiments.length} onClick={() => setForm("pick-experiment")}>
+                <button
+                  disabled={busy || !existingExperiments.length}
+                  onClick={() => setForm("pick-experiment")}
+                >
                   Edit existing experiment
                 </button>
                 <button disabled={busy} onClick={() => setForm("section:new")}>
                   Add section
                 </button>
-                <button disabled={busy || !existingSections.length} onClick={() => setForm("pick-section")}>
+                <button
+                  disabled={busy || !existingSections.length}
+                  onClick={() => setForm("pick-section")}
+                >
                   Edit existing section
                 </button>
               </div>
             )}
             {(form === "pick-experiment" || form === "pick-section") && (
-              <form className="card staging-picker" onSubmit={event => {
-                event.preventDefault();
-                const id = new FormData(event.currentTarget).get("id");
-                if (id) setForm((form === "pick-experiment" ? "experiment:" : "section:") + id);
-              }}>
+              <form
+                className="card staging-picker"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const id = new FormData(event.currentTarget).get("id");
+                  if (id)
+                    setForm(
+                      (form === "pick-experiment"
+                        ? "experiment:"
+                        : "section:") + id,
+                    );
+                }}
+              >
                 <label>
-                  {form === "pick-experiment" ? "Existing experiment" : "Existing section"}
-                  <select name="id" aria-label={form === "pick-experiment" ? "Existing experiment" : "Existing section"} required defaultValue="">
-                    <option value="" disabled>Choose an item to edit</option>
-                    {(form === "pick-experiment" ? existingExperiments : existingSections).map(item => (
-                      <option value={item.id} key={item.id}>{item.title}</option>
+                  {form === "pick-experiment"
+                    ? "Existing experiment"
+                    : "Existing section"}
+                  <select
+                    name="id"
+                    aria-label={
+                      form === "pick-experiment"
+                        ? "Existing experiment"
+                        : "Existing section"
+                    }
+                    required
+                    defaultValue=""
+                  >
+                    <option value="" disabled>
+                      Choose an item to edit
+                    </option>
+                    {(form === "pick-experiment"
+                      ? existingExperiments
+                      : existingSections
+                    ).map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.title}
+                      </option>
                     ))}
                   </select>
                 </label>
                 <div className="inline">
-                  <button type="button" onClick={() => setForm("")}>Cancel</button>
-                  <button type="submit">{form === "pick-experiment" ? "Edit selected experiment" : "Edit selected section"}</button>
+                  <button type="button" onClick={() => setForm("")}>
+                    Cancel
+                  </button>
+                  <button type="submit">
+                    {form === "pick-experiment"
+                      ? "Edit selected experiment"
+                      : "Edit selected section"}
+                  </button>
                 </div>
-                <p>Saving adds your edits to this draft. The branch changes only after approval and commit.</p>
+                <p>
+                  Saving adds your edits to this draft. The branch changes only
+                  after approval and commit.
+                </p>
               </form>
             )}
             {form === "paper" && (
@@ -761,10 +1197,15 @@ export function StagingTools(props: Props) {
                 close={() => setForm("")}
                 save={(source, revision) =>
                   act(() =>
-                    row.merge_source_branch ? action("edit_paper", { document: source, expected_revision: revision }) : action("save", {
-                      expected_revision: revision,
-                      commands: [{ type: "paper", document: source }],
-                    }),
+                    row.merge_source_branch
+                      ? action("edit_paper", {
+                          document: source,
+                          expected_revision: revision,
+                        })
+                      : action("save", {
+                          expected_revision: revision,
+                          commands: [{ type: "paper", document: source }],
+                        }),
                   )
                 }
               />
@@ -774,6 +1215,10 @@ export function StagingTools(props: Props) {
                 staging
                 key={form}
                 paperId={row.paper_id}
+                request={request}
+                branch={row.branch}
+                draftBase={row.base_commit}
+                proposalId={row.id}
                 experiment={row.draft_state.experiments[form.slice(11)]}
                 tabs={orderedTabs(row.draft_state.tabs)}
                 base={String(row.revision)}
@@ -806,22 +1251,49 @@ export function StagingTools(props: Props) {
             )}
             {!form && (
               <>
-                {!row.merge_source_branch && <section className="card staging-view" aria-label="Draft preview options">
-                  <div className="inline">
-                    <button aria-pressed={!fullPreview} onClick={() => setFullPreview(false)}>Changes in this draft</button>
-                    <button aria-pressed={fullPreview} onClick={() => setFullPreview(true)}>Full workspace preview</button>
-                  </div>
-                  <p>{fullPreview
-                    ? "Preview the workspace after committing, including existing paper content, experiments and sections."
-                    : "Only proposed changes are shown below. Existing content stays on the branch unless you edit it here."}</p>
-                  {!row.changes.paper && !Object.keys(row.changes.tabs).length && !Object.keys(row.changes.experiments).length &&
-                    !row.diff.length && <p className="empty">No changes in this draft yet. Add an experiment or edit existing content to begin.</p>}
-                </section>}
+                {!row.merge_source_branch && (
+                  <section
+                    className="card staging-view"
+                    aria-label="Draft preview options"
+                  >
+                    <div className="inline">
+                      <button
+                        aria-pressed={!fullPreview}
+                        onClick={() => setFullPreview(false)}
+                      >
+                        Changes in this draft
+                      </button>
+                      <button
+                        aria-pressed={fullPreview}
+                        onClick={() => setFullPreview(true)}
+                      >
+                        Full workspace preview
+                      </button>
+                    </div>
+                    <p>
+                      {fullPreview
+                        ? "Preview the workspace after committing, including existing paper content, experiments and sections."
+                        : "Only proposed changes are shown below. Existing content stays on the branch unless you edit it here."}
+                    </p>
+                    {!row.changes.paper &&
+                      !Object.keys(row.changes.tabs).length &&
+                      !Object.keys(row.changes.experiments).length &&
+                      !row.diff.length && (
+                        <p className="empty">
+                          No changes in this draft yet. Add an experiment or
+                          edit existing content to begin.
+                        </p>
+                      )}
+                  </section>
+                )}
                 <section className="card">
                   <h3>Paper and workspace diff</h3>
                   {row.diff.length ? (
                     row.diff.map((d) => (
-                      <details key={d.path} open={d.path !== "workspace.json"}>
+                      <details
+                        key={d.path}
+                        open={row.changes.paper || d.path !== "workspace.json"}
+                      >
                         <summary>
                           {d.path}
                           {d.truncated ? " (truncated)" : ""}
@@ -832,48 +1304,33 @@ export function StagingTools(props: Props) {
                   ) : (
                     <p>No content changes yet.</p>
                   )}
-                  {(showWorkspace || row.changes.paper) && <button
-                    disabled={busy || !!row.remaining || !!row.historical || row.stale}
-                    onClick={() =>
-                      run(async () => {
-                        const result = await request<{
-                          pdf_base64: string;
-                          revision: number;
-                        }>(endpoint + "preview/", "POST", {
-                          expected_revision: row.revision,
-                        });
-                        setPdf(pdfURL(result.pdf_base64));
-                      })
-                    }
-                  >
-                    Compile proposed paper
-                  </button>}
-                  {(showWorkspace || row.changes.paper) && (pdf || row.before_manuscript?.sha256) && (
-                    <div className="staging-columns">
-                      {row.before_manuscript?.sha256 && (
-                        <div>
-                          <h4>Current paper</h4>
-                          {renderPdf(
-                            `/api/papers/${row.paper_id}/artifacts/${row.before_manuscript.sha256}/`,
-                          )}
-                        </div>
-                      )}
-                      {pdf && (
-                        <div>
-                          <h4>Proposed paper · revision {row.revision}</h4>
-                          {renderPdf(pdf)}
-                        </div>
-                      )}
-                    </div>
+                  {(showWorkspace || row.changes.paper) && (
+                    <PaperComparison
+                      key={`${row.id}:${row.revision}:${row.target_commit}`}
+                      paperId={row.paper_id}
+                      endpoint={endpoint}
+                      revision={row.revision}
+                      before={row.before_manuscript?.sha256}
+                      changed={row.changes.paper}
+                      blocked={!!row.remaining || !!row.historical || row.stale}
+                      request={request}
+                      renderPdf={renderPdf}
+                    />
                   )}
                 </section>
                 <section className="card">
-                  <h3>{showWorkspace ? "Workspace sections" : "Section changes"}</h3>
+                  <h3>
+                    {showWorkspace ? "Workspace sections" : "Section changes"}
+                  </h3>
                   {visibleSections.map((section) => (
                     <div className="staging-item" key={section.id}>
                       <span>
                         {section.title}{" "}
-                        {row.changes.tabs[section.id] && <span className="tag">{row.changes.tabs[section.id].kind}</span>}{" "}
+                        {row.changes.tabs[section.id] && (
+                          <span className="tag">
+                            {row.changes.tabs[section.id].kind}
+                          </span>
+                        )}{" "}
                         {section.paper_link && (
                           <a
                             href={`/api/papers/${row.paper_id}/artifacts/${section.paper_link.manuscript_sha256}/#page=${section.paper_link.page}`}
@@ -894,18 +1351,38 @@ export function StagingTools(props: Props) {
                       )}
                     </div>
                   ))}
-                  {Object.entries(row.changes.tabs).filter(([,change]) => change.kind === "removed").map(([id, change]) => (
-                    <p key={id}>{change.title} <span className="tag">Removed section</span></p>
-                  ))}
-                  {!visibleSections.length && !Object.keys(row.changes.tabs).length && (
-                    <p>{showWorkspace ? "No sections. Experiments without a section remain Unassigned after committing." : "No section changes in this draft."}</p>
-                  )}
+                  {Object.entries(row.changes.tabs)
+                    .filter(([, change]) => change.kind === "removed")
+                    .map(([id, change]) => (
+                      <p key={id}>
+                        {change.title}{" "}
+                        <span className="tag">Removed section</span>
+                      </p>
+                    ))}
+                  {!visibleSections.length &&
+                    !Object.keys(row.changes.tabs).length && (
+                      <p>
+                        {showWorkspace
+                          ? "No sections. Experiments without a section remain Unassigned after committing."
+                          : "No section changes in this draft."}
+                      </p>
+                    )}
                 </section>
                 <section>
-                  <h3>{showWorkspace ? "Workspace experiments" : "Experiment changes"}</h3>
+                  <h3>
+                    {showWorkspace
+                      ? "Workspace experiments"
+                      : "Experiment changes"}
+                  </h3>
                   {visibleExperiments.map((experiment) => (
                     <div key={experiment.id}>
-                      {row.changes.experiments[experiment.id] && <p className="staging-change-label"><span className="tag">{row.changes.experiments[experiment.id].kind}</span></p>}
+                      {row.changes.experiments[experiment.id] && (
+                        <p className="staging-change-label">
+                          <span className="tag">
+                            {row.changes.experiments[experiment.id].kind}
+                          </span>
+                        </p>
+                      )}
                       <ExperimentCard
                         experiment={experiment}
                         tabs={sections}
@@ -915,13 +1392,23 @@ export function StagingTools(props: Props) {
                         discuss={() => commentBox.current?.focus()}
                       />
                     </div>
-                    ))}
-                  {Object.entries(row.changes.experiments).filter(([,change]) => change.kind === "removed").map(([id, change]) => (
-                    <p key={id}>{change.title} <span className="tag">Removed experiment</span></p>
                   ))}
-                  {!visibleExperiments.length && !Object.keys(row.changes.experiments).length && (
-                    <p>{showWorkspace ? "No experiments yet." : "No experiment changes in this draft."}</p>
-                  )}
+                  {Object.entries(row.changes.experiments)
+                    .filter(([, change]) => change.kind === "removed")
+                    .map(([id, change]) => (
+                      <p key={id}>
+                        {change.title}{" "}
+                        <span className="tag">Removed experiment</span>
+                      </p>
+                    ))}
+                  {!visibleExperiments.length &&
+                    !Object.keys(row.changes.experiments).length && (
+                      <p>
+                        {showWorkspace
+                          ? "No experiments yet."
+                          : "No experiment changes in this draft."}
+                      </p>
+                    )}
                 </section>
                 {!!row.runs.length && (
                   <section className="card">
@@ -996,12 +1483,18 @@ export function StagingTools(props: Props) {
                         onChange={(e) => setComment(e.target.value)}
                       />
                     </label>
-                    <button disabled={busy || loading}>Add review comment</button>
+                    <button disabled={busy || loading}>
+                      Add review comment
+                    </button>
                   </form>
                 </section>
                 {editable && (
                   <section className="card">
-                    <h3>{row.merge_source_branch ? "Review and merge" : "Review and publish"}</h3>
+                    <h3>
+                      {row.merge_source_branch
+                        ? "Review and merge"
+                        : "Review and publish"}
+                    </h3>
                     <p>
                       Publication creates one commit containing the reviewed
                       paper, experiments and section assignments.
@@ -1012,13 +1505,21 @@ export function StagingTools(props: Props) {
                         {row.merge_source_branch && (
                           <button
                             disabled={busy || row.stale || !!row.remaining}
-                            onClick={() => { setError(""); setForm("paper"); }}
+                            onClick={() => {
+                              setError("");
+                              setForm("paper");
+                            }}
                           >
                             Edit merged paper
                           </button>
                         )}
                         <button
-                          disabled={busy || row.stale || !!row.remaining || row.status === "ready"}
+                          disabled={
+                            busy ||
+                            row.stale ||
+                            !!row.remaining ||
+                            row.status === "ready"
+                          }
                           onClick={() => run(validate, "validation")}
                         >
                           {validating ? "Validating…" : "Validate for review"}
@@ -1031,15 +1532,30 @@ export function StagingTools(props: Props) {
                             Request changes
                           </button>
                         )}
-                        <button disabled={busy} onClick={() => run(() => action("reject"))}>
-                          {row.merge_source_branch ? "Close merge review" : "Close draft"}
+                        <button
+                          disabled={busy}
+                          onClick={() => run(() => action("reject"))}
+                        >
+                          {row.merge_source_branch
+                            ? "Close merge review"
+                            : "Close draft"}
                         </button>
                       </div>
                       {error && errorLocation === "validation" && (
-                        <div className="banner error staging-validation-error" role="alert" tabIndex={-1} ref={validationErrorBox}>
+                        <div
+                          className="banner error staging-validation-error"
+                          role="alert"
+                          tabIndex={-1}
+                          ref={validationErrorBox}
+                        >
                           <strong>Validation failed</strong>
                           <pre>{error}</pre>
-                          <p>{row.merge_source_branch ? "Use Edit merged paper to correct the source, save it, then try Validate for review again." : "Address the error, then try Validate for review again."} Your work is still saved.</p>
+                          <p>
+                            {row.merge_source_branch
+                              ? "Use Edit merged paper to correct the source, save it, then try Validate for review again."
+                              : "Address the error, then try Validate for review again."}{" "}
+                            Your work is still saved.
+                          </p>
                         </div>
                       )}
                     </div>
@@ -1051,7 +1567,9 @@ export function StagingTools(props: Props) {
                             action("publish", {
                               note,
                               expected_head: row.target_commit,
-                              ...(row.merge_source_branch ? {expected_source: row.merge_source_commit} : {}),
+                              ...(row.merge_source_branch
+                                ? { expected_source: row.merge_source_commit }
+                                : {}),
                               confirmed,
                             }),
                           );
@@ -1085,7 +1603,9 @@ export function StagingTools(props: Props) {
                             !!row.remaining
                           }
                         >
-                          {row.merge_source_branch ? "Approve and merge" : "Approve and commit"}
+                          {row.merge_source_branch
+                            ? "Approve and merge"
+                            : "Approve and commit"}
                         </button>
                       </form>
                     )}
@@ -1095,30 +1615,51 @@ export function StagingTools(props: Props) {
             )}
           </ArtifactContext.Provider>
         )}
+        <div className="agent-chat-host" />
       </dialog>
     </>
   );
 }
 
-function ProposalSync({ request, paper, branch }: { request: Request; paper: string; branch: string }) {
+function ProposalSync({
+  request,
+  paper,
+  branch,
+}: {
+  request: Request;
+  paper: string;
+  branch: string;
+}) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [unavailable, setUnavailable] = useState(true);
   useEffect(() => {
-    let active = true, fetching = false;
+    let active = true,
+      fetching = false;
     async function refresh() {
       if (fetching) return;
       fetching = true;
       try {
         const value = await request<Branch[]>(`papers/${paper}/branches/`);
-        if (active) { setBranches(value); setUnavailable(!value.some(item => item.name === branch)); }
-      } catch { if (active) setUnavailable(true); }
-      finally { fetching = false; }
+        if (active) {
+          setBranches(value);
+          setUnavailable(!value.some((item) => item.name === branch));
+        }
+      } catch {
+        if (active) setUnavailable(true);
+      } finally {
+        fetching = false;
+      }
     }
     void refresh();
     const timer = window.setInterval(() => void refresh(), 5000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [request, paper, branch]);
-  return <BranchSync branches={branches} branch={branch} unavailable={unavailable} />;
+  return (
+    <BranchSync branches={branches} branch={branch} unavailable={unavailable} />
+  );
 }
 
 function StagedPaper({
@@ -1144,8 +1685,10 @@ function StagedPaper({
   const editingRevision = useRef(row.revision);
   const editor = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    editor.current?.scrollIntoView({block: "start"});
-    editor.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({preventScroll: true});
+    editor.current?.scrollIntoView({ block: "start" });
+    editor.current
+      ?.querySelector<HTMLTextAreaElement>("textarea")
+      ?.focus({ preventScroll: true });
   }, []);
   const [source, setSource] = useState<Source>(
     () =>
@@ -1159,6 +1702,27 @@ function StagedPaper({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [compiling, setCompiling] = useState(false);
+  const [agentCompile, setAgentCompile] = useState(false);
+  const sharedDraft = useEditorDraft({
+    paperId: row.paper_id,
+    branch: row.branch,
+    base: row.base_commit,
+    kind: "paper",
+    target: row.id,
+    proposalId: row.id,
+    request,
+    payload: {
+      document: source,
+      description: workspace.description || "",
+      compile_error: error,
+    },
+    apply: (payload) => {
+      setSource(payload.document as Source);
+      setError("");
+      setPdf("");
+      setAgentCompile(true);
+    },
+  });
   const generation = useRef(0),
     pending = useRef(false),
     attempted = useRef(""),
@@ -1188,7 +1752,9 @@ function StagedPaper({
         "POST",
         {
           branch: row.branch,
-          expected_head: row.merge_source_branch ? row.target_commit : row.base_commit,
+          expected_head: row.merge_source_branch
+            ? row.target_commit
+            : row.base_commit,
           document: latest.current,
           include_source_map: true,
         },
@@ -1203,14 +1769,20 @@ function StagedPaper({
   }
   useEffect(() => {
     if (
-      !autoCompile ||
+      (!autoCompile && !agentCompile) ||
       compiling ||
-      attempted.current === JSON.stringify(source)
+      (!agentCompile && attempted.current === JSON.stringify(source))
     )
       return;
-    const timer = setTimeout(() => void compile(), 3000);
+    const timer = setTimeout(
+      () => {
+        setAgentCompile(false);
+        void compile();
+      },
+      agentCompile ? 0 : 3000,
+    );
     return () => clearTimeout(timer);
-  }, [source, autoCompile, compiling]);
+  }, [source, autoCompile, compiling, agentCompile]);
   return (
     <form
       ref={editor}
@@ -1220,7 +1792,9 @@ function StagedPaper({
         setBusy(true);
         setError("");
         try {
+          await sharedDraft.prepareCommit();
           await save(source, editingRevision.current);
+          await sharedDraft.finish();
         } catch (e) {
           setError((e as Error).message);
         } finally {
@@ -1228,10 +1802,20 @@ function StagedPaper({
         }
       }}
     >
-      <h3>{row.merge_source_branch ? "Edit merged paper" : "Edit staged paper"}</h3>
-      {workspace.manuscript && !workspace.manuscript.source && <p className="banner">This PDF has no saved editable source. Paste its LaTeX source before saving a replacement.</p>}
+      <h3>
+        {row.merge_source_branch ? "Edit merged paper" : "Edit staged paper"}
+      </h3>
+      <EditorDraftStatus draft={sharedDraft} />
+      {workspace.manuscript && !workspace.manuscript.source && (
+        <p className="banner">
+          This PDF has no saved editable source. Paste its LaTeX source before
+          saving a replacement.
+        </p>
+      )}
       <p>
-        {row.merge_source_branch ? "Edit the combined manuscript from both branches. Save retains your corrections in this review and requires validation again before merging." : "Save retains the draft. Successful compilation is required before it can be published."}
+        {row.merge_source_branch
+          ? "Edit the combined manuscript from both branches. Save retains your corrections in this review and requires validation again before merging."
+          : "Save retains the draft. Successful compilation is required before it can be published."}
       </p>
       <label>
         Paper title
@@ -1291,7 +1875,11 @@ function StagedPaper({
           {compiling ? "Compiling…" : "Compile preview"}
         </button>
         <button disabled={busy}>
-          {busy ? "Saving…" : row.merge_source_branch ? "Save merged paper" : "Save staged paper"}
+          {busy
+            ? "Saving…"
+            : row.merge_source_branch
+              ? "Save merged paper"
+              : "Save staged paper"}
         </button>
         <button type="button" disabled={busy} onClick={close}>
           Cancel edit

@@ -273,3 +273,138 @@ class CollaborationEvent(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['paper_id', 'request_id'], name='collaboration_request_unique')]
+
+
+class AgentService(models.Model):
+    """A user-owned outbound worker; a heartbeat is not a model availability test."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    provider = models.CharField(max_length=16)
+    label = models.CharField(max_length=120)
+    machine = models.CharField(max_length=240)
+    working_directory = models.CharField(max_length=2000)
+    instance = models.UUIDField()
+    active_job = models.UUIDField(null=True)
+    runtime_ready = models.BooleanField(default=False)
+    paused = models.BooleanField(default=False)
+    error = models.CharField(max_length=2000, blank=True, default='')
+    last_seen = models.DateTimeField()
+    stopped_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class EditorDraft(models.Model):
+    """Incomplete editor buffers, deliberately separate from publish validation."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    branch = models.CharField(max_length=200)
+    base_commit = models.CharField(max_length=64)
+    kind = models.CharField(max_length=16)
+    target = models.CharField(max_length=200, default='', blank=True)
+    payload = models.JSONField(default=dict)
+    revision = models.PositiveIntegerField(default=1)
+    closed = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class EditorDraftUpload(models.Model):
+    draft = models.ForeignKey(EditorDraft, on_delete=models.CASCADE, related_name='files')
+    sha256 = models.CharField(max_length=64)
+    content = models.BinaryField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['draft', 'sha256'], name='editor_upload_unique')]
+
+
+class EditorDraftRevision(models.Model):
+    draft = models.ForeignKey(EditorDraft, on_delete=models.CASCADE, related_name='versions')
+    revision = models.PositiveIntegerField()
+    payload = models.JSONField()
+    actor = models.JSONField()
+    request_id = models.UUIDField()
+    request_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['draft', 'revision'], name='editor_draft_revision_unique'),
+            models.UniqueConstraint(fields=['draft', 'request_id'], name='editor_draft_request_unique'),
+        ]
+
+
+class ChatConversation(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    paper_id = models.UUIDField(db_index=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    service = models.ForeignKey(AgentService, on_delete=models.PROTECT)
+    title = models.CharField(max_length=240)
+    branch = models.CharField(max_length=200)
+    session_id = models.CharField(max_length=240, blank=True, default='')
+    archived = models.BooleanField(default=False)
+    paused = models.BooleanField(default=False)
+    client_state = models.JSONField(default=dict)
+    creation_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', 'id']
+        constraints = [models.UniqueConstraint(fields=['service', 'session_id'],
+                       condition=~models.Q(session_id=''), name='chat_service_session_unique')]
+
+
+class ChatJob(models.Model):
+    """Leased execution; uncertain interrupted work requires explicit recovery."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    conversation = models.ForeignKey(ChatConversation, on_delete=models.PROTECT, related_name='jobs')
+    kind = models.CharField(max_length=16, default='message')
+    body = models.TextField(default='', blank=True)
+    context = models.JSONField(default=dict)
+    review_first = models.BooleanField(default=True)
+    status = models.CharField(max_length=24, default='queued')
+    detail = models.CharField(max_length=2000, default='', blank=True)
+    request_hash = models.CharField(max_length=64)
+    claim = models.UUIDField(null=True)
+    instance = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    token_hash = models.CharField(max_length=64, null=True, unique=True)
+    proposal = models.ForeignKey(StagingProposal, null=True, on_delete=models.PROTECT)
+    attempt = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['created_at', 'id']
+
+
+class ChatMessage(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    conversation = models.ForeignKey(ChatConversation, on_delete=models.CASCADE, related_name='messages')
+    job = models.ForeignKey(ChatJob, null=True, on_delete=models.PROTECT)
+    role = models.CharField(max_length=16)
+    body = models.TextField()
+    metadata = models.JSONField(default=dict)
+    event_id = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [models.UniqueConstraint(fields=['conversation', 'event_id'], name='chat_message_event_unique')]
+
+
+class ChatApproval(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    job = models.ForeignKey(ChatJob, on_delete=models.CASCADE, related_name='approvals')
+    claim = models.UUIDField()
+    runtime_id = models.CharField(max_length=240)
+    kind = models.CharField(max_length=24, default='permission')
+    payload = models.JSONField()
+    status = models.CharField(max_length=16, default='pending')
+    answer = models.JSONField(default=dict)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['job', 'claim', 'runtime_id'], name='chat_approval_runtime_unique')]

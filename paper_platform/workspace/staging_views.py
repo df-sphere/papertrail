@@ -44,7 +44,7 @@ def staging_inbox_view(request):
     removed = PaperUpstream.objects.filter(removed_at__isnull=False).values('paper_id')
     papers = Membership.objects.filter(user=request.user).exclude(paper_id__in=removed).values('paper_id')
     # List cards need metadata only; drafts can contain megabytes of evidence.
-    rows = StagingProposal.objects.filter(paper_id__in=papers).defer('state', 'merge_paper', 'resolutions', 'runs')
+    rows = StagingProposal.objects.filter(paper_id__in=papers).exclude(status='deleted').defer('state', 'merge_paper', 'resolutions', 'runs')
     rows = filter_kind(rows, request)
     if request.query_params.get('mine') == '1':
         from django.db.models import Q
@@ -82,8 +82,15 @@ def staging_list_view(request, paper_id):
     actor = attribution(request)
     if request.method == 'POST':
         row = staging.create(archive, request, actor, request.data, request.headers.get('Idempotency-Key', ''))
+        job = getattr(request, 'chat_job', None)
+        if job:
+            from .models import ChatJob
+            from .archive import Conflict
+            bound = ChatJob.objects.filter(pk=job.pk, proposal_id__isnull=True).update(proposal=row)
+            if not bound and ChatJob.objects.get(pk=job.pk).proposal_id != row.pk:
+                raise Conflict('This chat request already has a proposal.')
         return Response(staging.describe(archive, row, actor), status=201)
-    rows = filter_kind(StagingProposal.objects.filter(paper_id=paper_id), request)
+    rows = filter_kind(StagingProposal.objects.filter(paper_id=paper_id).exclude(status='deleted'), request)
     if request.query_params.get('branch'):
         rows = rows.filter(branch=request.query_params['branch'])
     rows = list(rows[:200])
@@ -92,10 +99,14 @@ def staging_list_view(request, paper_id):
                     headers={'Cache-Control': 'private, no-store'})
 
 
-@api_view(['GET', 'POST'])
+@api_view(['GET', 'POST', 'DELETE'])
 def staging_detail_view(request, paper_id, proposal_id):
     archive = access(request, paper_id, edit=request.method == 'POST')
     actor = attribution(request)
+    if request.method == 'DELETE':
+        staging.delete_draft(archive, request, actor, proposal_id, request.data,
+                             request.headers.get('Idempotency-Key', ''))
+        return Response(status=204)
     if request.method == 'POST':
         row, record = staging.update(archive, request, actor, proposal_id, request.data,
                                       request.headers.get('Idempotency-Key', ''))
@@ -116,7 +127,7 @@ def staging_detail_view(request, paper_id, proposal_id):
             setattr(row, key, value)
         row.revision = revision
         result = staging.describe(archive, row, actor)
-        result.update(historical=True, can_edit=False, can_approve=False)
+        result.update(historical=True, can_edit=False, can_approve=False, can_delete=False)
         return Response(result, headers={'Cache-Control': 'private, no-store'})
     return Response(staging.describe(archive, row, actor), headers={'Cache-Control': 'private, no-store'})
 

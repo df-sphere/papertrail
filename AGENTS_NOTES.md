@@ -1,4 +1,185 @@
-CURRENT — 2026-11-30:0.21.1 General Pending live ongnr-1:8766.
+CURRENT — 2026-12-01: user confirms the preview works and requests0.22.5 commit.
+Source milestone Add agent chat, shared drafts and preview controls, parent5e13e88,
+includes completed0.22.0–0.22.5 and tests/docs. Keep user AGENTS.md, pending_paper.txt,
+run-meeting.sh and secret token.sh/zagent.sh outside commit. Runtime data stays ignored.
+No push requested. Last68 units/12 chat browser flows/build/live checks pass; prior
+backend/worker/draft-link results recorded. Toolbar choice and comment-approval scope
+remain pending; do not infer a decision. User reports working preview; no new changes
+or manuscript repair needed for this commit request.
+
+CURRENT — 2026-12-01: 0.22.5 preview feedback live on gnr-1:8766.
+User reports both manual and continuous human edits absent from PDF. Latest retained
+EditorDraft contained exact empty prefix \textbf{\textit{\begin{itemize}\n\item \n\end{itemize}}}
+before documentclass; compile_error Missing begin{document}. No retained source
+changed. Expanded real-LaTeX browser suite passes on both0.22.4 and0.22.5: human
+manual/idle preview before and after agent repair, safe undo/collisions and staged
+repair. No synchronization failure reproduced; do not claim one was fixed.
+previewStatus.ts prioritizes current failure over matching old successful signature.
+Editor shows compile failures once beside PDF with stale-output notice and expandable
+Compiler details; top banner retained for other errors/hidden preview. CSS bounds log.
+68 units (three new),12 browser flows, build/schema/diff and live Alice/root pass.
+Backup accounts-pre-preview-status-20261201T190848Z.sqlite3 preserves all DB values/
+53 paper files. Helpers activate_preview_status.py/verify_preview_status_live.mjs;
+reports live-preview-status-{preservation,verification}.json. No source commit or
+real worker/model actions. User toolbar preference question (remove/relabel) pending;
+keep toolbar until answer. Prior comments-approval question also remains unchanged.
+Do not expose/commit secret zagent.sh/token.sh or alter user-owned instruction/files.
+
+CURRENT — 2026-12-01: 0.22.4 saved draft controls live on gnr-1:8766.
+staging.delete_draft uses archive lock, human owner and exact expected revision,
+confirmation/idempotency checks, active ChatJob exclusion and Git publication
+protection. Write-only atomic block marks deleted, retains a StagingRevision and
+revokes scoped StagingCredentials. No primary agent credentials are changed.
+get_proposal denies deleted except internal deletion retry; list/inbox/message
+enqueue exclude deleted. Published drafts and merge reviews cannot be deleted.
+EditorDraft buffers/history are retained; publication to deleted proposals fails.
+Conversation detail recent_drafts aggregates latest job time across all jobs,
+deduplicates proposal IDs before limiting to three; deleted proposals omitted.
+Chat labels rank/title/branch/status/time, number 1 Latest. UI Delete draft on
+saved cards/open review confirms and closes the deleted review, with stale errors.
+59 backend, 65 frontend units and 5 isolated draft-links-browser workflows pass;
+build/schema/migration/diff checks clean. Live Alice/root check passes. Backup
+accounts-pre-draft-links-20261201T184922Z.sqlite3 retains all DB values/53 files.
+Helpers .runtime/activate_draft_links.py and verify_draft_links_live.mjs;
+reports test-results/live-draft-links-{preservation,verification}.json.
+No live draft deletion, worker restart/model request or source commit. Existing
+uncommitted work on 5e13e88 retained. Never expose/commit zagent.sh or token.sh;
+preserve user AGENTS.md, pending_paper.txt and run-meeting.sh. Comment-approval
+scope remains unanswered and unchanged. Requested task completed.
+
+CURRENT — 2026-12-01:0.22.3 draft review/editor fixes live ongnr-1:8766.
+Content staging action closes dialog/clears URL after successful publication and
+loads destination paper; merges retain existing review behavior. PaperComparison
+mounts per proposal revision/target, auto previews changed manuscripts, aborts and
+revokes old results, renders current/proposed PDFs and inline compile/retry errors.
+Source diff expands for paper changes. StagedPaper.apply now queues one compile
+regardless of continuous preference; main Editor already had this behavior.
+chatState.sameDraftPayload canonicalizes object keys; mayApplyRemote ignores only
+compile_error for collision checks. Actual payload saving retains diagnostics for
+agent context. Existing input/undo/expected-revision guards preserved. On SQLite
+BUSY/LOCKED, draft PATCH retries the rolled-back DB-only operation at most3 times;
+fresh get_draft and original expected revision/key prevent replay or lost edits.
+Exhaustion returns409; non-lock DB errors still propagate. Three backend regressions.
+25 backend,65 units,11 chat,16 staging and12 merge browser workflows pass; actual
+LaTeX missing-brace repairs tested in both open editors with continuous preview off,
+plus no branch changes until human approval. Build/schema/migration/diff clean.
+Live Alice/root checks retain heads/preferences and match staged build. Backup
+accounts-pre-draft-review-20261201T181552Z.sqlite3; all prior DB values/49 paper files
+preserved. Helpers activate_draft_review.py and verify_draft_review_live.mjs; reports
+live-draft-review-preservation.json and live-draft-review-verification.json. No worker
+restart/model call/request replay, live content or credential writes, or source commit.
+Source uncommitted on5e13e88 with previous authorized work; never expose/commit secret
+zagent.sh/token.sh or alter user-owned AGENTS.md/pending_paper.txt/run-meeting.sh.
+Prior comment-approval question still unanswered; current task did not change it.
+
+CURRENT — 2026-12-01:0.22.2 draft policy active ongnr-1:8766.
+Default agent publish='approval'; explicit allowed/disabled retained. Per-agent owner
+checkbox under Account & agents / Your agents / Permissions uses existing DB JSON.
+chat.service_data exposes can_commit_without_review; messages coerce review true
+without grant. Existing restrict_job keeps attached editor buffers draft-only even
+for commit-enabled agents. MCP/schema guide documents default review. New tests cover
+owner-only grants, delegation, explicit review precedence, both editor kinds and
+unchanged branch heads. Comments scope question pending; do not infer approval or
+change discussion behavior. User asked all content changes to draft by default.
+ExperimentForm mounted guard prevents late finish/close from dismissing a newly
+opened editor after staging save; browser regression holds old buffer cleanup.
+91 backend,64 frontend,31 protocol,10 chat and16 staging flows pass, final build,
+schema parity and migration/diff checks clean. Host socket/compiler access required
+for tests; sandbox worker run interrupted, host rerun passes. Initial staging path
+error corrected; no remaining failures. UI layout uses full permission dialog width.
+Activation helper .runtime/activate_draft_policy.py backed up accounts-pre-draft-
+policy-20261201T173000Z.sqlite3 and verified all previous DB values/47 files through
+restart. Live Alice/root checks pass; active Alice checkbox remains off. Reports
+live-draft-policy-preservation.json and live-draft-policy-verification.json. No model
+calls, actual worker restart/kill, request replay, permission/content writes or commit.
+No worker restart needed for server policy. Source still uncommitted on5e13e88 with
+previous authorized work. User launchers zagent.sh/token.sh contain secrets: never
+print/diff/commit; preserve AGENTS.md, pending_paper.txt and run-meeting.sh.
+
+CURRENT — 2026-12-01:0.22.1 clean worker restart fix active ongnr-1:8766.
+User's ./zagent.sh got already-running after shutdown: old live() used only45sec
+last_seen, and clean stop renewed last_seen even though runtime_ready=false.
+Added stopped_at (migration0019), explicit action=stop after native process/heartbeat
+shutdown; service_view locks/rechecks instance, interrupts active work/revokes token,
+expires pending approvals, releases slot. live() ignores explicitly stopped rows.
+Runtime not-ready alone stays connected/protected. Exact old shutdown message is
+supported for workers already running before update. Late heartbeat/stop cannot
+revive or stop a replacement. Crash leases still bound recovery to90sec.
+31 worker/MCP,32 backend chat/account tests and migration/diff checks pass. Preview
+backup accounts-pre-worker-shutdown-20261201T163422Z.sqlite3; every old DB value and
+47 common files preserved. Helper .runtime/activate_worker_shutdown.py and report
+test-results/live-worker-shutdown-preservation.json. User worker not started or
+killed, no model request/replay, paper write or source commit. Source remains on
+baseline5e13e88 with prior authorized uncommitted work. Secret launchers excluded.
+
+CURRENT — 2026-12-01:0.22.1 worker routine consent/context follow-up implemented.
+User approved auto-allow built-in Papertrail tools within current grants; also asks
+startup paper/experiment context. worker_runtimes.routine_papertrail_consent gates
+on exact server/tool allowlist, codex_approval_kind=mcp_tool_call and caller-validated
+empty form. Unknown tools/forms and actual command/permission/questions unchanged.
+Papertrail registry parity tested. Native turn sandboxPolicy pins resolved cwd,
+no extra tmp roots/network. Tested actual installed Codex App Server command/exec
+(no model turn): inside write passes; outside/parent/symlink escapes blocked.
+agent_worker.load_paper_context fetches selected branch+base with job token for both
+providers at initialize and each message; never worker account credential. Failed
+read/wrong revision fails before inference; prompt includes manuscript/experiments,
+large inputs labeled partial with fetch reference. Init read-only enforced by API.
+30 protocol/MCP and17 backend tests pass. No frontend/backend deployed changes;
+owner must finish/Stop pending request and restart ./zagent.sh. Latest read-only
+live check:1 waiting_approval job; did not stop/replay or mutate it. No model calls,
+DB/content changes or source commit. Helper .runtime/check_worker_sandbox.py.
+All existing source/user files remain; never print/commit zagent.sh or token.sh.
+
+CURRENT — 2026-12-01:0.22.1 chat approval/control patch live ongnr-1:8766.
+User reports Papertrail context declined and requests Tab-to-Send/Stop. Missing
+Codex mcpServer/elicitation/request handler now forwards empty-form consent through
+owner-only ChatApproval; accepts once without persistent metadata, honors deny,
+cancel and expiry. Unsupported forms/URL flows/native interactions fail explicitly.
+Send precedes review and attachment controls in natural keyboard order. Stop next
+to task status uses existing cancellation, keeps unsent text and saved drafts.
+21 worker/MCP tests,16 backend chat,64 frontend assertions,9 isolated browser flows,
+build/schema checks pass. Browser concurrency fixture freezes clock before reading
+revision to avoid an install-time autosave race. No real model inference run by us.
+The USER has now run real Codex turns: PACE Codex, Alice-owned sqr_chat;3 completed
+requests and retained native session. Do not replay those requests or restart their
+worker without authorization. Tell owner Ctrl+C, ./zagent.sh, refresh, resend task.
+Website restart only; no DB migrations. Backup accounts-pre-chat-controls-
+20261201T155453Z.sqlite3; all existing DB rows and47 common files preserved.
+Helpers .runtime/activate_chat_controls.py and verify_chat_controls_live.mjs;
+reports test-results/live-chat-controls-*.json. Live Alice/root checks pass: assets,
+heads/preferences retained, no JS errors, Alice1 chat/service and root0. Source
+uncommitted, baseline5e13e88.
+Preserve/exclude user-owned AGENTS.md, pending_paper.txt, run-meeting.sh, zagent.sh,
+token.sh; last two contain credentials and must never be printed or committed.
+
+CURRENT — 2026-11-30:0.22.0 private agent chat live ongnr-1:8766.
+No commit requested; source baseline5e13e88. Models/routes:workspace/chat.py,
+migrations0017/0018; worker agent_worker.py plus worker_runtimes.py and
+worker_permissions.py. Frontend Chat/EditorDraft/chatState/chat.css integrated
+with paper, experiment and staging editors. Native dialogs host the chat portal.
+Base worker token stays in parent; CLI/MCP gets a renewable job-scoped token.
+Queued jobs serialize per service; expired work requires human inspection/retry.
+Draft uploads stored once per checksum, revisions use references; API hydrates
+only when needed. GET after_revision avoids binary idle polling; chat status
+omits captured buffers/text attachment contents. Save waits for active agent work.
+Tests:107 regression backend pass;43 final focused after storage change;64 frontend
+assertions (explicit --experimental-test-isolation=none avoids sandbox child-test
+report ambiguity),17 protocol and8 chat browser flows pass. Build passes. Browser
+fixtures exercise approval/question, paper auto-apply/diff/undo/conflict, table
+addition and human commit, direct publication refresh, staging modal/chat refresh,
+privacy/history. New artifacts under test-results, ignored. Codex check passes;
+Claude not logged in. No real provider inference; do not imply it was tested.
+Migration test_accounts.TokenMigrationTests now restores graph leaf nodes, not0009.
+Activation .runtime/activate_chat.py; live verification .runtime/verify_chat_live.mjs.
+Backup accounts-pre-chat-20261130T214653Z.sqlite3, old index retained;47 common files
+and every old DB row preserved. Assets index-CvaFhe_v.js/index-DAUl4oJu.css.
+Alice/root live:0 services/0 chats, correct setup UI, heads/preferences unchanged,
+no JS errors. No live testing accounts/agent tokens created. Other host remains
+stopped. User AGENTS.md, pending_paper.txt, run-meeting.sh left untouched.
+Next operational step: owner creates agent token and runs local worker per README.
+Optional real native model smoke test remains unperformed, not blocked code work.
+
+PREVIOUS — 2026-11-30:0.21.1 General Pending live ongnr-1:8766.
 pending.addressed includes To: General (including default/legacy) for every member;
 closed/deleted conversations excluded. General replies make mixed conversations
 shared. kind=general_comment filters general:true comment items; counts.general_comment

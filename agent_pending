@@ -28,6 +28,60 @@ all retained paper files/heads and existing discussion history preserved.
 Earlier dated comment-in-content-commit requirements below are superseded by this
 approved policy. Retained historical records stay byte-for-byte unchanged.
 
+Preview feedback, 2026-12-01 — 0.22.5 implemented/validated and live:
+- Manual and continuous human edits work before and after agent corrections.
+- Failed compilation clearly labels the old PDF beside it; Compiler details opens
+  there. A failed retry cannot describe an older successful PDF as current.
+- Correcting source clears the failure and allows fresh compilation without commit.
+- Toolbar inserts LaTeX source commands. User choice to remove/relabel is pending.
+
+Saved draft controls, 2026-12-01 — 0.22.4 implemented/validated and live:
+- Human owners can delete unpublished content drafts from saved cards or open
+  reviews, with confirmation and revision checks. Active chat work blocks deletion.
+- Deleted drafts disappear from lists/Pending/chat links; database history remains.
+  Published drafts, committed paper history and merge reviews are protected.
+- Chat shows three distinct recent draft links, ordered by the latest request
+  referencing each draft. Number 1 is Latest; titles, branch/status/time identify
+  each entry. Repeated requests do not duplicate links; older drafts stay in Staging.
+
+Draft review/editor follow-up, 2026-12-01 — 0.22.3 implemented/validated and live:
+- Successful content-draft commits close the review window and open the paper.
+  Failed validation/publication keeps the draft editable.
+- Changed paper source diff and current/proposed PDFs appear automatically;
+  unchanged paper is omitted from the default changes view.
+- Agent corrections update the open main/staged source editor and compile the
+  corrected PDF once, even when continuous compilation is off. No implicit commit.
+- Newer human source/evidence edits still require comparison; compiler diagnostics
+  and JSON object ordering do not cause false conflicts.
+- SQLite draft-save retries are bounded, atomic and revision checked.
+
+Agent draft policy, 2026-12-01 — 0.22.2 implemented/validated and live:
+- Paper, experiment and section content requires a draft and human approval by
+  default. Existing agents without a saved publication grant follow this default.
+- Account & agents → Your agents → Permissions includes an explicit per-agent
+  Allow this agent to commit without human approval checkbox, saved in the DB.
+- Owner grants, branch ownership and explicit task review all remain enforced.
+  An agent cannot grant itself permission or approve a mandatory-review task.
+- Chat in an open paper/experiment editor changes that uncommitted buffer only,
+  even if publication is allowed. Human Done/Save performs the final commit.
+- Comment approval scope is awaiting the user's answer; existing comment grants
+  and commit-linked DB discussion behavior remain unchanged.
+
+Worker follow-up, 2026-12-01 — implemented after explicit user approval:
+- Built-in Papertrail calls skip redundant consent while existing request grants,
+  branch ownership and publication review remain enforced. Questions still wait.
+- Codex uses the worker directory as its write boundary; broader local permissions
+  remain explicit. No command-string/cwd heuristic grants unsandboxed execution.
+- Initialization and every later request preload the selected paper and experiment
+  snapshot with the request credential. Oversized context is labeled partial.
+- Restart the local worker to activate; current live request was not replayed.
+
+Chat follow-up, 2026-12-01 — 0.22.1 implemented/validated:
+- Codex MCP tool consent is forwarded to the owner in chat, without permanent grants.
+- Tab focuses Send before review; visible Stop cancels queued/running/waiting work.
+- Saved drafts and unsent text survive Stop. Restart local worker after upgrading.
+- Arbitrary MCP data forms/sign-in flows require the local agent; fail explicitly.
+
 How to read this document
 -------------------------
 R01-R13 preserve requirements from pending, grouped and clarified.
@@ -599,6 +653,18 @@ R09. Evidence before manuscript claims
   collaborating agents cannot retrieve. Preserve the dependency between them.
 
 R10. Chat served by a terminal agent
+Implemented 0.22.0 (2026-11-30; live ongnr-1:8766):
+Private per-user/per-paper conversations, retained history, native session IDs,
+Codex and Claude outbound Python worker adapters, live services, human local
+approval/question bridge, and recoverable editor buffers are implemented. Related
+content uses existing one-proposal publication; current readers/staging refresh.
+Request-scoped credentials cannot publish editor assistance or bypass review.
+Worker disconnects interrupt requests; users inspect retained work before retrying.
+DB backup includes chat, draft histories and approvals. No provider key lives on
+website. Broader managed Dev/Slurm execution remains separate. See README's private
+chat section and PLAN for testing status; fake protocol tests are not real model runs.
+Live content/preferences preserved. No worker registered automatically; connect
+the human owner’s local authenticated CLI using their Papertrail agent token.
 - A terminal agent can continuously poll the service for user chat/work requests
   and respond by reviewing, editing, running experiments or publishing results.
 - Define approvals and permissions explicitly; a chat message must not implicitly

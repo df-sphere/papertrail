@@ -5,7 +5,7 @@ import json
 from urllib.parse import urlencode
 
 from django.db import transaction
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, NotFound
 
 from .archive import ArchiveError, Conflict, apply_change, canonical, fingerprint, immutable_write, text_value, uid
 from .branch_policy import can_edit_branch, owner_id
@@ -35,10 +35,12 @@ def remember(proposal, actor, action, key, digest):
         action=action, snapshot=snapshot(proposal), request_id=key, request_hash=digest)
 
 
-def get_proposal(archive, identity):
+def get_proposal(archive, identity, *, include_deleted=False):
     row = StagingProposal.objects.filter(pk=uid(str(identity)), paper_id=archive.paper_id).first()
     if not row:
         raise ArchiveError('Staging proposal does not exist in this paper.')
+    if row.status == 'deleted' and not include_deleted:
+        raise NotFound('This saved draft has been deleted.')
     return row
 
 
@@ -64,6 +66,8 @@ def create(archive, request, actor, body, key):
         if old:
             if old.request_hash != digest:
                 raise Conflict('Request identifier reused for a different proposal.')
+            if old.status == 'deleted':
+                raise Conflict('That draft was deleted. Start a new draft with a new request identifier.')
             return old
         if body.get('expected_head') != head['id']:
             raise Conflict('The branch changed. Refresh before starting this proposal.')
@@ -179,6 +183,8 @@ def describe(archive, row, actor, *, detail=True, records=None):
         review_url=review_url(row), created_at=row.created_at.isoformat(), updated_at=row.updated_at.isoformat(),
         stale=row.status in OPEN and (head['id'] != row.target_commit or merge_tasks.stale(archive, row, records)),
         can_edit=editable, can_approve=(merge_tasks.can_publish(records, row, actor) if row.merge_source_branch else editable) and actor.get('kind') == 'human')
+    result['can_delete'] = (actor.get('kind') == 'human' and owner_id(actor) == str(row.owner_id)
+        and not row.merge_source_branch and row.status in (*OPEN, 'closed') and not row.result_commit)
     if detail:
         state, conflicts = comparison(archive, row, records)
         if row.merge_source_branch:
@@ -492,3 +498,41 @@ def comment(archive, actor, identity, body, key):
             return row
         StagingComment.objects.create(proposal=row, revision=revision, actor=dict(actor), body=message, request_id=key)
         return row
+
+
+def delete_draft(archive, request, actor, identity, body, key):
+    """Remove an unpublished draft from use while retaining its review history."""
+    from django.db.models import Q
+    from .models import ChatJob, StagingCredential
+    if actor.get('kind') != 'human':
+        raise PermissionDenied('Only the human draft owner can delete a saved draft.')
+    if not isinstance(body, dict):
+        raise ArchiveError('Provide the draft revision and deletion confirmation.')
+    key, digest = uid(key), request_hash(actor, body)
+    with archive.lock():
+        row = get_proposal(archive, identity, include_deleted=True)
+        if owner_id(actor) != str(row.owner_id):
+            raise PermissionDenied('Only the draft owner can delete this saved draft.')
+        prior = StagingRevision.objects.filter(proposal=row, request_id=key).first()
+        if prior:
+            if prior.action != 'delete' or prior.request_hash != digest:
+                raise Conflict('Request identifier reused for another draft action.')
+            return
+        if row.merge_source_branch or row.status not in (*OPEN, 'closed') or row.result_commit:
+            raise Conflict('Only unpublished content drafts can be deleted.')
+        if any(record.get('staging', {}).get('id') == str(row.pk) for record in archive.records()):
+            raise Conflict('This draft has already been committed and cannot be deleted.')
+        if type(body.get('expected_revision')) is not int or body['expected_revision'] != row.revision:
+            raise Conflict('The draft changed. Reload and review its latest revision before deleting.')
+        if body.get('confirmed') is not True:
+            raise ArchiveError('Confirm deletion of this saved draft.')
+        if ChatJob.objects.filter(conversation__paper_id=archive.paper_id,
+                status__in=('queued', 'running', 'waiting_input', 'waiting_approval')).filter(
+                Q(proposal=row) | Q(context__proposal_id=str(row.pk))).exists():
+            raise Conflict('An agent request is using this draft. Stop or finish it before deleting the draft.')
+        with transaction.atomic():
+            row.status = 'deleted'
+            row.revision += 1
+            row.save(update_fields=['status', 'revision', 'updated_at'])
+            remember(row, actor, 'delete', key, digest)
+            StagingCredential.objects.filter(proposal=row).delete()

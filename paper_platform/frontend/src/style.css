@@ -2052,6 +2052,23 @@ a.reproduction-file {
 .editor-preview .section-heading {
   margin-bottom: 1rem;
 }
+.preview-compile-error {
+  margin: 0 0 1rem;
+  flex-shrink: 0;
+}
+.preview-compile-error p {
+  margin: 0.5rem 0;
+}
+.preview-compile-error summary {
+  cursor: pointer;
+}
+.preview-compile-error pre {
+  max-height: 180px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
 .preview-follow-controls {
   display: flex;
   flex-wrap: wrap;
@@ -3030,7 +3047,7 @@ a.reproduction-file {
 }
 .agent-permissions form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 12px;
   margin-top: 16px;
 }
@@ -3042,8 +3059,27 @@ a.reproduction-file {
   flex-direction: column;
   gap: 5px;
 }
-.agent-permissions:has(form) {
-  width: 100%;
+.agent-permissions .agent-commit-option {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--border, #899f9740);
+  border-radius: 8px;
+}
+.agent-commit-option input {
+  width: auto;
+  margin: 0;
+}
+.agent-commit-help {
+  margin-top: 0;
+  color: var(--muted, #64766e);
+  font-size: 12px;
+}
+.agent-row > .agent-permissions:has(form) {
+  flex: 1 1 100%;
+  min-width: 0;
   order: 2;
 }
 [data-theme="dark"] .staging-dialog {

@@ -65,29 +65,53 @@ export function AgentPermissions({
             Saved to your account. Your paper access and branch ownership still
             apply. “Review first” in a task always requires your approval.
           </p>
-          {Object.entries(value.capabilities).map(([key, label]) => (
-            <label key={key}>
-              {label}
-              <select
-                disabled={busy}
-                aria-label={label}
-                value={value.permissions[key]}
-                onChange={(e) =>
-                  setValue({
-                    ...value,
-                    permissions: {
-                      ...value.permissions,
-                      [key]: e.target.value,
-                    },
-                  })
-                }
-              >
-                <option value="disabled">Disabled</option>
-                <option value="approval">Requires approval</option>
-                <option value="allowed">Allowed</option>
-              </select>
-            </label>
-          ))}
+          <label className="agent-commit-option">
+            <input
+              type="checkbox"
+              checked={value.permissions.publish === "allowed"}
+              disabled={busy}
+              onChange={(e) =>
+                setValue({
+                  ...value,
+                  permissions: {
+                    ...value.permissions,
+                    publish: e.target.checked ? "allowed" : "approval",
+                  },
+                })
+              }
+            />
+            Allow this agent to commit without human approval
+          </label>
+          <p className="agent-commit-help">
+            Off by default: paper, experiment and section changes stay in drafts
+            for human review. Assistance inside an open editor always stays in
+            that editor’s draft, even when this permission is enabled.
+          </p>
+          {Object.entries(value.capabilities)
+            .filter(([key]) => key !== "publish")
+            .map(([key, label]) => (
+              <label key={key}>
+                {label}
+                <select
+                  disabled={busy}
+                  aria-label={label}
+                  value={value.permissions[key]}
+                  onChange={(e) =>
+                    setValue({
+                      ...value,
+                      permissions: {
+                        ...value.permissions,
+                        [key]: e.target.value,
+                      },
+                    })
+                  }
+                >
+                  <option value="disabled">Disabled</option>
+                  <option value="approval">Requires approval</option>
+                  <option value="allowed">Allowed</option>
+                </select>
+              </label>
+            ))}
           <button disabled={busy}>
             {busy ? "Saving…" : "Save permissions"}
           </button>

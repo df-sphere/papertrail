@@ -12,6 +12,49 @@ class AgentPermissionTests(StagingTestBase):
         self.agent.permissions = permissions
         self.agent.save()
 
+    def test_default_agents_must_stage_content_and_human_publishes_it(self):
+        from .agent_permissions import effective
+        self.assertEqual(self.agent.permissions, {})
+        self.assertEqual(effective(self.agent)['publish'], 'approval')
+        draft = self.saved(self.create(review=False), [{'type': 'metadata', 'title': 'Human review first'}])
+        self.assertTrue(draft['review_required'])
+        self.assertEqual(self.archive.head()['id'], self.first['id'])
+        self.assertEqual(self.published(draft, self.bot).status_code, 403)
+        direct = self.bot.post(f'/api/papers/{self.pid}/changes/', {'branch': 'master',
+            'expected_head': self.first['id'], 'note': 'Bypass', 'command': {'type': 'metadata', 'title': 'Bypass'}},
+            format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(direct.status_code, 403)
+        ready = self.action(draft, 'submit').json()
+        self.assertEqual(self.published(ready).status_code, 200)
+        self.assertEqual(self.archive.head()['actor']['kind'], 'human')
+
+    def test_only_owner_enables_commits_and_unsetting_it_restores_review(self):
+        path = f'/api/agents/{self.agent.pk}/permissions/'
+        self.assertEqual(self.client.get(path).json()['permissions']['publish'], 'approval')
+        self.assertEqual(self.bot.patch(path, {'permissions': {'publish': 'allowed'}}, format='json').status_code, 403)
+        self.assertEqual(self.other.patch(path, {'permissions': {'publish': 'allowed'}}, format='json').status_code, 404)
+        changed = self.client.patch(path, {'permissions': {'publish': 'allowed'}}, format='json')
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(self.client.get(path).json()['permissions']['publish'], 'allowed')
+        # Explicit review for a task still wins over account-level permission.
+        self.assertTrue(self.create(review=True)['review_required'])
+        self.assertFalse(self.create(review=False)['review_required'])
+        self.client.patch(path, {'permissions': {}}, format='json')
+        self.assertEqual(self.client.get(path).json()['permissions']['publish'], 'approval')
+
+    def test_delegated_agent_cannot_gain_implicit_or_excess_commit_permission(self):
+        from .agent_permissions import effective
+        child, _ = issue_agent(self.root, 'Child', [self.pid])
+        child.parent = self.agent
+        child.permissions = {'publish': 'allowed'}
+        child.save()
+        self.assertEqual(effective(child)['publish'], 'approval')
+        self.grant(publish='allowed')
+        child.refresh_from_db()
+        self.assertEqual(effective(child)['publish'], 'allowed')
+        child.permissions = {}; child.save()
+        self.assertEqual(effective(child)['publish'], 'approval')
+
     def test_scoped_review_credential_cannot_write_outside_task_or_publish(self):
         row = self.create()
         issued = self.bot.post(self.url + row['id'] + '/credential/', {}, format='json')
@@ -103,7 +146,7 @@ class AgentPermissionTests(StagingTestBase):
         self.assertEqual(updated['state']['title'],'Next draft')
 
     def test_explicit_root_deletion_and_merge_grants_preserve_agent_attribution(self):
-        self.grant(deletions='allowed',merges='allowed')
+        self.grant(publish='allowed', deletions='allowed',merges='allowed')
         def post(path, body):
             return self.bot.post(f'/api/papers/{self.pid}/'+path,body,format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         experiment=post('changes/',{'expected_head':self.first['id'],'note':'Fixture','command':{'type':'experiment','title':'Evidence','question':'Synthetic'}})
@@ -125,7 +168,7 @@ class AgentPermissionTests(StagingTestBase):
         self.assertEqual(completed.json()['actor']['kind'],'agent')
 
     def test_merge_grant_cannot_bypass_disabled_or_revoked_deletion_grant(self):
-        self.grant(merges='allowed', conflicts='allowed')
+        self.grant(publish='allowed', merges='allowed', conflicts='allowed')
         def post(client, path, body):
             return client.post(f'/api/papers/{self.pid}/'+path, body, format='json', HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         made = post(self.client, 'changes/', {'expected_head': self.first['id'], 'note': 'Fixture',
@@ -143,19 +186,20 @@ class AgentPermissionTests(StagingTestBase):
         body = {'action': 'resolve', 'expected_review': proposal['id'], 'note': 'Choose removal',
             'payload': {'conflict_id': conflict['id'], 'choice': 'source', 'reason': 'Reviewed'}}
         self.assertEqual(post(self.bot, path, body).status_code, 403)
-        self.grant(merges='allowed', deletions='allowed', conflicts='allowed')
+        self.grant(publish='allowed', merges='allowed', deletions='allowed', conflicts='allowed')
         resolved = post(self.bot, path, body)
         self.assertEqual(resolved.status_code, 200, resolved.content)
         body = {'action': 'complete', 'expected_review': resolved.json()['id'], 'expected_source': source['id'],
             'expected_target': made['id'], 'confirm_review': True, 'note': 'Publish reviewed removal'}
-        self.grant(merges='allowed', conflicts='allowed')
+        self.grant(publish='allowed', merges='allowed', conflicts='allowed')
         self.assertEqual(post(self.bot, path, body).status_code, 403)
         self.assertEqual(self.archive.head()['id'], made['id'])
-        self.grant(merges='allowed', deletions='allowed', conflicts='allowed')
+        self.grant(publish='allowed', merges='allowed', deletions='allowed', conflicts='allowed')
         accepted = post(self.bot, path, body)
         self.assertEqual(accepted.status_code, 200, accepted.content)
 
     def test_json_pdf_upload_and_staged_pdf_use_same_validation(self):
+        self.grant(publish='allowed')
         import base64
         from .editing import render_pdf
         pdf=render_pdf({'format':'markdown','title':'Uploaded','body':'Synthetic PDF'},True)

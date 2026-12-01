@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.db.models import Q
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from .models import Agent, StagingCredential
+from .models import Agent, StagingCredential, ChatJob
 
 
 class AgentAuthentication(BaseAuthentication):
@@ -21,6 +21,14 @@ class AgentAuthentication(BaseAuthentication):
         digest = hashlib.sha256(header[7:].encode()).hexdigest()
         agent = Agent.objects.select_related('owner').filter(
             unexpired_tokens(), token_hash=digest, active=True, owner__is_active=True).first()
+        if not agent:
+            job = ChatJob.objects.select_related('conversation__service__agent__owner').filter(
+                token_hash=digest, status__in=('running', 'waiting_approval', 'waiting_input'),
+                lease_until__gt=timezone.now(), conversation__service__agent__active=True,
+                conversation__service__agent__owner__is_active=True).first()
+            if job:
+                agent = job.conversation.service.agent
+                request.chat_job = job
         if not agent:
             credential = StagingCredential.objects.select_related('agent__owner', 'proposal').filter(
                 token_hash=digest, expires_at__gt=timezone.now(), agent__active=True,

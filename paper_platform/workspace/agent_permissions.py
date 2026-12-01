@@ -1,11 +1,11 @@
-"""Named, database-backed delegation. Missing fields preserve existing agent rights."""
+"""Database-backed delegation. Content publication requires an explicit grant."""
 from rest_framework.exceptions import PermissionDenied
 from .archive import ArchiveError
 from .models import Agent
 
 CAPABILITIES = {
     'content': ('Edit papers, experiments and sections', 'allowed'),
-    'publish': ('Publish content commits', 'allowed'),
+    'publish': ('Commit paper and experiment changes without human approval', 'approval'),
     'comments': ('Comment and resolve discussions', 'allowed'),
     'reminders': ('Manage personal paper reminders', 'allowed'),
     'branches': ('Create branches and prepare merges', 'allowed'),
@@ -47,6 +47,11 @@ def active_chain(agent):
         current = current.parent
     agent.paper_ids = sorted(scope)
     return True
+
+
+def can_commit_without_review(agent):
+    permissions = effective(agent)
+    return permissions['publish'] == 'allowed' and permissions['content'] == 'allowed'
 
 
 def clean_permissions(value):

@@ -1,5 +1,250 @@
 # Paper platform plan
 
+## 2026-12-01 — Source milestone — 0.22.5
+
+Purpose: record completed0.22.0–0.22.5 after the user confirms preview behavior.
+
+- [x] Review app, worker, migrations, tests and documentation scope.
+- [x] Verify recorded passing checks and final diff; exclude user files/secrets.
+- [x] Record user-requested milestone and retained optional decisions.
+
+Title: Add agent chat, shared drafts and preview controls. Parent5e13e88.
+No source push requested. Toolbar/remove-label decision remains pending.
+
+## 2026-12-01 — Human and agent preview consistency — 0.22.5 completed
+
+Purpose: verify human/agent previews and expose failed compilation beside older output.
+
+- [x] Verify manual/idle human previews, including after incoming agent repairs.
+- [x] Diagnose invalid retained source; expose failed compile status beside the PDF.
+- [x] Explain LaTeX shortcuts; remove/relabel preference awaiting user response.
+- [x] Build, document and activate while retaining live papers/settings/drafts.
+
+68 units and12 browser workflows pass. Live Alice/root checks pass; all existing
+DB values and53 paper files retained. No source synchronization failure reproduced;
+user draft still requires removal of malformed empty prefix before documentclass.
+No live manuscript modification, worker/model call or source commit.
+
+## 2026-12-01 — Saved draft deletion and recent links — 0.22.4 completed
+
+Purpose: remove unwanted unpublished drafts and make chat draft links concise.
+
+- [x] Add owner-only revision-checked deletion; retain history and protect commits.
+- [x] Add Delete draft controls to saved cards and open draft reviews.
+- [x] Show three distinct recent chat drafts, numbered newest first with titles.
+- [x] Test permissions, stale/busy drafts, deduplication and website workflows.
+- [x] Build, document and activate with preserved live data while idle.
+
+59 backend, 65 frontend unit checks and 5 isolated browser workflows pass.
+Live Alice/root checks pass on gnr-1:8766; existing database values and 53 paper
+files preserved. No live draft deletion, worker/model request or source commit.
+
+## 2026-12-01 — Draft review and editor refresh — 0.22.3 completed
+
+Purpose: close successfully committed draft reviews, automatically show changed
+paper comparisons, and reflect agent corrections in open source and PDF previews.
+
+- [x] Close after successful publication; keep failed reviews editable.
+- [x] Show changed paper comparison without requiring a compile-button click.
+- [x] Synchronize corrected source and compile once after incoming agent edits.
+- [x] Preserve newer human edits; add unit/browser regression coverage.
+- [x] Retry rolled-back SQLite draft writes with expected-revision protection.
+- [x] Build, document and activate while idle with preserved live data.
+
+25 backend,65 frontend,11 chat,16 staging and12 merge browser checks pass.
+Live ongnr-1:8766; all existing DB values and49 paper files retained. Actual
+missing-brace fixes update source/PDF with continuous preview off. No source commit.
+
+## 2026-12-01 — Agent drafts by default — 0.22.2 content policy completed
+
+Purpose: require human review for agent paper/experiment/section content unless
+an owner explicitly enables that agent's commit preference; editor assistance
+always remains uncommitted.
+
+- [x] Inspect delegation, staging and shared editor drafts; implicit publish was allowed.
+- [x] Default missing publish permission to approval; retain explicit saved choices.
+- [x] Add clear per-agent preference and reflect enforced review in chat/API.
+- [x] Verify paper and experiment draft edits cannot publish, even with commit grant.
+- [x] Regression tests, documentation and backed-up idle preview activation.
+- [x] Fix delayed cleanup of an old experiment editor closing the next editor.
+
+91 backend,64 frontend,31 worker/MCP,10 chat and16 staging browser workflows pass.
+Live ongnr-1:8766 with current assets and all previous DB values/47 paper files
+retained. Alice/root live checks pass. No user worker/model action or source commit.
+Asked whether comments also require approval; answer pending. Existing comment
+behavior unchanged until scope is clarified. Content policy is implemented.
+
+## 2026-12-01 — Clean worker restart — 0.22.1 completed
+
+Purpose: fix recent-heartbeat reservation rejecting an immediately restarted
+worker after Ctrl+C; retain protection against actual concurrent workers.
+
+- [x] Diagnose live stopped service with no active request; live() ignored shutdown.
+- [x] Persist explicit stopped state, interrupt/revoke unfinished work after native
+  shutdown, fence late heartbeats and preserve existing session mappings.
+- [x] Test immediate restart, active-worker exclusion and legacy shutdown notice.
+- [x] Back up/migrate/restart local website while idle; verify retained data.
+
+31 worker/MCP and32 backend chat/account tests pass. Migration0019 active on
+gnr-1:8766; all pre-existing DB values and47 common files retained. No model
+requests, new workers, task replay or source commit performed.
+
+## 2026-12-01 — Routine tool access and startup context — 0.22.1 completed worker follow-up
+
+Purpose: reduce repeated permissions while keeping local writes confined; preload
+paper and experiments when initializing and before subsequent requests.
+
+- [x] Confirm prompts are MCP tool consent, not local commands; user explicitly
+  approves automatic Papertrail access within saved permissions/review rules.
+- [x] Auto-allow only built-in Papertrail tool calls; preserve actual questions,
+  local escalation approvals and unrelated MCP consent.
+- [x] Pin Codex command sandbox to worker directory; no network/extra write roots.
+- [x] Load selected commit paper/experiment context using each request's token.
+- [x] Protocol/backend/sandbox checks and documentation. No active request replay.
+
+30 worker/MCP and17 backend checks pass. Installed Codex command/exec verifies
+inside write and outside/parent/symlink denial using the actual policy, without
+model inference. Worker-only update; owner restart activates it. Website and
+pending live request left running. No migration or source commit.
+
+## 2026-12-01 — Chat tool consent and request controls — 0.22.1 completed
+
+Purpose: fix silent Papertrail access rejection, focus Send after the composer,
+and provide a visible Stop control for queued/running requests, as requested.
+
+- [x] Inspect native failure, installed Codex protocol and existing approval/cancel paths.
+- [x] Forward MCP tool consent to the owner; preserve one-call approval and denial.
+- [x] Improve keyboard order and Stop visibility without discarding unsent text.
+- [x] Add protocol/browser regressions, build, document and activate the website.
+
+Native history records rejected MCP calls; no ChatApproval was created. The adapter
+omits mcpServer/elicitation/request. Retain the user's real native session and
+worker; no model tasks replayed. Website active ongnr-1:8766; all DB rows and47
+paper files preserved.21 protocol/MCP,16 backend,64 frontend tests and9 browser
+flows pass. Owner must restart the local worker to load its adapter fix.
+
+## 2026-11-30 — Private agent chat implementation — 0.22.0 completed
+
+Purpose: implement the agreed private multi-chat, local workers, approval bridge,
+shared unfinished editor drafts and automatic view updates. User explicitly approved.
+
+- [x] Durable owner-scoped conversations, messages, worker claims and approvals.
+- [x] Recoverable editor drafts, revision checks and authenticated MCP tools.
+- [x] Codex/Claude worker adapters, session lifecycle, recovery and local handoff.
+- [x] Chat/services/history UI and paper/experiment editor integration.
+- [x] Backend, adapter, frontend and browser verification; documentation and safe preview activation.
+
+Live ongnr-1:8766 with migrations0017/0018; source baseline5e13e88, no commit
+requested. All previous DB rows/47 paper files preserved.107 backend regressions
+plus43 final focused checks,64 frontend assertions,17 protocol checks and8 browser
+workflows pass. Live Alice/root checks pass. Codex login/dependencies checked;
+Claude needs local login. No actual provider inference or live worker registered.
+Real provider sessions require the owner's local worker/token setup documented in
+README. User AGENTS.md edits and untracked files preserved.
+
+## 2026-11-30 — Private chat with external terminal agents — design discussion
+
+Purpose: send website requests to a user-owned terminal agent near their data,
+using existing authenticated tools and staging. Baseline VERSIONS.md: 0.21.1;
+no new implementation version assigned.
+
+- [x] Inspect current MCP, staging, permissions, polling and durable-task roadmap.
+- [x] Confirm private user–agent conversations and support for different runtimes.
+- [x] Agree to retain explicit session IDs and accept an existing ID at worker startup.
+- [x] Confirm omitting the startup session ID creates a new conversation.
+- [x] Agree on browser approvals for local command/file access, separate from publication review.
+- [x] Agree on one proposal/commit for related multi-part content changes on one branch.
+- [x] Require automatic refresh when saved changes affect the current viewed page.
+- [x] Agree on chat assistance for the current unfinished paper/experiment draft.
+- [x] Agree on the same selected conversation across browsing and editing.
+- [x] Agree on full conversation history, recent-first loading and preserved panel reopening state.
+- [x] Agree on a private per-paper Chats list with independent agent sessions.
+- [x] Require a live-services list and agent/task status inside each conversation.
+- [x] Require visible copyable chat/session IDs and automatic worker session creation on New chat.
+- [ ] Agree on durable DB requests, local worker/adapters and incremental chat updates.
+- [ ] Approve implementation scope and validate supported runtime integration.
+
+Proposal only; no chat/worker code, jobs, deployment changes or tests in this task.
+Reuse review-first credentials, compile checks, branch ownership and conflict review.
+Unattended execution needs a supported runtime adapter; MCP tools alone do not
+launch or resume an agent. Public discussions do not automatically authorize jobs.
+User requests local reopening of sessions. Proposed worker accepts --session-id;
+new IDs appear after creation in terminal/private chat details. Local continuation
+requires access to retained runtime session files. Recommend pausing website
+processing before local takeover; handoff/synchronization details remain to agree.
+For interactive permission handling, propose Codex App Server approval requests
+and Claude Code's documented permission host/tool mechanism. The simple exec/print
+examples alone do not forward prompts to the website. Approvals would be tied to
+the active request and exact action, resolved by the human owner, with no implicit
+approval on timeout/disconnect. Validate runtime versions/bridges before promising
+support. This local-execution approval is separate from Papertrail publish review.
+Agreed website behavior: refresh affected data after server-confirmed saves;
+staging saves update review previews, publication refreshes the selected branch's
+latest snapshot for idle readers. Preserve editor drafts and pinned old revisions,
+showing an update notice instead. Keep paper/experiments on one commit snapshot;
+DB comments refresh independently. Current UI polls comments/branch status and
+shows a new-activity banner; automatic content refresh/chat events remain unbuilt.
+Update affected views in place and preserve the active tab, filters and reading
+position where possible. Unpublished work updates staging previews; published
+changes update latest-branch views. No manual refresh for idle current readers.
+For requests spanning paper and experiments on one branch, agreed one retained
+staging proposal with incremental saves and one validated publication commit.
+Review-first waits for approval of that revision; permitted direct tasks publish
+the same prepared snapshot automatically. Partial progress stays in staging if a
+step fails. Existing staging supports batched content publication; chat binding is
+new. DB comments and external compute effects are separate from Git publication.
+Agreed draft assistance: make chat available as a collapsible side panel in paper and
+experiment editors, bound explicitly to the active draft. Existing editor buffers
+and pending uploads are browser-local; MCP only sees saved proposal/content state.
+Propose shared DB drafts with stable IDs/revisions, including incomplete forms and
+noncompiling LaTeX. Flush current edits/uploads before dispatching a chat request;
+include revision-specific compile errors. Agent edits the same draft under revision
+checks, refreshing the editor/preview without overwriting newer human input. Offer
+diff/undo; resolve overlapping edits before applying. Editor-scoped assistance stays
+draft-only unless explicitly published. Reuse staging where possible; persistence
+and validation must support unfinished edits. No implementation approval yet.
+Agreed: reuse the same selected private chat while browsing and
+editing. Show the next message's paper/branch/draft target explicitly; entering an
+editor does not start a new conversation. Prior messages stay available and running
+requests retain their original targets. A separate conversation is an explicit New
+chat action. Publication is not implied by switching between editor and reader.
+Agreed history behavior: retain full user-visible conversations in the DB; initially load
+recent messages (e.g. 50), then fetch older messages on upward scroll. Closing the
+panel only hides it; restore selected conversation/session, reading position and
+unsent text on reopening. Tasks continue while hidden; badges show unread replies
+and pending approvals. Preserve position while reading older messages and offer
+Jump to latest rather than forcing a scroll. New chat is explicit. History paging
+does not erase messages or change the runtime session; retention/deletion policy
+and implementation remain to agree.
+Agreed multiple-chat behavior: New chat adds a separate conversation/session and preserves
+existing ones. A Chats list inside the panel defaults to the current paper and
+shows only the user's private conversations, with title, agent, target and activity
+status/unread count. Selecting an entry restores that conversation. Switching or
+creating chats does not cancel prior work. Offer rename/archive to organize chats;
+archive retains history and is not deletion. Worker/session mapping is per chat,
+so one connected worker may serve distinct retained sessions. Scheduling remains
+separate from conversation selection; no concurrent-write behavior implied.
+User requests a services section listing connected workers ready for use and live
+status in chat. Proposed service rows: agent/provider, worker/machine label, Ready,
+Busy, Paused, Disconnected or Needs attention, with last contact. Per-chat states:
+Queued, Working, Waiting for your answer/approval, Ready for review, Completed or
+Failed, alongside service presence. A heartbeat proves worker connectivity only;
+runtime/auth checks and actual task failures determine readiness without probing
+the model by generating paid turns. Stale heartbeats show disconnected/unknown,
+not listening. Ready/listening means waiting for website requests, not microphone
+capture or continuous model inference. Private visibility stays owner-scoped.
+User requires an ID with Copy in the chat UI and automatic session creation by
+the Python worker when New chat is selected. Distinguish the stable Papertrail
+conversation ID from the provider's agent session ID, displaying clear labels and
+copy controls (native ID is the one for local reopening). Use the selected service;
+ask the user to select one when none is chosen. Create the website conversation
+and enqueue session initialization, showing Creating session or Waiting for service
+until the worker confirms the native session. Save the association and deduplicate
+initialization retries. Do not report readiness or a resumable native session before
+runtime confirmation; exact Codex/Claude initialization must be validated during
+implementation, including runtimes that persist only on an initial turn. New chat
+preserves previous conversations. No new implementation authorization inferred.
+
 ## 2026-11-30 — Requested source milestone — 0.21.1
 
 Purpose: record the completed General Pending change requested by the user.

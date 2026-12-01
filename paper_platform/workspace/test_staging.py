@@ -146,10 +146,11 @@ class StagingTests(StagingTestBase):
         self.assertEqual(result.json()['status'], 'published')
 
     def test_direct_mode_publishes_only_with_current_permission(self):
+        self.agent.permissions = {'publish': 'allowed'}; self.agent.save()
         row = self.saved(self.create(review=False), [{'type': 'metadata', 'title': 'Direct update'}])
         self.agent.permissions = {'publish': 'approval'}; self.agent.save()
         self.assertEqual(self.published(row, self.bot).status_code, 403)
-        self.agent.permissions = {}; self.agent.save()
+        self.agent.permissions = {'publish': 'allowed'}; self.agent.save()
         result = self.published(row, self.bot)
         self.assertEqual(result.status_code, 200, result.content)
         self.assertEqual(self.archive.head()['actor']['kind'], 'agent')
@@ -265,6 +266,7 @@ class StagingTests(StagingTestBase):
         self.assertEqual(next(iter(self.archive.head()['state']['experiments'].values()))['tab_ids'], [])
 
     def test_successful_publication_is_recovered_after_database_failure(self):
+        self.agent.permissions = {'publish': 'allowed'}; self.agent.save()
         row = self.saved(self.create(review=False), [{'type': 'metadata', 'title': 'Retained publication'}])
         key = str(uuid4())
         with patch('workspace.staging.remember', side_effect=RuntimeError('Database interruption')):
@@ -275,3 +277,70 @@ class StagingTests(StagingTestBase):
         self.assertEqual(result.status_code, 200, result.content)
         self.assertEqual(result.json()['result_commit'], head)
         self.assertEqual(self.archive.head()['id'], head)
+
+
+class DraftDeletionTests(StagingTestBase):
+    def delete(self, row, client=None, identity=None, **extra):
+        return (client or self.client).delete(self.url+row['id']+'/',
+            {'expected_revision': row['revision'], 'confirmed': True, **extra}, format='json',
+            HTTP_IDEMPOTENCY_KEY=identity or str(uuid4()))
+
+    def test_owner_deletes_unpublished_draft_retaining_history_and_branches(self):
+        from .models import StagingCredential
+        row = self.saved(self.create(), [{'type':'metadata', 'title':'Unpublished title'}])
+        token = self.bot.post(self.url+row['id']+'/credential/', {}, format='json')
+        self.assertEqual(token.status_code, 201)
+        before = self.archive.head()['id']
+        identity = str(uuid4())
+        deleted = self.delete(row, identity=identity)
+        self.assertEqual(deleted.status_code, 204, deleted.content)
+        self.assertEqual(self.delete(row, identity=identity).status_code, 204)
+        retained = StagingProposal.objects.get(pk=row['id'])
+        self.assertEqual(retained.status, 'deleted')
+        self.assertEqual(retained.revision, row['revision']+1)
+        self.assertEqual(retained.state['title'], 'Unpublished title')
+        self.assertEqual(retained.stagingrevision_set.last().action, 'delete')
+        self.assertFalse(StagingCredential.objects.filter(proposal=retained).exists())
+        self.assertEqual(self.client.get(self.url+row['id']+'/').status_code, 404)
+        self.assertEqual(self.client.get(self.url+row['id']+'/?revision=1').status_code, 404)
+        self.assertEqual(self.action(row, 'publish', client=self.client).status_code, 404)
+        self.assertFalse(any(item['id']==row['id'] for item in self.client.get(self.url).json()))
+        self.assertFalse(any(item['id']==row['id'] for item in self.client.get('/api/staging/?closed=1').json()['items']))
+        self.assertEqual(self.archive.head()['id'], before)
+
+    def test_delete_requires_human_owner_confirmation_and_current_revision(self):
+        row = self.create()
+        self.assertEqual(self.delete(row, self.other).status_code, 403)
+        self.assertEqual(self.delete(row, self.bot).status_code, 403)
+        self.assertEqual(self.delete(row, confirmed=False).status_code, 400)
+        self.assertEqual(self.delete(row, expected_revision=row['revision']-1).status_code, 409)
+        self.assertNotEqual(StagingProposal.objects.get(pk=row['id']).status, 'deleted')
+        closed = self.action(row, 'reject', client=self.client).json()
+        self.assertTrue(closed['can_delete'])
+        self.assertEqual(self.delete(closed).status_code, 204)
+
+    def test_published_drafts_cannot_be_deleted_or_commits_removed(self):
+        row = self.saved(self.create(), [{'type':'metadata','title':'Committed title'}])
+        ready = self.action(row, 'submit', client=self.client)
+        self.assertEqual(ready.status_code,200,ready.content)
+        response = self.published(ready.json())
+        self.assertEqual(response.status_code,200,response.content)
+        published = response.json()
+        self.assertFalse(published['can_delete'])
+        before = self.archive.head()['id']
+        self.assertEqual(self.delete(published).status_code, 409)
+        self.assertEqual(self.archive.head()['id'], before)
+        # Covers publication succeeding in Git before database recovery.
+        StagingProposal.objects.filter(pk=row['id']).update(status='draft', result_commit='')
+        self.assertEqual(self.delete(published).status_code, 409)
+
+    def test_non_root_can_delete_own_draft(self):
+        fork = self.other.post(f'/api/papers/{self.pid}/branches/', {'name':'alice/draft',
+            'from_branch':'master','base_commit':self.first['id'],'expected_head':self.first['id'],
+            'note':'Own draft'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(fork.status_code,201,fork.content)
+        created = self.other.post(self.url, {'title':'Alice draft','branch':'alice/draft',
+            'expected_head':fork.json()['id']},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
+        self.assertEqual(created.status_code,201,created.content)
+        self.assertTrue(created.json()['can_delete'])
+        self.assertEqual(self.delete(created.json(),self.other).status_code,204)
