@@ -411,8 +411,18 @@
   font-size: 12px;
   color: inherit;
 }
-.chat-recent-drafts h4 {
+.chat-recent-drafts-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
   margin: 12px 0 4px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-weight: 600;
+  text-align: left;
 }
 .chat-recent-drafts p {
   font-size: 11px;

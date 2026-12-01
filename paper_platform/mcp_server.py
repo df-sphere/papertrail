@@ -169,7 +169,7 @@ def create_server(service):
                 raise ToolError(str(error)) from None
         return wrapped
 
-    server = MCPServer('Papertrail', version='0.22.5', instructions=GUIDE + '''
+    server = MCPServer('Papertrail', version='0.22.6', instructions=GUIDE + '''
 For website chat, read papertrail_chat_context first. Its paper/branch/base and
 editor draft are the exact user-selected context for this request. Draft assistance
 must read and update that draft through papertrail_editor_draft; never publish it.

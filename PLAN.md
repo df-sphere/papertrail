@@ -1,5 +1,39 @@
 # Paper platform plan
 
+## 2026-12-01 — Source milestone — 0.22.6
+
+Purpose: record the completed PDF/chat improvements at the user's request.
+Title: Polish PDF rendering and agent chat history. Parent2fd15e1.
+Passing validation recorded below; user files/credentials excluded. No push requested.
+
+## 2026-12-01 — Editor scroll and search follow-up — pending, next version unassigned
+
+Purpose: keep the typing position stable while the PDF follows the edited page,
+and highlight search matches in both manuscript views.
+
+- [ ] Reproduce the jump after typing in the middle/bottom of a long source document.
+- [ ] Preserve editor scroll/caret position while retaining PDF page following.
+- [ ] Highlight Find matches on the rendered PDF.
+- [ ] Add source-editor Find with highlighted matches.
+- [ ] Add appropriate regressions and update version/history on implementation.
+
+Requested before an interrupted turn; implementation has not started. The current
+commit request records completed0.22.6 only.
+
+## 2026-12-01 — PDF refresh and chat usability — 0.22.6 completed
+
+Purpose: eliminate white PDF flashes and retain useful chat context compactly.
+
+- [x] Reveal only fully rendered PDF pages with the selected paper colors.
+- [x] Add collapsible recent drafts and persist choice per conversation in DB.
+- [x] Display complete answered questions, including retained older exchanges.
+- [x] Cover rendering races, persistence, history privacy/retries and UI workflows.
+- [x] Build, document and activate with preserved live data while idle.
+
+73 units,32 backend and18 browser workflows pass (1 focused PDF,11 chat,6 drafts).
+Live Alice/root checks pass; all prior DB values/53 common files retained. No
+migration, actual worker/model request, live content edit or source commit.
+
 ## 2026-12-01 — Source milestone — 0.22.5
 
 Purpose: record completed0.22.0–0.22.5 after the user confirms preview behavior.

@@ -46,6 +46,8 @@ async function until(fn, label = "condition") {
   throw Error("Timed out: " + label);
 }
 async function check(label, fn) {
+  if (process.env.PAPER_BROWSER_ONLY && !label.includes(process.env.PAPER_BROWSER_ONLY)) return;
+  if (process.env.PAPER_BROWSER_SKIP && label.includes(process.env.PAPER_BROWSER_SKIP)) return;
   await fn();
   count++;
   console.log("PASS " + label);
@@ -297,6 +299,20 @@ try {
             .answer.dataset,
           "Dataset B",
         );
+        const exchange = page.locator(".chat-message").filter({ hasText: "Which dataset should I use?" });
+        await exchange.waitFor();
+        assert.equal(await exchange.count(), 1);
+        assert.match(await exchange.innerText(), /Your answer:\s+Dataset B/);
+        assert.equal(await page.getByRole("button", { name: "Send answer", exact: true }).count(), 0);
+        await page.getByLabel("Close agent chat").click();
+        await page.getByLabel("Open private agent chat").click();
+        assert.match(await exchange.innerText(), /Which dataset should I use\?/);
+        await page.reload();
+        await page.locator("#paper-switch").selectOption(pid);
+        await page.getByLabel("Open private agent chat").click();
+        await exchange.waitFor();
+        assert.equal(await exchange.count(), 1);
+        assert.match(await exchange.innerText(), /Dataset B/);
         await event("complete", { body: "Comparison is ready for review." });
         await page
           .getByText("Comparison is ready for review.", { exact: true })
@@ -452,8 +468,28 @@ try {
       },
     );
     await check(
-      "human typing compiles manually and after idle while shared draft autosave is active",
+      "human manual/idle previews stay gray through refresh and preserve original-color choice",
       async () => {
+        await api("account/preferences/", "PATCH", { darkMode: true, originalPaperColors: false });
+        await page.addInitScript(() => {
+          window.pdfFrameAudit = { samples: 0, whiteFrames: 0, enabled: true };
+          const audit = () => {
+            if (window.pdfFrameAudit.enabled) {
+              for (const canvas of document.querySelectorAll(".paper-editor-overlay .pdf-page-surface canvas")) {
+                if (getComputedStyle(canvas).visibility !== "visible" || !canvas.width || !canvas.height) continue;
+                const rgba = canvas.getContext("2d").getImageData(2, 2, 1, 1).data;
+                window.pdfFrameAudit.samples++;
+                if (rgba[3] > 240 && rgba[0] > 225 && rgba[1] > 225 && rgba[2] > 225)
+                  window.pdfFrameAudit.whiteFrames++;
+              }
+            }
+            requestAnimationFrame(audit);
+          };
+          requestAnimationFrame(audit);
+        });
+        await page.reload();
+        await page.locator("#paper-switch").selectOption(pid);
+        await page.getByLabel("Open private agent chat").click();
         await page.getByRole("button", { name: "Edit paper", exact: true }).click();
         const editor = page.getByRole("dialog", { name: "Edit paper", exact: true });
         const source = editor.getByLabel("Manuscript text", { exact: true });
@@ -493,6 +529,25 @@ try {
         await source.fill(manuscript.replace("Manual baseline", "Human recovery after error"));
         await expectPdf("Human recovery after error");
         assert.equal(await failed.count(), 0);
+        const audit = await page.evaluate(() => window.pdfFrameAudit);
+        assert.ok(audit.samples > 10, "Monitor multiple frames across PDF recompilation");
+        assert.equal(audit.whiteFrames, 0, "Gray reading mode must never expose a white PDF frame");
+        await page.evaluate(() => { window.pdfFrameAudit.enabled = false; });
+        const colors = editor.getByRole("checkbox", { name: "Original page colors", exact: true });
+        async function paperPixel(gray) {
+          await until(async () => editor.locator(".editor-preview canvas").evaluate((canvas, gray) => {
+            if (getComputedStyle(canvas).visibility !== "visible" || !canvas.width) return false;
+            const rgba = canvas.getContext("2d").getImageData(2, 2, 1, 1).data;
+            return gray ? rgba[0] < 100 && rgba[1] < 100 && rgba[2] < 100 && rgba[3] === 255
+              : rgba[0] > 240 && rgba[1] > 240 && rgba[2] > 240 && rgba[3] === 255;
+          }, gray));
+        }
+        await colors.check();
+        await paperPixel(false);
+        await colors.uncheck();
+        await paperPixel(true);
+        assert.equal((await api("account/preferences/")).originalPaperColors, false);
+        await page.screenshot({ path: resolve(output, "pdf-gray-refresh.png"), fullPage: true });
         assert.deepEqual(await api(prefix + "branches/"), heads);
         await continuous.uncheck();
         await editor.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -1047,6 +1102,7 @@ try {
       .screenshot({ path: resolve(output, "chat-failure.png"), fullPage: true })
       .catch(() => {});
   console.error(error);
+  if (errors.length) console.error("Browser errors:", JSON.stringify(errors));
   process.exitCode = 1;
 } finally {
   if (browser) await browser.close();

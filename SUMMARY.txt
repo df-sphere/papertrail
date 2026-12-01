@@ -1,3 +1,79 @@
+2026-12-01 — User-requested source milestone — 0.22.6
+User requests commit after the completed PDF/chat improvements. Milestone: Polish
+PDF rendering and agent chat history; parent2fd15e1. Includes offscreen gray PDF
+rendering, persistent recent-draft collapse, complete retained question/answer history,
+SQLite chat/heartbeat concurrency fixes, regression coverage and documentation.
+Recorded73 frontend,32 backend and18 browser checks pass; build/schema/live checks
+pass and final diff is clean. No rerun of unchanged code needed for this commit.
+The intervening editor-scroll and search-highlighting request was interrupted before
+implementation; recorded in PLAN/agent_pending for the next change, not included as
+implemented behavior. Exclude user AGENTS.md, pending_paper.txt, run-meeting.sh and
+secret launchers token.sh/zagent.sh. No runtime data or source push requested.
+
+2026-12-01 — Gray PDF refresh and chat usability activated — 0.22.6
+Live on gnr-1:8766. PDF.js renders offscreen and reveals complete selected-color
+pixels only; gray placeholders avoid white intermediate frames during recompilation.
+Cancellation fences stale results; completed tasks are cleared before buffer release.
+Recent drafts collapses to one header and stores its choice per conversation in DB.
+Fresh-state atomic merges preserve composer/collapse changes arriving together.
+Answered questions retain original question/answer pairs in private chat history,
+shown immediately; old generic messages are enriched from retained decisions on
+read with unchanged IDs/DB rows/pagination. Identical retries do not duplicate them.
+Explicit private answers are masked in history. No worker restart is required.
+Observed SQLite heartbeat lock-upgrade fixed by reserving the write before reads,
+retaining exact-instance rejection and rollback.73 frontend units and32 backend
+checks pass.18 browser workflows pass across1 focused gray-frame,11 remaining chat
+and6 draft-link checks. A combined run was interrupted externally after5 passes;
+remaining cases then completed without browser/server errors. Build, schema parity,
+migration and diff checks pass. Live Alice/root verification passes, assets match,
+heads/preferences unchanged. Activation backup accounts-pre-chat-polish-
+20261201T200122Z.sqlite3 preserves all prior DB values and53 common paper files.
+Reports test-results/live-chat-polish-{preservation,verification}.json; example
+screenshots pdf-gray-refresh.png and chat-drafts-collapsed-mobile.png.
+No migration, actual draft/paper edits, model call, worker restart or source commit.
+Source baseline2fd15e1. User files/credential launchers untouched. Older toolbar and
+comment-approval preference questions remain unanswered; no changes to those choices.
+
+2026-12-01 — Requested polish checks pass; remaining regression run — 0.22.6
+Gray-frame/original-color scenario passes independently and within the final combined
+run; six draft-link flows pass on final renderer. History form/reload and ordinary
+chat controls also pass. Combined run externally terminated (exit143) after first
+five scenarios, without assertion failure; no isolated test server remains. Running
+remaining chat suite with the already-passed gray scenario skipped. First retry had
+an incorrect workdir and was corrected before execution. No live changes yet.
+
+2026-12-01 — Gray PDF focused check passes — 0.22.6
+Offscreen render now clears the completed task reference before freeing its canvas;
+cleanup never cancels an already finished/released PDF.js render. Focused real-LaTeX
+browser test passes with frame sampling across manual/idle preview, invalid-source
+recovery and original-colors toggling: zero white frames in gray reading mode.
+73 units and32 backend checks pass, including SQLite heartbeat write reservation
+and rejection of obsolete worker instances. Final12 chat and6 draft-link browser
+flows running on updated build. Docs/schema updated; migration/diff checks clean.
+No live activation or source commit yet. Existing user files/credentials untouched.
+
+2026-12-01 — Chat polish validation and rendering cleanup — 0.22.6 in progress
+Implemented offscreen PDF rendering/ready visibility and correct gray placeholder;
+73 units pass including cancellation, buffer publication and completed-task cleanup.
+Browser exposed PDF.js cancel() redrawing an already released finished canvas;
+clear finished task reference before releasing buffer. Retesting focused PDF flow.
+Six draft-link browser flows pass including compact mobile/reload preference; new
+question/answer history reload test passes. Initial31 backend pass; added SQLite
+heartbeat writer-reservation regression after browser caught lock upgrade during
+concurrent chat state saves.32-test rerun underway. Legacy question enrichment is
+read-only with stable IDs; new answers are durable/idempotent and private. No live
+activation, paper edits, actual worker/model requests or source commit yet.
+
+2026-12-01 — PDF refresh and chat usability follow-up — 0.22.6 in progress
+Read instructions/history/references. User requests no white flash during gray PDF
+recompilation, collapsible recent draft links and persistent question/answer history.
+Confirmed PDF canvas is visible during progressive rendering; render offscreen then
+reveal finished output with correct background. Store draft collapse per conversation
+in DB. Existing input approvals retain payload/answer, but message only says answered;
+include full exchange in new messages and enrich retained legacy messages on read,
+without rewriting old records. Add renderer/unit/API/browser regression coverage.
+Baseline2fd15e1; no source commit, actual agent/model work or manuscript edits requested.
+
 2026-12-01 — User-requested source milestone — 0.22.5
 User confirms editing works and requests commit. Milestone: Add agent chat, shared
 drafts and preview controls; parent5e13e88. Includes completed0.22.0–0.22.5 app,

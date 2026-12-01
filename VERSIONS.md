@@ -1,5 +1,20 @@
 # Application versions
 
+0.22.6 source milestone — 2026-12-01, requested by the user.
+Title: Polish PDF rendering and agent chat history. Parent2fd15e1.
+Includes completed0.22.6, tests and documentation. User files/credentials excluded;
+no source push requested. New editor scroll/highlight work is recorded as pending.
+
+0.22.6 — 2026-12-01, live on gnr-1:8766: completed offscreen PDF rendering
+prevents white flashes in gray reading mode. Recent drafts can collapse with the
+choice stored per conversation. Answered questions remain paired with replies in
+private chat; older generic messages recover their saved exchanges on read, without
+rewriting records or duplicating IDs. Concurrent chat display saves retain both
+changes; SQLite heartbeat locking avoids read-to-write upgrade failures.73 units,
+32 backend and18 browser workflows pass, plus build/schema/live checks. All prior
+DB values and53 paper files preserved. No migration or source commit; no worker
+restart needed. Parent source milestone2fd15e1.
+
 0.22.5 source milestone — 2026-12-01, requested after user confirmation.
 Title: Add agent chat, shared drafts and preview controls. Parent5e13e88.
 Includes completed0.22.0–0.22.5 app/worker, migrations0017–0019, tests and docs.

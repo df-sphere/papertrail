@@ -3,6 +3,7 @@ import copy
 import base64
 import binascii
 import hashlib
+import json
 import re
 import secrets
 import sqlite3
@@ -11,7 +12,7 @@ from datetime import timedelta
 from uuid import uuid4, uuid5, NAMESPACE_URL
 
 from django.db import transaction, connection, OperationalError
-from django.db.models import Max, Q
+from django.db.models import F, Max, Q
 from django.utils import timezone
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound, PermissionDenied
@@ -151,6 +152,44 @@ def message_data(row):
                 job_id=str(row.job_id) if row.job_id else None, created_at=row.created_at)
 
 
+def input_exchange(item):
+    """Readable, paired questions/answers from the retained private decision."""
+    questions = item.payload.get('questions', [])
+    answer = item.answer if isinstance(item.answer, dict) else {}
+    pairs = []
+    for question in questions if isinstance(questions, list) else []:
+        if not isinstance(question, dict) or not isinstance(question.get('question'), str):
+            continue
+        identity = str(question.get('id', ''))
+        value = answer.get(identity, '')
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        pairs.append({'id': identity, 'question': question['question'],
+                      'answer': '[Private answer]' if question.get('isSecret') is True else text})
+    return {'approval_id': str(item.pk), 'questions': pairs}
+
+
+def input_message(item):
+    exchange = input_exchange(item)
+    body = '\n\n'.join(f'Agent question{(" " + str(index + 1)) if len(exchange["questions"]) > 1 else ""}:\n'
+                       f'{pair["question"]}\n\nYour answer:\n{pair["answer"] or "No answer provided."}'
+                       for index, pair in enumerate(exchange['questions']))
+    return {'role': 'user', 'body': body or 'You answered the agent.',
+            'metadata': {'input_exchange': exchange}}
+
+
+def messages_data(rows):
+    # Older releases kept the exchange in ChatApproval but emitted only a generic
+    # status message. Enrich those existing IDs at read time: no migration, replay,
+    # extra messages or pagination changes, and no per-message database query.
+    old = [row for row in rows if row.role == 'system' and row.body == 'You answered the agent.'
+           and not row.metadata.get('input_exchange') and row.job_id]
+    recovered = {}
+    if old:
+        approvals = ChatApproval.objects.filter(job_id__in={row.job_id for row in old}, kind='input', status='answer')
+        recovered = {uuid5(NAMESPACE_URL, 'approval:'+str(item.pk)): input_message(item) for item in approvals}
+    return [{**message_data(row), **recovered.get(row.event_id, {})} for row in rows]
+
+
 def expire(service):
     now = timezone.now()
     expired = ChatJob.objects.filter(conversation__service=service, status__in=ACTIVE, lease_until__lte=now)
@@ -232,6 +271,10 @@ def worker_service(request, service_id, *, lock=False):
     agent = own_agent(request)
     rows = AgentService.objects.select_related('agent').filter(pk=service_id, agent=agent)
     if lock:
+        if connection.vendor == 'sqlite':
+            # SQLite ignores select_for_update. Reserve the writer before any
+            # transactional read so chat autosaves cannot cause a lock upgrade.
+            rows.update(last_seen=F('last_seen'))
         rows = rows.select_for_update()
     row = rows.first()
     if not row:
@@ -342,24 +385,34 @@ def chat_view(request, paper_id, chat_id):
         allowed = {'title', 'archived', 'paused', 'client_state'}
         if set(request.data) - allowed:
             raise ArchiveError('Only title, archived, paused and client_state can be updated.')
+        updates, state = {}, None
         if 'title' in request.data:
-            row.title = text_value(request.data['title'], 240)
+            updates['title'] = text_value(request.data['title'], 240)
         for name in ('archived', 'paused'):
             if name in request.data:
-                setattr(row, name, boolean(request.data[name], name))
+                updates[name] = boolean(request.data[name], name)
         if 'client_state' in request.data:
             state = request.data['client_state']
-            if not isinstance(state, dict) or set(state) - {'composer', 'read_id', 'scroll', 'selected_at', 'review_first'}:
+            if not isinstance(state, dict) or set(state) - {'composer', 'read_id', 'scroll', 'selected_at', 'review_first', 'recent_drafts_collapsed'}:
                 raise ArchiveError('Invalid chat display state.')
             if 'composer' in state:
                 bounded(state['composer'], 32000, 'Message draft')
             for name in ('read_id', 'scroll', 'selected_at'):
                 if name in state and (type(state[name]) not in (int, float) or state[name] < 0 or state[name] > 10**15):
                     raise ArchiveError('Invalid chat position.')
-            if 'review_first' in state:
-                boolean(state['review_first'], 'review_first')
-            row.client_state = {**row.client_state, **state}
-        row.save()
+            for name in ('review_first', 'recent_drafts_collapsed'):
+                if name in state:
+                    boolean(state[name], name)
+        # Composer autosave and a collapse click can arrive together. Lock with
+        # the first write, then merge into fresh state without a SQLite upgrade.
+        with transaction.atomic():
+            ChatConversation.objects.filter(pk=row.pk).update(updated_at=timezone.now())
+            row.refresh_from_db()
+            for name, value in updates.items():
+                setattr(row, name, value)
+            if state is not None:
+                row.client_state = {**row.client_state, **state}
+            row.save(update_fields=[*updates, *(['client_state'] if state is not None else []), 'updated_at'])
     result = chat_data(row)
     result['service'] = service_data(row.service)
     result['approvals'] = [approval_data(a) for a in ChatApproval.objects.filter(job__conversation=row,
@@ -389,7 +442,7 @@ def messages_view(request, paper_id, chat_id):
             rows = rows.filter(id__gt=after)
         rows = list(rows.order_by('id' if after else '-id')[:51])
         more, rows = len(rows) > 50, rows[:50]
-        return Response({'items': [message_data(m) for m in sorted(rows, key=lambda m: m.pk)], 'has_more': more})
+        return Response({'items': messages_data(sorted(rows, key=lambda m: m.pk)), 'has_more': more})
     human_only(request)
     identity, hashed = key(request), digest(request)
     old = ChatJob.objects.filter(pk=identity).first()
@@ -639,9 +692,10 @@ def approval_view(request, paper_id, chat_id, approval_id):
             raise Conflict('This permission request expired. A new request is needed.')
         item.status, item.answer, item.decided_at = decision, answer, timezone.now()
         item.save()
+        message = input_message(item) if decision == 'answer' else {
+            'role': 'system', 'body': f'You chose {decision} for the requested action.'}
         ChatMessage.objects.create(conversation=row, job=job,
-            event_id=uuid5(NAMESPACE_URL, 'approval:'+str(item.pk)), role='system',
-            body='You answered the agent.' if decision == 'answer' else f'You chose {decision} for the requested action.')
+            event_id=uuid5(NAMESPACE_URL, 'approval:'+str(item.pk)), **message)
         if decision == 'cancel':
             job.status, job.token_hash, job.detail = 'cancelled', None, 'Cancelled by you'
             job.save()

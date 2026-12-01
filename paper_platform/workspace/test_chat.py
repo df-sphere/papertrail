@@ -130,6 +130,97 @@ class ChatTests(StagingTestBase):
         ChatApproval.objects.filter(pk=other['id']).update(expires_at=timezone.now()-timedelta(seconds=1))
         self.send(self.base+f'chat/{chat["id"]}/approvals/{other["id"]}/', {'decision': 'allow'}, status=409)
 
+    def test_answer_history_retains_each_question_and_answer_exactly_once(self):
+        chat = self.initialized(); self.ask(chat); job = self.claim()
+        questions = [{'id': 'dataset', 'question': 'Which dataset should I use?'},
+                     {'id': 'method', 'question': 'Which method?', 'options': [{'label': 'Method A'}]}]
+        approval = self.event(job, 'approval', status=201, runtime_id='input-history', kind='input',
+                              payload={'questions': questions})
+        path = self.base+f'chat/{chat["id"]}/approvals/{approval["id"]}/'
+        decision = {'decision': 'answer', 'answer': {'dataset': 'Dataset B\nUse both samples.', 'method': 'Method A'}}
+        self.send(path, decision)
+        self.send(path, decision)
+        self.send(path, {'decision': 'answer', 'answer': {'dataset': 'Different'}}, status=409)
+        messages_path = self.base+f'chat/{chat["id"]}/messages/'
+        history = self.client.get(messages_path).json()['items']
+        exchanges = [m for m in history if 'input_exchange' in m['metadata']]
+        self.assertEqual(len(exchanges), 1)
+        message = exchanges[0]
+        self.assertEqual(message['role'], 'user')
+        self.assertIn('Which dataset should I use?', message['body'])
+        self.assertIn('Dataset B\nUse both samples.', message['body'])
+        self.assertIn('Which method?', message['body'])
+        self.assertIn('Method A', message['body'])
+        self.assertEqual(message['metadata']['input_exchange']['questions'][0]['answer'], decision['answer']['dataset'])
+        self.assertEqual(self.event(job, 'status')['approvals'][0]['answer'], decision['answer'])
+        self.event(job, 'complete', body='Done')
+        self.assertEqual(self.client.get(messages_path).json()['items'][-2], message)
+        self.assertEqual(self.other.get(messages_path).status_code, 404)
+        other_agent, token = issue_agent(self.root, 'Unrelated worker', [self.pid])
+        other = APIClient(); other.credentials(HTTP_AUTHORIZATION='Bearer '+token)
+        self.assertEqual(other.get(messages_path).status_code, 404)
+
+    def test_legacy_answer_history_is_recovered_without_writes_or_changed_cursors(self):
+        from uuid import uuid5, NAMESPACE_URL
+        chat = self.initialized(); self.ask(chat); job = self.claim()
+        approval = self.event(job, 'approval', status=201, runtime_id='old-input', kind='input',
+                              payload={'questions': [{'id': 'q', 'question': 'Use the retained results?'}]})
+        item = ChatApproval.objects.get(pk=approval['id'])
+        item.status = 'answer'; item.answer = {'q': 'Yes, the original results.'}; item.save()
+        original = ChatMessage.objects.create(conversation_id=chat['id'], job_id=job['id'], role='system',
+            body='You answered the agent.', event_id=uuid5(NAMESPACE_URL, 'approval:'+str(item.pk)))
+        before = list(ChatMessage.objects.values())
+        path = self.base+f'chat/{chat["id"]}/messages/'
+        result = self.client.get(path+f'?after={original.pk-1}').json()['items']
+        self.assertEqual(len(result), 1); self.assertEqual(result[0]['id'], original.pk)
+        self.assertIn('Use the retained results?', result[0]['body'])
+        self.assertIn('Yes, the original results.', result[0]['body'])
+        self.assertEqual(list(ChatMessage.objects.values()), before)
+        self.assertFalse(self.client.get(path+f'?after={original.pk}').json()['items'])
+
+    def test_private_answer_is_not_duplicated_into_visible_chat_history(self):
+        chat = self.initialized(); self.ask(chat); job = self.claim()
+        approval = self.event(job, 'approval', status=201, runtime_id='private-input', kind='input',
+            payload={'questions': [{'id': 'q', 'question': 'Private value?', 'isSecret': True}]})
+        path = self.base+f'chat/{chat["id"]}/approvals/{approval["id"]}/'
+        self.send(path, {'decision': 'answer', 'answer': {'q': 'illustrative-private-input'}})
+        result = self.client.get(self.base+f'chat/{chat["id"]}/messages/').json()['items'][-1]
+        self.assertIn('[Private answer]', result['body'])
+        self.assertNotIn('illustrative-private-input', str(result))
+        self.assertEqual(self.event(job, 'status')['approvals'][0]['answer']['q'], 'illustrative-private-input')
+
+    def test_recent_draft_display_preference_merges_current_state_and_is_private(self):
+        from unittest.mock import patch
+        from . import chat as chat_module
+        chat = self.initialized(); path = self.base+f'chat/{chat["id"]}/'
+        stale = ChatConversation.objects.select_related('service__agent').get(pk=chat['id'])
+        self.send(path, {'client_state': {'recent_drafts_collapsed': True}}, method='patch')
+        # Simulate a composer request having read the conversation before collapse saved.
+        with patch.object(chat_module, 'conversation', return_value=stale):
+            self.send(path, {'client_state': {'composer': 'Keep this unsent message'}}, method='patch')
+        state = self.client.get(path).json()['client_state']
+        self.assertTrue(state['recent_drafts_collapsed'])
+        self.assertEqual(state['composer'], 'Keep this unsent message')
+        self.send(path, {'client_state': {'recent_drafts_collapsed': 'yes'}}, method='patch', status=400)
+        self.send(path, {'client_state': {'recent_drafts_collapsed': False}}, self.other, method='patch', status=404)
+        self.send(path, {'client_state': {'recent_drafts_collapsed': False}}, self.bot, method='patch', status=403)
+        self.send(path, {'client_state': {'recent_drafts_collapsed': False}}, method='patch')
+        self.assertFalse(self.client.get(path).json()['client_state']['recent_drafts_collapsed'])
+        self.assertEqual(self.client.get(path).json()['client_state']['composer'], 'Keep this unsent message')
+
+    def test_sqlite_heartbeat_reserves_write_before_read_and_rejects_old_instances(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        if connection.vendor != 'sqlite':
+            self.skipTest('SQLite writer reservation regression')
+        with CaptureQueriesContext(connection) as queries:
+            self.send(self.services+self.service_id+'/', {'instance': self.instance, 'runtime_ready': True}, self.bot)
+        statements = [q['sql'] for q in queries.captured_queries if '"workspace_agentservice"' in q['sql']]
+        self.assertTrue(statements[0].lstrip().startswith('UPDATE'), statements)
+        before = AgentService.objects.get(pk=self.service_id).last_seen
+        self.send(self.services+self.service_id+'/', {'instance': str(uuid4()), 'runtime_ready': True}, self.bot, status=409)
+        self.assertEqual(AgentService.objects.get(pk=self.service_id).last_seen, before)
+
     def test_cancellation_revokes_runtime_and_waits_for_worker_release(self):
         chat = self.initialized(); self.ask(chat); job = self.claim()
         self.send(self.base+f'chat/{chat["id"]}/jobs/{job["id"]}/', {'action': 'cancel'})

@@ -275,7 +275,7 @@ SCHEMA['info']['description'] += ' Passage/area comments retain original PDF ide
 SCHEMA['info']['version']='0.21.1'
 
 # Private chat uses separate owner-only database records and outbound workers.
-SCHEMA['info']['version']='0.22.5'
+SCHEMA['info']['version']='0.22.6'
 SCHEMA['info']['description'] = SCHEMA['info']['description'].replace('No general execution or chatbot endpoints.',
     'Private chat delegates requests to an owner-run Codex or Claude worker; the website does not call a model provider or run uploaded scripts.')
 SCHEMA['info']['description'] += (' Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. '
@@ -307,11 +307,11 @@ chat_paths={
     'post':operation('Create a conversation and queue native initialization; same Idempotency-Key returns the same chat.',obj({'service_id':UUID,'branch':S,'title':S,'session_id':S},['service_id']),write=True)},
  '/papers/{paper_id}/chat/{chat_id}/':{'get':operation('Private conversation, recent jobs, service presence and pending local permissions/questions.'),
     'patch':operation('Human owner renames, archives, pauses or saves chat display state.',obj({'title':S,'archived':{'type':'boolean'},'paused':{'type':'boolean'},
-        'client_state':obj({'composer':S,'read_id':{'type':'integer'},'scroll':{'type':'number'},'selected_at':{'type':'number'},'review_first':{'type':'boolean'}})}))},
- '/papers/{paper_id}/chat/{chat_id}/messages/':{'get':operation('Recent 50 user-visible messages; before/after integer cursors page retained history; response items and has_more.'),
+        'client_state':obj({'composer':S,'read_id':{'type':'integer'},'scroll':{'type':'number'},'selected_at':{'type':'number'},'review_first':{'type':'boolean'},'recent_drafts_collapsed':{'type':'boolean'}})}))},
+ '/papers/{paper_id}/chat/{chat_id}/messages/':{'get':operation('Recent 50 user-visible messages; before/after integer cursors page retained history; response items and has_more. Answered questions include paired question/answer text and metadata.input_exchange. Older generic answer messages are enriched from retained private decisions without changing IDs or stored history.'),
     'post':operation('Human owner queues a request and saves its exact branch/editor context. Save and supply draft_revision before sending. Draft requests force review and cannot publish.',obj({'body':{'type':'string','maxLength':32000},'context':context,'review_first':{'type':'boolean','default':True}},['body']),write=True)},
  '/papers/{paper_id}/chat/{chat_id}/jobs/{job_id}/':{'post':operation('Human owner cancels or explicitly resumes failed/interrupted work after inspecting saved results. Never automatically repeat an uncertain local command.',obj({'action':{'enum':['cancel','retry']},'confirmed':{'type':'boolean'}},['action']))},
- '/papers/{paper_id}/chat/{chat_id}/approvals/{approval_id}/':{'post':operation('Human owner answers an exact live approval. Local permissions allow once/deny/cancel; input requests answer with question-ID keys. Expired decisions cannot authorize work.',obj({'decision':{'enum':['allow','deny','cancel','answer']},'answer':{'type':'object','additionalProperties':S}},['decision']))},
+ '/papers/{paper_id}/chat/{chat_id}/approvals/{approval_id}/':{'post':operation('Human owner answers an exact live approval. Local permissions allow once/deny/cancel; input requests answer with question-ID keys and retain the full exchange in chat history. Identical retries do not duplicate messages. Expired decisions cannot authorize work.',obj({'decision':{'enum':['allow','deny','cancel','answer']},'answer':{'type':'object','additionalProperties':S}},['decision']))},
  '/papers/{paper_id}/drafts/':{'get':operation('Human owner finds recoverable open editor drafts; optional kind, branch, base_commit, target filters.'),
     'post':operation('Human owner creates an unfinished paper or experiment buffer; no compilation or Git commit.',obj({'kind':{'enum':['paper','experiment']},'branch':S,'base_commit':S,'target':S,'payload':ref('EditorBuffer')},['kind','branch','base_commit','payload']),write=True)},
  '/papers/{paper_id}/drafts/{draft_id}/':{'get':operation('Read owner editor buffer and revision; history=1 includes last ten snapshots. Agent needs the matching request token.'),

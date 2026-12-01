@@ -212,6 +212,30 @@ try {
       });
     },
   );
+  await check("recent drafts collapse compactly and remember the choice after reopen and reload", async () => {
+    const section = page.getByRole("region", { name: "Recent drafts", exact: true });
+    const expandedHeight = (await section.boundingBox()).height;
+    await page.getByLabel("Message your agent").fill("Keep my unsent request");
+    await page.getByRole("button", { name: "Collapse recent drafts", exact: true }).click();
+    await until(async () => (await api(prefix + `chat/${chat.id}/`)).client_state.recent_drafts_collapsed === true);
+    assert.equal(await links.first().isVisible(), false);
+    assert.ok((await section.boundingBox()).height < expandedHeight / 2);
+    await page.getByLabel("Close agent chat").click();
+    await page.getByLabel("Open private agent chat").click();
+    assert.equal(await page.getByRole("button", { name: "Expand recent drafts", exact: true }).getAttribute("aria-expanded"), "false");
+    await page.reload();
+    await page.locator("#paper-switch").selectOption(pid);
+    await page.getByLabel("Open private agent chat").click();
+    await page.getByRole("button", { name: "Expand recent drafts", exact: true }).waitFor();
+    assert.equal(await links.first().isVisible(), false);
+    assert.equal(await page.getByLabel("Message your agent").inputValue(), "Keep my unsent request");
+    await page.setViewportSize({ width: 420, height: 900 });
+    await page.screenshot({ path: resolve(output, "chat-drafts-collapsed-mobile.png"), fullPage: true });
+    await page.getByRole("button", { name: "Expand recent drafts", exact: true }).click();
+    await until(async () => (await api(prefix + `chat/${chat.id}/`)).client_state.recent_drafts_collapsed === false);
+    assert.equal(await links.first().isVisible(), true);
+    await page.setViewportSize({ width: 1440, height: 1050 });
+  });
   await page.getByLabel("Close agent chat").click();
   await page
     .getByRole("button", { name: "Tools · Agent staging", exact: true })

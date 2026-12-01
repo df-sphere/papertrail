@@ -1,3 +1,40 @@
+CURRENT — 2026-12-01: user requests source milestone0.22.6, parent2fd15e1.
+Title: Polish PDF rendering and agent chat history. All completed PDF/chat polish,
+regression tests and docs included; existing live0.22.6 remains unchanged.
+Next pending user request (turn interrupted before implementation): stop textarea
+editing from jumping the cursor line to viewport bottom while preserving source-to-
+PDF page following; highlight PDF Find matches and add highlighted source-editor
+Find. These features are NOT implemented in this milestone. Record next version
+when work begins. Toolbar and comment-approval optional choices remain unanswered.
+Preserve user AGENTS.md/pending_paper.txt/run-meeting.sh and secret token.sh/zagent.sh;
+no source push requested. Validation73 units/32 backend/18 browser checks already pass.
+
+CURRENT — 2026-12-01:0.22.6 PDF/chat polish live on gnr-1:8766.
+PdfPage uses render identity and hidden canvas until completion; pdfRender.ts paints
+into an offscreen HTML canvas and copies once. Release buffer after settled render;
+clear task before release because PDF.js cancel() may call endDrawing after success.
+Unit tests cover publication timing, original colors, cancellation, failure and
+post-completion cleanup. Frame sampler confirms zero visible white frames in gray
+mode through real manual/idle compilation and failure recovery; original colors pass.
+Chat recent_drafts_collapsed lives in conversation.client_state (default expanded).
+UI persists optimistic collapse with rollback; atomic fresh-state PATCH prevents
+composer autosave from overwriting it. No migration. Human answer messages include
+input_exchange metadata and readable question/answer body. Older generic system
+messages are enriched via retained ChatApproval/event UUID at read time, stable IDs,
+no DB rewrite or duplication. Private-marked answers masked; scoped privacy retained.
+Answer submit fetches history immediately and avoids updates across chat switches.
+SQLite worker_service(lock=True) reserves writer with no-op update before reads;
+fixes observed heartbeat upgrade error and retains instance fencing.
+73 units/32 backend pass;1 focused PDF +11 remaining chat +6 draft-link browser
+workflows pass. Combined run exited143 after5 passes; split remaining run finished
+cleanly, no final browser/server errors. Build/schema/migration/diff/live checks pass.
+Backup accounts-pre-chat-polish-20261201T200122Z.sqlite3 retains all prior DB values/
+53 files. Helpers activate_chat_polish.py/verify_chat_polish_live.mjs and reports
+live-chat-polish-{preservation,verification}.json. Source uncommitted on2fd15e1.
+No actual worker/model calls or live content edits. No worker restart needed.
+Preserve user AGENTS.md/pending_paper.txt/run-meeting.sh; never expose or commit
+secret token.sh/zagent.sh. Toolbar choice and comment-approval scope still pending.
+
 CURRENT — 2026-12-01: user confirms the preview works and requests0.22.5 commit.
 Source milestone Add agent chat, shared drafts and preview controls, parent5e13e88,
 includes completed0.22.0–0.22.5 and tests/docs. Keep user AGENTS.md, pending_paper.txt,

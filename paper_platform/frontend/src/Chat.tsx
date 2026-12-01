@@ -13,6 +13,8 @@ import {
   Copy,
   ArrowUp,
   ChevronLeft,
+  ChevronDown,
+  ChevronUp,
   Archive,
   Paperclip,
   Pause,
@@ -66,6 +68,7 @@ type Conversation = {
     read_id?: number;
     selected_at?: number;
     review_first?: boolean;
+    recent_drafts_collapsed?: boolean;
   };
   last_message_id: number;
   job: Job | null;
@@ -136,8 +139,10 @@ function CopyId({ label, value }: { label: string; value: string }) {
 function InputApproval({
   approval,
   decide,
+  busy,
 }: {
   approval: Approval;
+  busy: boolean;
   decide: (
     id: string,
     decision: string,
@@ -186,7 +191,9 @@ function InputApproval({
           />
         </label>
       ))}
-      <button className="primary">Send answer</button>
+      <button className="primary" disabled={busy}>
+        {busy ? "Sending answer…" : "Send answer"}
+      </button>
     </form>
   );
 }
@@ -223,6 +230,8 @@ export function Chat({
     [setup, setSetup] = useState(false);
   const [readingFile, setReadingFile] = useState(false);
   const [stopping, setStopping] = useState<string | null>(null);
+  const [recentDraftsCollapsed, setRecentDraftsCollapsed] = useState(false),
+    [savingDraftDisplay, setSavingDraftDisplay] = useState(false);
   const draft = useSyncExternalStore(subscribeChatDraft, getChatDraft);
   const proposal = useSyncExternalStore(subscribeChatDraft, getChatProposal);
   const activeProposal = proposal?.paperId === paperId ? proposal : null;
@@ -343,6 +352,8 @@ export function Chat({
     setMessages([]);
     setDetail(null);
     setAttachments([]);
+    setBusy(false);
+    setSavingDraftDisplay(false);
     restored.current = false;
     savedScroll.current = undefined;
     void requestRef
@@ -352,6 +363,9 @@ export function Chat({
         setDetail(value);
         setComposer(value.client_state.composer || "");
         setReview(value.client_state.review_first !== false);
+        setRecentDraftsCollapsed(
+          value.client_state.recent_drafts_collapsed === true,
+        );
         savedScroll.current = value.client_state.scroll;
       })
       .catch((e) => setError(e.message));
@@ -537,16 +551,47 @@ export function Chat({
   ) {
     setBusy(true);
     setError("");
+    const epoch = generation.current;
     try {
       await requestRef.current(base + selected + `/approvals/${id}/`, "POST", {
         decision,
         answer,
       });
-      setDetail(await requestRef.current<Detail>(base + selected + "/"));
+      const [next, history] = await Promise.all([
+        requestRef.current<Detail>(base + selected + "/"),
+        requestRef.current<{ items: Message[] }>(
+          base +
+            selected +
+            `/messages/?after=${current.current.messages.at(-1)?.id || 0}`,
+        ),
+      ]);
+      if (epoch !== generation.current) return;
+      atBottom.current = true;
+      setDetail(next);
+      setMessages((old) => mergeMessages(old, history.items));
     } catch (e) {
-      setError((e as Error).message);
+      if (epoch === generation.current) setError((e as Error).message);
     } finally {
-      setBusy(false);
+      if (epoch === generation.current) setBusy(false);
+    }
+  }
+  async function toggleRecentDrafts() {
+    const value = !recentDraftsCollapsed,
+      epoch = generation.current;
+    setRecentDraftsCollapsed(value);
+    setSavingDraftDisplay(true);
+    try {
+      await persist({ recent_drafts_collapsed: value });
+    } catch (e) {
+      if (epoch === generation.current) {
+        setRecentDraftsCollapsed(!value);
+        setError(
+          "Could not save the draft display preference: " +
+            (e as Error).message,
+        );
+      }
+    } finally {
+      if (epoch === generation.current) setSavingDraftDisplay(false);
     }
   }
   async function update(values: Record<string, unknown>) {
@@ -954,6 +999,7 @@ export function Chat({
                       key={approval.id}
                       approval={approval}
                       decide={decide}
+                      busy={busy}
                     />
                   ) : (
                     <section className="chat-approval" key={approval.id}>
@@ -998,40 +1044,70 @@ export function Chat({
                     className="chat-recent-drafts"
                     aria-label="Recent drafts"
                   >
-                    <h4>Recent drafts</h4>
-                    <p>Newest request first · up to three different drafts</p>
-                    <ol>
-                      {detail.recent_drafts.slice(0, 3).map((draft, index) => (
-                        <li key={draft.id}>
-                          <a
-                            className="chat-review-link"
-                            href={`/?paper=${paperId}&staging=${draft.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <strong>
-                              {index + 1}
-                              {index === 0 ? " · Latest" : ""} — {draft.title} ↗
-                            </strong>
-                            <small>
-                              {draft.branch} ·{" "}
-                              {draft.status === "published"
-                                ? "Committed"
-                                : draft.status === "ready"
-                                  ? "Ready for review"
-                                  : draft.status === "closed"
-                                    ? "Closed"
-                                    : "Draft"}{" "}
-                              ·{" "}
-                              {new Date(
-                                draft.last_requested_at,
-                              ).toLocaleString()}
-                            </small>
-                          </a>
-                        </li>
-                      ))}
-                    </ol>
-                    <p>Find older drafts in Staging.</p>
+                    <button
+                      className="chat-recent-drafts-toggle"
+                      type="button"
+                      aria-label={
+                        recentDraftsCollapsed
+                          ? "Expand recent drafts"
+                          : "Collapse recent drafts"
+                      }
+                      aria-expanded={!recentDraftsCollapsed}
+                      aria-controls={`chat-recent-drafts-${selected}`}
+                      disabled={savingDraftDisplay}
+                      onClick={() => void toggleRecentDrafts()}
+                    >
+                      <span>
+                        Recent drafts ·{" "}
+                        {Math.min(detail.recent_drafts.length, 3)}
+                      </span>
+                      {recentDraftsCollapsed ? (
+                        <ChevronDown size={16} />
+                      ) : (
+                        <ChevronUp size={16} />
+                      )}
+                    </button>
+                    <div
+                      id={`chat-recent-drafts-${selected}`}
+                      hidden={recentDraftsCollapsed}
+                    >
+                      <p>Newest request first · up to three different drafts</p>
+                      <ol>
+                        {detail.recent_drafts
+                          .slice(0, 3)
+                          .map((draft, index) => (
+                            <li key={draft.id}>
+                              <a
+                                className="chat-review-link"
+                                href={`/?paper=${paperId}&staging=${draft.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <strong>
+                                  {index + 1}
+                                  {index === 0 ? " · Latest" : ""} —{" "}
+                                  {draft.title} ↗
+                                </strong>
+                                <small>
+                                  {draft.branch} ·{" "}
+                                  {draft.status === "published"
+                                    ? "Committed"
+                                    : draft.status === "ready"
+                                      ? "Ready for review"
+                                      : draft.status === "closed"
+                                        ? "Closed"
+                                        : "Draft"}{" "}
+                                  ·{" "}
+                                  {new Date(
+                                    draft.last_requested_at,
+                                  ).toLocaleString()}
+                                </small>
+                              </a>
+                            </li>
+                          ))}
+                      </ol>
+                      <p>Find older drafts in Staging.</p>
+                    </div>
                   </section>
                 )}
                 {job && ["failed", "interrupted"].includes(job.status) && (

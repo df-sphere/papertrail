@@ -660,6 +660,9 @@ table, original CSV, figures and reproduction metadata in one workspace state.
 Open your account menu at the bottom of the sidebar, then choose **Preferences →
 Theme → Dark**. The workspace, comments, tables, editor and diffs use dark surfaces.
 The paper and temporary compile preview show soft white text on dark gray pages.
+Pages render into a temporary canvas and appear only when the selected colors are
+fully applied. Recompiling or changing pages does not expose an intermediate white
+page in gray reading mode; original-color mode remains available.
 Choose **Light** to return to the original appearance.
 
 All seven preferences are saved in your account's database profile: theme,
@@ -1140,7 +1143,12 @@ Permission to invoke `ask_user` or the permission host does not answer a questio
 grant the underlying command permission. Clarifying questions still wait for you.
 Other runtime command/file and MCP tool permission requests appear in chat with the
 actual requested action. Choose **Allow once**,
-**Deny**, or **Cancel task**. Clarifying questions have an answer form. No timeout,
+**Deny**, or **Cancel task**. Clarifying questions have an answer form. Once answered,
+the original question and your answer remain together in the private chat history,
+including after reload and when loading older messages. Previously saved answers
+are recovered from their retained decision records without duplicating messages.
+Answers explicitly marked private by the question show a private-answer placeholder
+in chat history. No timeout,
 disconnection or missing answer grants permission. Codex retains its workspace
 sandbox and on-request approval policy; its explicit command write roots are the
 worker's `--cwd` directory, with general `/tmp`, `$TMPDIR` and command network access
@@ -1195,6 +1203,9 @@ Chat's **Recent drafts** shows up to three distinct drafts, ordered by the newes
 request referencing each one. **1 · Latest** is at the top; every link includes its
 title, branch, status and request time. Repeated requests for one draft produce one
 link. Deleted drafts disappear, and older saved drafts remain accessible in Staging.
+Use **Collapse recent drafts** to reduce the list to one header, or **Expand recent
+drafts** to show the links again. The choice is saved per conversation in the
+database and survives closing chat, reloading and using another browser.
 
 History loads the recent 50 messages with **Load older messages**. Closing the
 panel preserves the selected chat, composer and reading position and does not
