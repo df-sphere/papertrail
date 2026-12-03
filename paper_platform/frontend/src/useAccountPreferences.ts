@@ -84,7 +84,7 @@ export function useAccountPreferences(username: string, request: Request) {
     };
   }, [reload]);
 
-  async function update(name: PreferenceName, value: boolean) {
+  async function update<K extends PreferenceName>(name: K, value: Preferences[K]) {
     if (!username || !current || !state.ready || pending.current) return;
     pending.current = true;
     const gen = ++generation.current;

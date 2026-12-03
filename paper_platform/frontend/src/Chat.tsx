@@ -31,6 +31,7 @@ import {
   type Request,
 } from "./chatState";
 import "./chat.css";
+import { isAtChatBottom } from "./chatScroll";
 
 type Service = {
   id: string;
@@ -319,9 +320,13 @@ export function Chat({
     };
   }, [paperId, username, archived]);
   useEffect(() => {
-    const show = () => {
+    const show = (event: Event) => {
       setOpen(true);
-      if (current.current.selected) setView("conversation");
+      const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (id) {
+        setSelected(id);
+        setView("conversation");
+      } else if (current.current.selected) setView("conversation");
     };
     window.addEventListener("papertrail-open-chat", show);
     return () => window.removeEventListener("papertrail-open-chat", show);
@@ -431,8 +436,7 @@ export function Chat({
       element.scrollTop = savedScroll.current ?? element.scrollHeight;
       restored.current = true;
     } else if (atBottom.current) element.scrollTop = element.scrollHeight;
-    atBottom.current =
-      element.scrollHeight - element.scrollTop - element.clientHeight < 90;
+    atBottom.current = isAtChatBottom(element);
   }, [open, view, messages, detail?.id]);
   useEffect(() => {
     if (!detail || detail.id !== selected) return;
@@ -532,12 +536,12 @@ export function Chat({
       pendingMessage.current = null;
       setComposer("");
       setAttachments([]);
-      atBottom.current = true;
       await refresh();
       const result = await requestRef.current<{ items: Message[] }>(
         base + selected + `/messages/?after=${messages.at(-1)?.id || 0}`,
       );
       setMessages((old) => mergeMessages(old, result.items));
+      if (result.items.length && !atBottom.current) setNewMessages(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -937,11 +941,7 @@ export function Chat({
                 ref={scroll}
                 onScroll={() => {
                   if (scroll.current) {
-                    atBottom.current =
-                      scroll.current.scrollHeight -
-                        scroll.current.scrollTop -
-                        scroll.current.clientHeight <
-                      90;
+                    atBottom.current = isAtChatBottom(scroll.current);
                     if (atBottom.current) setNewMessages(false);
                   }
                 }}

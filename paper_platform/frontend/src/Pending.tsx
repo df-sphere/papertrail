@@ -8,11 +8,16 @@ import {
   type Recipient,
 } from "./comments";
 import { stagingRead, stagingRequest } from "./stagingRequests";
+import { requestLabels, type RequestTags } from "./conversationRequests";
 
-export type PendingItem = {
+export type PendingItem = Partial<RequestTags> & {
   anchor?: import("./anchors").Anchor;
   id: string;
-  kind: "comment" | "draft" | "merge" | "reminder" | "approval";
+  kind: "comment" | "draft" | "merge" | "reminder" | "approval" | "room_access";
+  message_id?: string;
+  access_request_id?: string;
+  can_decide?: boolean;
+  can_cancel?: boolean;
   title: string;
   body?: string;
   actor?: CommentActor;
@@ -25,6 +30,7 @@ export type PendingItem = {
   branches?: string[];
   target?: { kind: string; id: string };
   thread_id?: string;
+  comment_id?: string;
   origin_commit?: string;
   source?: string;
   room_id?: string;
@@ -54,10 +60,12 @@ type Inbox = {
 const names = {
   comment: "All comments",
   general_comment: "General comments",
+  tagged_comment: "Tagged conversations",
   draft: "Draft approvals",
   merge: "Merge reviews",
   reminder: "Reminders",
   approval: "Agent approvals",
+  room_access: "Room access requests",
 };
 const statuses: Record<string, string> = {
   pending: "Awaiting approval",
@@ -166,7 +174,9 @@ export function Pending({
           <h2>Pending</h2>
           <p>
             Comments addressed to you, your agents or General, plus your review
-            requests and reminders across this paper’s branches.
+            requests, room access requests and reminders across this paper’s
+            branches. Chat messages appear here only when you or your agents are
+            tagged.
           </p>
         </div>
         <button
@@ -283,7 +293,7 @@ export function Pending({
                   {item.kind === "comment"
                     ? item.general
                       ? "General comment"
-                      : "Comment for you"
+                      : "Addressed comment"
                     : names[item.kind]}
                 </span>
                 <span className="tag">
@@ -299,7 +309,7 @@ export function Pending({
                     {item.actor && commentAuthor(item.actor)} →{" "}
                     {recipientLabel(item.recipient)} ·{" "}
                     {item.source === "room"
-                      ? `General / ${item.room_title}`
+                      ? `Chat / ${item.room_title}`
                       : item.branch}
                   </p>
                   {item.body !== item.title && (
@@ -311,6 +321,16 @@ export function Pending({
                       participants.
                     </p>
                   )}
+                  {requestLabels(
+                    item,
+                    data.user.id === data.viewer_id
+                      ? "you"
+                      : data.user.username,
+                  ).map((label) => (
+                    <span className="tag request-tag" key={label}>
+                      {label}
+                    </span>
+                  ))}
                   {!!item.branches && item.branches.length > 1 && (
                     <small>
                       Visible on {item.branches.length} branches; listed once
@@ -320,6 +340,40 @@ export function Pending({
                   <button onClick={() => openComment(item)}>
                     Open discussion <ArrowUpRight size={14} />
                   </button>
+                </>
+              )}
+              {item.kind === "room_access" && (
+                <>
+                  {item.body && <p className="comment-body">{item.body}</p>}
+                  <p className="muted">
+                    Visible to all paper collaborators until a room member
+                    decides or the requester cancels.
+                  </p>
+                  <div className="inline">
+                    <button onClick={() => openComment(item)}>
+                      Open room <ArrowUpRight size={14} />
+                    </button>
+                    {(item.can_decide ? ["approve", "decline"] : [])
+                      .concat(item.can_cancel ? ["cancel"] : [])
+                      .map((action) => (
+                        <button
+                          key={action}
+                          disabled={busy}
+                          onClick={() =>
+                            void write(
+                              `papers/${paperId}/rooms/${item.room_id}/access-requests/${item.access_request_id}/`,
+                              { action, expected_revision: item.revision },
+                            )
+                          }
+                        >
+                          {action === "approve"
+                            ? "Approve access"
+                            : action === "decline"
+                              ? "Decline"
+                              : "Cancel request"}
+                        </button>
+                      ))}
+                  </div>
                 </>
               )}
               {(item.kind === "draft" || item.kind === "merge") && (

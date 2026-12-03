@@ -66,7 +66,7 @@ export async function generalPendingChecks({
         assert.equal(
           mine.pending_count,
           Object.entries(mine.counts)
-            .filter(([key]) => key !== "general_comment")
+            .filter(([key]) => !["general_comment", "tagged_comment"].includes(key))
             .reduce((n, [, value]) => n + value, 0),
         );
         colleague = await browser.newContext({

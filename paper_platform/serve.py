@@ -50,6 +50,6 @@ if __name__ == '__main__':
     os.chdir(Path(__file__).resolve().parent)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     sys.exit(supervise([
-        [sys.executable, 'manage.py', 'runserver', f'127.0.0.1:{port}', '--noreload'],
+        [sys.executable, '-m', 'uvicorn', 'config.asgi:application', '--host', '127.0.0.1', '--port', str(port), '--no-access-log'],
         [sys.executable, 'manage.py', 'sync_upstream'],
     ]))

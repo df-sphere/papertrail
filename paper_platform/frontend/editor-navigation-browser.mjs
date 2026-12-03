@@ -293,7 +293,8 @@ try {
         .getByRole("button", { name: "Next PDF match", exact: true })
         .click();
       await pdf.getByText("Match 3 of 3 · page 3", { exact: true }).waitFor();
-      await pdf.getByLabel("PDF zoom", { exact: true }).selectOption("1.25");
+      await pdf.getByLabel("PDF zoom", { exact: true }).fill("125");
+      await pdf.getByLabel("PDF zoom", { exact: true }).press("Enter");
       await page.waitForTimeout(250);
       const box = await pdf
         .locator('[data-pdf-page="3"] .pdf-search-highlight.current')
@@ -329,7 +330,8 @@ try {
       assert.equal(await pdf.locator(".pdf-search-highlight").count(), 0);
       await pdf.getByRole("button", { name: "Find", exact: true }).click();
       await pdf.getByText(/No matching text/).waitFor();
-      await pdf.getByLabel("PDF zoom", { exact: true }).selectOption("1");
+      await pdf.getByLabel("PDF zoom", { exact: true }).fill("100");
+      await pdf.getByLabel("PDF zoom", { exact: true }).press("Enter");
     },
   );
   await check(

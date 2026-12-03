@@ -8,6 +8,8 @@ import { textPage, strings } from "./pdfText";
 import { textMatches } from "./textSearch";
 import type { PdfSearchState } from "./PdfSearchHighlights";
 import { readingPage } from "./paperReading";
+import { ZoomControl } from "./ZoomControl";
+import { pdfDownloadUrl } from "./paperFile";
 export function Pdf({
   url,
   navigation,
@@ -19,7 +21,15 @@ export function Pdf({
   annotations,
   pageChanged,
   continuousReading,
+  zoomPercent,
+  setZoomPercent,
+  preferenceError,
+  downloadName,
 }: {
+  downloadName: string;
+  zoomPercent: number;
+  setZoomPercent: (value: number) => void;
+  preferenceError: string;
   pageChanged?: (page: number) => void;
   continuousReading?: boolean;
   annotations?: AnnotationOptions;
@@ -31,6 +41,7 @@ export function Pdf({
   setOriginalColors: (value: boolean) => void;
   preferenceSaving: boolean;
 }) {
+  const zoom = zoomPercent / 100;
   const searchSequence = useRef(0);
   const [highlights, setHighlights] = useState<PdfSearchState>({
     matches: [],
@@ -51,7 +62,6 @@ export function Pdf({
     currentDoc = useRef<pdfjs.PDFDocumentProxy | null>(null);
   const [doc, setDoc] = useState<pdfjs.PDFDocumentProxy | null>(null),
     [page, setPage] = useState(1),
-    [zoom, setZoom] = useState(1),
     [error, setError] = useState(""),
     [query, setQuery] = useState(""),
     [searchResult, setSearchResult] = useState("");
@@ -245,17 +255,11 @@ export function Pdf({
             <ChevronRight size={17} />
           </button>
         </div>
-        <select
-          aria-label="PDF zoom"
-          value={zoom}
-          onChange={(e) => setZoom(Number(e.target.value))}
-        >
-          {[0.75, 1, 1.25, 1.5].map((z) => (
-            <option key={z} value={z}>
-              {z * 100}%
-            </option>
-          ))}
-        </select>
+        <ZoomControl
+          value={zoomPercent}
+          change={setZoomPercent}
+          disabled={preferenceSaving}
+        />
         {darkMode && (
           <label className="checkbox-label pdf-colors">
             <input
@@ -268,14 +272,19 @@ export function Pdf({
           </label>
         )}
         <a
-          href={url}
-          download="manuscript.pdf"
+          href={pdfDownloadUrl(url, downloadName)}
+          download={downloadName}
           className="icon"
           aria-label="Download manuscript"
         >
           <Download size={18} />
         </a>
       </div>
+      {preferenceError && (
+        <p className="banner error" role="alert">
+          {preferenceError}
+        </p>
+      )}
       <div className="pdf-search" role="search" aria-label="Find in PDF">
         <Search size={15} />
         <input

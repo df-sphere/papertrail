@@ -9,8 +9,9 @@ from .agent_permissions import require, level
 from .branch_policy import can_edit_branch
 from .community import response, selected_user, reminder_json
 from .comments import GENERAL
+from .recipients import recipient_identities, tagged_comments, tag_details
 from .discussions import ensure_migrated, materialize
-from .models import AgentApproval, Agent, Membership, PaperUpstream, Reminder, RoomThread, StagingProposal
+from .models import AgentApproval, Agent, Membership, PaperUpstream, Reminder, RoomThread, StagingProposal, RoomMember, RoomMessage, RoomMention, RoomAccessRequest
 from .views import access
 from . import staging
 
@@ -41,7 +42,7 @@ def inbox(request, paper_id):
     members = Membership.objects.filter(paper_id=paper_id, user__is_active=True).select_related('user').order_by('user__username')
     member = members.get(user=user)
     actor = participant_actor(user, member, PaperUpstream.objects.filter(paper_id=paper_id).first())
-    identities = {f'human:{user.pk}'} | {f'agent:{identity}' for identity in Agent.objects.filter(owner=user).values_list('id', flat=True)}
+    identities = recipient_identities(user)
     records = archive.records()
     heads = branch_heads(records)
     values = ensure_migrated(archive, records) if comments_enabled else []
@@ -57,12 +58,13 @@ def inbox(request, paper_id):
                 continue
             key = (thread['id'], thread['version'])
             if key not in conversations:
-                latest = mentions[-1]
+                latest = (tagged_comments(mentions, identities) or mentions)[-1]
                 conversations[key] = {'id': 'comment:' + thread['id'] + ':' + thread['version'],
                     'kind': 'comment', 'source': 'paper', 'thread_id': thread['id'], 'target': thread['target'],
                     'title': thread['comments'][0]['body'][:240], 'body': latest['body'][:1000],
                     'actor': latest['actor'], 'recipient': latest['recipient'], 'status': 'open',
                     'general': any(general_comment(comment) for comment in mentions),
+                    'comment_id': latest['id'], **tag_details(mentions, identities),
                     'created_at': latest['created_at'], 'branch': branch, 'branches': [],
                     'origin_commit': thread['commit_id'], 'origin_branch': thread['branch'],
                     'anchor': thread.get('anchor')}
@@ -71,17 +73,38 @@ def inbox(request, paper_id):
             if branch == thread['branch']:
                 item['branch'] = branch
     items.extend(conversations.values())
-    room_threads = RoomThread.objects.filter(room__paper_id=paper_id, resolved=False).select_related('room') if comments_enabled else []
-    for thread in room_threads:
-        mentions = addressed(thread.comments, identities)
-        if mentions:
-            latest = mentions[-1]
-            items.append({'id': 'room-comment:' + str(thread.pk), 'kind': 'comment', 'source': 'room',
-                'room_id': str(thread.room_id), 'room_title': thread.room.title, 'thread_id': str(thread.pk),
-                'title': thread.comments[0]['body'][:240], 'body': latest['body'][:1000],
-                'actor': latest['actor'], 'recipient': latest['recipient'], 'status': 'open',
-                'general': any(general_comment(comment) for comment in mentions),
-                'created_at': latest['created_at']})
+    # Private chat content is visible only when both the viewer and selected
+    # inbox owner are actual room members. Root inbox filtering is no override.
+    if comments_enabled:
+        from .room_chat import message_query, message_data, request_data
+        member_rooms = RoomMember.objects.filter(user=request.user,room__paper_id=paper_id).values('room_id')
+        selected_rooms = RoomMember.objects.filter(user=user,room_id__in=member_rooms)
+        if isinstance(request.auth, Agent):
+            from .models import RoomAgent
+            selected_rooms=selected_rooms.filter(room_id__in=RoomAgent.objects.filter(agent=request.auth).values('room_id'))
+        selected_rooms=selected_rooms.values('room_id')
+        mentioned_ids = RoomMention.objects.filter(message__room_id__in=selected_rooms,
+            recipient_id__in=identities,resolved=False).values('message_id')
+        messages = RoomMessage.objects.filter(pk__in=mentioned_ids).select_related('room').prefetch_related('mentions')
+        for message in messages:
+            tags = [m.recipient for m in message.mentions.all() if not m.resolved and m.recipient_id in identities]
+            items.append({'id':'room-message:'+str(message.pk),'kind':'comment','source':'room',
+                'room_id':str(message.room_id),'room_title':message.room.title,'message_id':str(message.pk),
+                'comment_id':str(message.pk),'title':message.body[:240] or 'Attached file',
+                'body':message.body[:1000],'actor':message.actor,'recipient':tags[0],
+                'general':False,'tagged':True,'tagged_user':any(t['kind']=='user' for t in tags),
+                'tagged_agents':[t for t in tags if t['kind']=='agent'],'tagged_comment_ids':[str(message.pk)],
+                'status':'open','created_at':message.created_at.isoformat()})
+        # Access-request metadata is deliberately visible to the entire paper.
+        requests = RoomAccessRequest.objects.filter(room__paper_id=paper_id,status='pending',
+            requester_id__in=members.values('user_id')).select_related('room','requester')
+        for row in requests:
+            data=request_data(row,request.user)
+            items.append({'id':'room-access:'+str(row.pk),'kind':'room_access','source':'room',
+                'room_id':str(row.room_id),'room_title':row.room.title,'access_request_id':str(row.pk),
+                'title':row.requester.username+' requests access to '+row.room.title,'body':row.note,
+                'actor':row.actor,'status':'pending','revision':row.revision,'created_at':row.created_at.isoformat(),
+                'can_decide':data['can_decide'],'can_cancel':data['can_cancel']})
     rows = StagingProposal.objects.filter(paper_id=paper_id, status__in=staging.OPEN).filter(
         Q(owner=user) | Q(actor__owner_id=str(user.pk))).defer('state', 'merge_paper', 'resolutions', 'runs')
     for row in rows:
@@ -115,14 +138,17 @@ def inbox(request, paper_id):
             if row.status != 'done' or request.query_params.get('include_done') == '1':
                 items.append({'kind': 'reminder', **reminder_json(row, request.user), 'id': 'reminder:' + str(row.pk), 'reminder_id': str(row.pk)})
     counts = {kind: sum(item['kind'] == kind and item.get('status') != 'done' for item in items)
-              for kind in ('comment', 'draft', 'merge', 'reminder', 'approval')}
+              for kind in ('comment', 'draft', 'merge', 'reminder', 'approval', 'room_access')}
     # General comments are a subset of comments, not additional pending actions.
     pending_count = sum(counts.values())
     counts['general_comment'] = sum(item['kind'] == 'comment' and item['general'] for item in items)
+    counts['tagged_comment'] = sum(item['kind'] == 'comment' and item['tagged'] for item in items)
     kind = request.query_params.get('kind', '')
     if kind and kind not in counts:
-        raise ArchiveError('Choose comments, general comments, draft approvals, merge reviews, agent approvals or reminders.')
-    if kind == 'general_comment':
+        raise ArchiveError('Choose comments, general comments, tagged comments, draft approvals, merge reviews, agent approvals or reminders.')
+    if kind == 'tagged_comment':
+        items = [item for item in items if item['kind'] == 'comment' and item['tagged']]
+    elif kind == 'general_comment':
         items = [item for item in items if item['kind'] == 'comment' and item['general']]
     elif kind:
         items = [item for item in items if item['kind'] == kind]

@@ -13,7 +13,7 @@ CAPABILITIES = {
     'papers': ('Add and remove papers', 'disabled'),
     'collaborators': ('Manage paper collaborators', 'disabled'),
     'repositories': ('Manage repository connections and SSH identities', 'disabled'),
-    'users': ('Create human accounts', 'disabled'),
+    'users': ('Create and remove human accounts', 'disabled'),
     'agents': ('Manage delegated agents and credentials', 'disabled'),
     'account': ('Manage account details and preferences', 'disabled'),
     'deletions': ('Remove experiments and comments', 'disabled'),

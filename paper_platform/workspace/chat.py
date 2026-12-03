@@ -24,6 +24,7 @@ from .agent_permissions import active_chain, effective, require, can_commit_with
 from .models import (Agent, AgentService, ChatConversation, ChatJob, ChatMessage,
                      ChatApproval, EditorDraft, EditorDraftRevision, EditorDraftUpload)
 from .views import access, human_only
+from .agent_inbox import serialized_claim
 
 LIVE_SECONDS = 45
 LEASE_SECONDS = 90
@@ -47,6 +48,9 @@ def bounded(value, limit, label, *, blank=True):
 
 def restrict_job(request, job):
     """A runtime receives this token, never its worker's account-level secret."""
+    if job.kind == 'inbox':
+        from .agent_inbox import worker_check
+        worker_check(request, job)
     prefix = f'/api/papers/{job.conversation.paper_id}/'
     read = request.method in ('GET', 'HEAD', 'OPTIONS')
     path = request.path
@@ -70,7 +74,7 @@ def restrict_job(request, job):
             raise PermissionDenied('Editor assistance only updates the attached draft; it cannot publish.')
         creation_retry = job.proposal_id and str(job.proposal.request_id) == request.headers.get('Idempotency-Key')
         if suffix == 'staging/' and request.method == 'POST' and (not job.proposal_id or creation_retry):
-            if (request.data.get('branch') != job.context.get('branch') or
+            if job.kind != 'inbox' and (request.data.get('branch') != job.context.get('branch') or
                     request.data.get('expected_head') != job.context.get('base_commit') or
                     request.data.get('merge_source_branch')):
                 raise PermissionDenied('Start this request at its selected branch and base commit.')
@@ -85,6 +89,12 @@ def restrict_job(request, job):
         raise PermissionDenied('This credential can change only the proposal for its current request.')
     if read:
         return
+    if job.kind == 'inbox' and suffix == 'branches/' and request.method == 'POST':
+        if request.data.get('base_commit') != job.context.get('base_commit'):
+            raise PermissionDenied('Fork from the selected request commit.')
+        return
+    if job.kind == 'inbox' and (suffix.startswith('rooms/') or suffix.startswith('discussions/')):
+        raise PermissionDenied('Return your final answer; the inbox service posts it once to the source conversation.')
     if suffix == 'edit/preview/' and request.method == 'POST':
         return
     if job.kind != 'initialize' and not draft_id and (
@@ -324,6 +334,13 @@ def service_view(request, service_id):
             row.runtime_ready, row.error = ready, error
             ChatJob.objects.filter(conversation__service=row, instance=row.instance, status__in=ACTIVE,
                                    lease_until__gt=now).update(lease_until=now+timedelta(seconds=LEASE_SECONDS))
+            from .agent_inbox import eligible, cancel_requests
+            from .models import AgentInboxRequest
+            for item in AgentInboxRequest.objects.filter(job__conversation__service=row,status='working'):
+                if eligible(item) and item.job.status in ACTIVE:
+                    AgentInboxRequest.objects.filter(pk=item.pk,status='working').update(lease_until=now+timedelta(seconds=LEASE_SECONDS))
+                elif not eligible(item):
+                    cancel_requests(AgentInboxRequest.objects.filter(pk=item.pk),'Automatic replies or source access revoked.')
         row.last_seen = now
         row.save(update_fields=['runtime_ready', 'last_seen', 'error', 'stopped_at', 'active_job'])
     return Response(service_data(row))
@@ -338,7 +355,7 @@ def chats_view(request, paper_id):
                     (not isinstance(request.auth, Agent) or s.agent_id == request.auth.pk)]
         for service in services:
             expire(service)
-        rows = ChatConversation.objects.filter(paper_id=paper_id, owner=request.user, service__in=services)
+        rows = ChatConversation.objects.filter(paper_id=paper_id, owner=request.user, service__in=services,inbox_scope='')
         if request.query_params.get('archived') != '1':
             rows = rows.filter(archived=False)
         return Response({'items': [chat_data(r) for r in rows[:200]],
@@ -508,6 +525,7 @@ def messages_view(request, paper_id, chat_id):
 
 
 @api_view(['POST'])
+@serialized_claim
 def claim_view(request, service_id):
     service = worker_service(request, service_id)
     expire(service)
@@ -534,6 +552,9 @@ def claim_view(request, service_id):
                 continue
             job = candidate
             break
+        if not job:
+            from .agent_inbox import worker_job
+            job = worker_job(request, service)
         if not job:
             AgentService.objects.filter(pk=service.pk, active_job=marker).update(active_job=None)
             return Response({'job': None})
@@ -583,6 +604,11 @@ def worker_job_view(request, job_id):
     job = claimed_job(request, job_id)
     if action not in ('progress', 'session', 'complete', 'fail', 'approval'):
         raise ArchiveError('Unknown worker event.')
+    if job.kind == 'inbox' and action in ('complete', 'fail'):
+        if action == 'complete' and not job.conversation.session_id:
+            raise Conflict('Confirm the native agent session before completing the request.')
+        from .agent_inbox import worker_result
+        worker_result(request,job,request.data.get('body',''),action=='complete')
     now = timezone.now()
     with transaction.atomic():
         # Acquire the write before reading state again; a cancellation racing

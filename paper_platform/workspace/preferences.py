@@ -13,6 +13,8 @@ FIELDS = {
     'showExperimentComments': ('show_experiment_comments', False),
     'showResolvedPaperComments': ('show_resolved_paper_comments', False),
     'showResolvedExperimentComments': ('show_resolved_experiment_comments', False),
+    'hideResolvedGeneralConversations': ('hide_resolved_general_conversations', False),
+    'pdfZoom': ('pdf_zoom', 100),
 }
 
 
@@ -25,8 +27,12 @@ def read_preferences(user):
 def save_preferences(user, values, import_only=False):
     if not isinstance(values, dict) or not values or set(values) - FIELDS.keys():
         raise ArchiveError('Provide only supported preference names.')
-    if any(type(value) is not bool for value in values.values()):
-        raise ArchiveError('Preference values must be true or false.')
+    for name, value in values.items():
+        if name == 'pdfZoom':
+            if type(value) is not int or not 25 <= value <= 300:
+                raise ArchiveError('PDF zoom must be a whole-number percentage from 25 to 300.')
+        elif type(value) is not bool:
+            raise ArchiveError('Checkbox preference values must be true or false.')
     UserPreferences.objects.get_or_create(user=user)
     updates = {FIELDS[name][0]: value for name, value in values.items()}
     if import_only:

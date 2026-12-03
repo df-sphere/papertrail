@@ -1,0 +1,44 @@
+% Trusted installation fixture only. Never substitute user input here.
+\documentclass[aps,prb,reprint,amsmath,amssymb,showkeys]{revtex4-2}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+% Exercise text, script and nested-script sizes in each supported math family.
+\newcommand{\cacheglyphs}{1+x-\alpha+\infty+\mathbb{R}+\mathcal{A}
+  +\mathfrak{g}+\mathbf{r}+\mathrm{H}}
+\newcommand{\cachemath}{\cacheglyphs+X_{\cacheglyphs}^{\cacheglyphs}
+  +X_{y_{\cacheglyphs}}+\int f(x)\,dx}
+\begin{document}
+\title{REVTeX installation check}
+\author{Example Author}
+\affiliation{Synthetic installation fixture}
+\begin{abstract}
+This document exercises the offline physics-journal template.
+\end{abstract}
+\keywords{installation, synthetic fixture}
+\maketitle
+\section{Mathematics and tables}
+A cited example~\cite{example} with $E=mc^2$ and $\mathbb{R}$.
+$\cachemath$
+{\boldmath $\cachemath$\par}
+\begin{equation}
+E[n] = \int n(\mathbf{r})\,d\mathbf{r}.
+\end{equation}
+\begin{table}[b]
+\caption{Illustrative values only.}
+\begin{ruledtabular}
+\begin{tabular}{cc}\toprule A & B \\\midrule 1 & 2 \\\bottomrule\end{tabular}
+\end{ruledtabular}
+\end{table}
+% REVTeX captions/references use smaller math fonts than body equations.
+{\small Math at caption size: $1+x_i^2+\int\rho(\mathbf{r})\,d\mathbf{r}$.
+$\cachemath$
+\boldmath Bold math: $\cachemath$.\par}
+{\footnotesize Math at note size: $1+x_i^2+\int\rho(\mathbf{r})\,d\mathbf{r}$.
+$\cachemath$
+\boldmath Bold math: $\cachemath$.\par}
+\begin{acknowledgments}Installation test only.\end{acknowledgments}
+\begin{thebibliography}{1}
+\bibitem{example} Example Author, Synthetic reference (2026).
+\end{thebibliography}
+\end{document}

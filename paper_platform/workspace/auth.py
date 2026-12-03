@@ -39,6 +39,10 @@ class AgentAuthentication(BaseAuthentication):
         from .agent_permissions import active_chain
         if not agent or not active_chain(agent):
             raise AuthenticationFailed('Invalid, expired or revoked agent credential')
+        now = timezone.now()
+        if not agent.last_seen or agent.last_seen < now - timedelta(seconds=15):
+            Agent.objects.filter(pk=agent.pk).update(last_seen=now)
+            agent.last_seen = now
         return agent.owner, agent
 
 

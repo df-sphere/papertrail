@@ -1,6 +1,7 @@
 import uuid
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Paper(models.Model):
@@ -8,6 +9,12 @@ class Paper(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     title = models.CharField(max_length=240)
     head = models.CharField(max_length=64)
+
+
+class PaperNumber(models.Model):
+    """Durable local identity; never delete when rebuilding indexes or removing papers."""
+    number = models.BigAutoField(primary_key=True)
+    paper_id = models.UUIDField(unique=True)
 
 
 class Membership(models.Model):
@@ -30,6 +37,15 @@ class Agent(models.Model):
     paper_ids = models.JSONField(default=list)
     permissions = models.JSONField(default=dict)
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT, related_name='children')
+    auto_reply_rooms = models.BooleanField(default=False)
+    auto_reply_comments = models.BooleanField(default=False)
+    last_seen = models.DateTimeField(null=True, default=None)
+
+
+class UserPresence(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
+    last_seen = models.DateTimeField()
+    last_active = models.DateTimeField()
 
 
 class LoginAttempt(models.Model):
@@ -48,6 +64,8 @@ class UserPreferences(models.Model):
     show_experiment_comments = models.BooleanField(null=True, default=None)
     show_resolved_paper_comments = models.BooleanField(null=True, default=None)
     show_resolved_experiment_comments = models.BooleanField(null=True, default=None)
+    hide_resolved_general_conversations = models.BooleanField(null=True, default=None)
+    pdf_zoom = models.PositiveSmallIntegerField(null=True, default=None)
 
 
 class RepositorySSHKey(models.Model):
@@ -240,6 +258,7 @@ class GeneralRoom(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4)
     paper_id = models.UUIDField(db_index=True)
     title = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default='')
     actor = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -258,6 +277,121 @@ class RoomThread(models.Model):
 
     class Meta:
         ordering = ['-created_at', 'id']
+
+
+class RoomThreadView(models.Model):
+    """One private display choice per participant/conversation, outside content history."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    thread = models.ForeignKey(RoomThread, on_delete=models.CASCADE, related_name='user_views')
+    expanded = models.BooleanField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'thread'], name='room_thread_view_unique')]
+
+
+class RoomMember(models.Model):
+    room = models.ForeignKey(GeneralRoom, on_delete=models.PROTECT, related_name='members')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    actor = models.JSONField(default=dict)
+    last_read_sequence = models.PositiveBigIntegerField(default=0)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['room', 'user'], name='room_member_unique')]
+
+
+class RoomAgent(models.Model):
+    room = models.ForeignKey(GeneralRoom, on_delete=models.CASCADE, related_name='agent_members')
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['room', 'agent'], name='room_agent_unique')]
+
+
+class AgentInboxRequest(models.Model):
+    """One addressed event; all execution paths compete for the same expiring claim."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    agent = models.ForeignKey(Agent, on_delete=models.PROTECT)
+    paper_id = models.UUIDField(db_index=True)
+    room = models.ForeignKey(GeneralRoom, null=True, on_delete=models.PROTECT)
+    message = models.ForeignKey('RoomMessage', null=True, on_delete=models.PROTECT)
+    source_id = models.CharField(max_length=80)
+    source = models.JSONField(default=dict)
+    status = models.CharField(max_length=24, default='queued')
+    claim = models.UUIDField(null=True)
+    claim_request = models.UUIDField(null=True)
+    lease_until = models.DateTimeField(null=True)
+    executor = models.CharField(max_length=80, default='', blank=True)
+    job = models.OneToOneField('ChatJob', null=True, on_delete=models.PROTECT, related_name='inbox_request')
+    result_hash = models.CharField(max_length=64, default='', blank=True)
+    response_id = models.CharField(max_length=80, default='', blank=True)
+    proposal = models.ForeignKey(StagingProposal, null=True, on_delete=models.PROTECT)
+    detail = models.CharField(max_length=1000, default='', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['agent', 'source_id'], name='agent_inbox_event_unique')]
+        ordering = ['created_at', 'id']
+
+
+class RoomMessage(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    room = models.ForeignKey(GeneralRoom, on_delete=models.PROTECT, related_name='messages')
+    sequence = models.PositiveBigIntegerField()
+    body = models.TextField(blank=True)
+    actor = models.JSONField()
+    reply_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(default=timezone.now)
+    legacy_thread = models.ForeignKey(RoomThread, null=True, blank=True, on_delete=models.PROTECT)
+    legacy_comment_id = models.CharField(max_length=36, blank=True, default='')
+
+    class Meta:
+        ordering = ['sequence']
+        constraints = [models.UniqueConstraint(fields=['room', 'sequence'], name='room_message_sequence_unique')]
+
+
+class RoomMention(models.Model):
+    message = models.ForeignKey(RoomMessage, on_delete=models.PROTECT, related_name='mentions')
+    recipient_id = models.CharField(max_length=80)
+    recipient = models.JSONField()
+    resolved = models.BooleanField(default=False)
+    revision = models.PositiveIntegerField(default=1)
+    resolved_by = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['message', 'recipient_id'], name='room_mention_unique')]
+        indexes = [models.Index(fields=['recipient_id', 'resolved'], name='room_mention_pending')]
+
+
+class RoomAttachment(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    room = models.ForeignKey(GeneralRoom, on_delete=models.PROTECT, related_name='attachments')
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    message = models.ForeignKey(RoomMessage, null=True, blank=True, on_delete=models.PROTECT, related_name='attachments')
+    name = models.CharField(max_length=120)
+    media_type = models.CharField(max_length=80)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveIntegerField()
+    content = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class RoomAccessRequest(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    room = models.ForeignKey(GeneralRoom, on_delete=models.PROTECT, related_name='access_requests')
+    requester = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    note = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=16, default='pending')
+    revision = models.PositiveIntegerField(default=1)
+    actor = models.JSONField()
+    decided_by = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['room', 'requester'], condition=models.Q(status='pending'), name='room_request_pending_unique')]
 
 
 class CollaborationEvent(models.Model):
@@ -345,6 +479,7 @@ class ChatConversation(models.Model):
     paused = models.BooleanField(default=False)
     client_state = models.JSONField(default=dict)
     creation_hash = models.CharField(max_length=64)
+    inbox_scope = models.CharField(max_length=120, default='', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

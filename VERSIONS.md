@@ -1,5 +1,118 @@
 # Application versions
 
+0.25.2 frontend patch — 2026-12-03, live on gnr-1:8766. Chat Members has one
+Remove member action, searchable allowed people/agents with no default selection,
+and a separate named confirmation. Cancel focus, keyboard dismissal, stale selection
+invalidation, duplicate-submit protection and last-person guard. Self-leave uses the
+same flow. Paper/account controls unchanged.4 new unit cases,22 frontend test files,
+1 backend regression,13 browser workflows and exact live asset checks pass. Backend/
+API0.25.0; no restart/migration/live data changes/model calls/source commit.
+
+0.25.1 frontend patch — 2026-12-03, live on gnr-1:8766. Room/Agent chat follows
+new messages when already at the bottom; typing/sending while reading older messages
+retains the visible position. Room sends retain loaded history; separate historical
+windows remain intact until Jump to latest.5 new unit cases,21 frontend test files,
+8 browser workflows and exact live asset checks pass. Frontend-only activation;
+backend/API0.25.0 unchanged, no restart/migration/model calls/source commit.
+
+0.25.0 — 2026-12-02, live on gnr-1:8766; final root/alice checks passed.
+Chat username labels, expiring human/agent presence, explicit removable room agents,
+human removal/leave, per-agent automatic reply preferences (off by default), shared
+worker/MCP inbox with expiring claims and isolated request sessions. Original request
+shows progress and review links; existing publication permissions remain enforced.
+MCP17tools/12guides/118APIoperations.15 inbox lifecycle/concurrency tests,41 connector/
+worker checks,20 frontend test files and12 browser workflows pass. Migration0024
+preserved42 old tables and71 retained files; backup accounts-pre-agent-inbox-
+20261203T040035Z.sqlite3. No model calls, worker restart or source commit. Detached
+completion result: paper_platform/test-results/agent-inbox-finish.status.
+
+0.24.1 frontend patch — 2026-12-02, live on gnr-1:8766. Remove Tasks in this commit
+from History; retain saved task snapshots, history exports and Pending discussion
+links.4 backend tests,5 isolated browser checks and live root/Alice checks pass;
+exports/preferences unchanged, no JavaScript errors. Frontend assets activated
+without restart or migration; backend/API remain0.24.0. No source commit.
+
+0.24.0 — 2026-12-02, live on gnr-1:8766. General becomes Chat: required room
+descriptions, explicit member-only streams/files, inline replies, multi-recipient
+mentions, unread state and paper-visible access requests/Pending. Private Agent chat
+stays separate. Migrations0022/23 preserve legacy history/current access; new paper
+members require explicit room invitations. Root has no private-room override.
+MCP16tools/11guides/111APIoperations; old thread writes410.81backend,49connector/worker/
+launcher,20UI test files and18browser workflows pass; live root/Alice checks preserve
+heads/preferences. Rehearsed37oldtables/8messages/4rooms. Backup accounts-pre-room-chat-
+20261203T013346Z.sqlite3;71files/business DB values preserved. No source commit.
+
+0.23.1 compiler support — 2026-12-02. Cache REVTeX4.2 APS/PRB and all exercised
+math-font sizes through trusted installation fixture. Full install warms article
+and REVTeX; user builds remain offline/isolated. Named nonlocal-exchange draft
+revision2 compiles to6 pages/102165 bytes, verified through live staging preview;
+source/status/head unchanged.25 editing/compiler cases pass across targeted runs.
+No source commit, publication, migration or restart. Website/API/UI remain0.23.0.
+
+0.23.0 — 2026-12-02, live on gnr-1:8766. Authenticated website /mcp Streamable HTTP
+using official SDK2.3.0 and Uvicorn/ASGI.16 tools,11 guides and complete searchable
+94-operation API contract. Normal API permissions/review checks via isolated caller
+contexts; no local adapter required for compatible Bearer-header MCP clients.
+Account endpoint/copy control; stdio remains optional. Private chat/editor and
+human-only decisions protected; no OAuth/model runner added.99 distinct backend
+cases across targeted runs,58 connector/worker/launcher checks,20 frontend test
+files and10 isolated ASGI browser workflows pass. Both SDK negotiation modes and
+live root/Alice read-only checks pass. No migration; business DB/57 files preserved
+with backup accounts-pre-remote-mcp-20261202T172241Z.sqlite3. No source commit.
+
+0.22.12 connector — 2026-12-02. Copyable papertrail_mcp_client with28 pinned wheels,
+hashed offline installer, README and launch wrapper. Delivered/tested target Linux
+x86_64/CPython3.13/glibc>=2.34; other destination details still unspecified. CLI
+--help/version, --url/--token-file and read-only --check; normal stdio/environment
+behavior preserved.25 unit/protocol/packaging checks and copied-folder offline
+install/15-tool discovery pass. No secrets included; no live changes or commit.
+Website remains0.22.11; this is a connector/distribution update only.
+
+0.22.11 — 2026-12-02, live on gnr-1:8766. Root account removal deactivates login,
+revokes agents/access and cancels outstanding website requests; paper-only removal
+keeps other access. Confirmations, protected root/last owner, preserved authored
+history and immediate menu/recipient refresh. Saved profile isolated from new-user
+fields. Human/agent reviewer/editor/branch/downgrade checks verified.28 backend,
+84 frontend units,10 browser workflows, worker404 cancellation unit and build/schema
+checks pass. No migration; backup/business DB preservation and57 retained files
+verified. Live root/Alice profiles, controls and assets pass with unchanged members,
+heads and preferences. Existing workers load404 cancellation handling on their next
+restart. No real account/access changes, model calls or source commit.
+
+0.22.10 — 2026-12-02, live on gnr-1:8766. Root collaborator dropdown refreshes
+and selects newly created users; current paper member/role list and recipients
+update immediately. Adjacent success/error/pending feedback and retry controls;
+owner protection and duplicate-submit guards. Minimal root/delegated-collaborator
+user-directory GET, existing write policy retained.15 backend,84 units,7 browser
+workflows and build/schema/live checks pass. No migration; DB and57 paper files
+retained (ordinary activity timestamps excepted). No source commit or real grants.
+
+0.22.9 — 2026-12-01, live on gnr-1:8766. Shared account PDF zoom25–300% with
+editable percentage and +/- controls across paper/editor/drafts/reviews/comparisons.
+Stable service-local paper numbers and safe paper_N_short-title.pdf downloads;
+metadata-only migration0021 preserves old snapshots. Private tooltip and root-only
+repository/SSH-key setup explained.84 frontend units,37 backend checks,27 browser
+workflows and build/schema/migration/live Alice/root checks pass. Backup and prior
+index retained. Post-start audit differences were normal Git/worker activity times;
+later browser preference/discussion writes retained. No source commit/model calls.
+
+0.22.8 navigation follow-up — 2026-12-01. Room request badges open a compact,
+scrollable chooser grouped by conversation, with each addressed comment selectable.
+Selection expands the chosen conversation and scrolls/highlights the exact comment;
+other rooms remain available. Explicit Requests for me remains separate. Includes
+older conversations, cancellation, local error/retry and empty states.80 unit cases,
+11 browser workflows and build pass. Static-only activation; no migration/restart.
+No source commit. Shared PDF zoom and paper naming/admin questions remain pending.
+
+0.22.8 — 2026-12-01, live on gnr-1:8766. General hide-resolved preference and
+per-user/per-conversation expansion saved in DB. Room request badges/filter and
+exact-comment navigation include owned agents; Pending labels/filter distinguish
+explicit tags from General. Counts deduplicate conversations and filters precede
+pagination; stable aggregate room ordering. Migration0020 preserves all prior DB
+values and57 paper files.30 backend,79 frontend units,17 browser workflows and
+build/schema/migration/live checks pass. Initial live login lock resolved on retry;
+login concurrency remains a separate follow-up. Source baselinefb36b5b; no commit.
+
 0.22.7 source milestone — 2026-12-01, requested by the user.
 Title: Improve editor navigation and highlight search matches. Parent8f6d5e1.
 Includes completed0.22.7, tests and documentation. User files/credentials excluded.

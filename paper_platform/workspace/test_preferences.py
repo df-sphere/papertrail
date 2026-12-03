@@ -38,7 +38,7 @@ class PreferenceTests(RuntimeMixin, TestCase):
 
     def test_all_preferences_survive_new_session_without_changing_workspace(self):
         before = self.archive.export()
-        choices = {key: not default for key, (_, default) in FIELDS.items()}
+        choices = {key: 137 if key == 'pdfZoom' else not default for key, (_, default) in FIELDS.items()}
         response = self.client.patch(self.url_preferences, choices, format='json')
         self.assertEqual(response.status_code, 200, response.content)
         another_browser = APIClient()
@@ -103,3 +103,18 @@ class PreferenceTests(RuntimeMixin, TestCase):
         csrf = browser.get('/api/session/').json()['csrf']
         response = browser.patch(self.url_preferences, {'darkMode': True}, format='json', HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(response.status_code, 200)
+
+    def test_zoom_validation_is_atomic_and_independent_of_other_preferences(self):
+        before = self.archive.export()
+        for bad in (True, False, 0, 24, 301, 100.5, '125', None):
+            response = self.client.patch(self.url_preferences, {'pdfZoom': bad, 'darkMode': True}, format='json')
+            self.assertEqual(response.status_code, 400, response.content)
+        self.assertFalse(UserPreferences.objects.exists())
+        for zoom in (25, 137, 300):
+            response = self.client.patch(self.url_preferences, {'pdfZoom': zoom}, format='json')
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()['pdfZoom'], zoom)
+        self.client.patch(self.url_preferences, {'darkMode': True}, format='json')
+        self.assertEqual(self.client.get(self.url_preferences).json()['pdfZoom'], 300)
+        self.assertEqual(self.reviewer.get(self.url_preferences).json()['pdfZoom'], 100)
+        self.assertEqual(self.archive.export(), before)

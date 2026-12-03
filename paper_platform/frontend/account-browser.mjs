@@ -60,7 +60,16 @@ try {
   const base = `http://127.0.0.1:${port}`;
   server = spawn(
     python,
-    ["manage.py", "runserver", `127.0.0.1:${port}`, "--noreload"],
+    [
+      "-m",
+      "uvicorn",
+      "config.asgi:application",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(port),
+      "--no-access-log",
+    ],
     { cwd: app, env, stdio: ["ignore", "pipe", "pipe"] },
   );
   server.stdout.on("data", (d) => (log += d));
@@ -75,6 +84,7 @@ try {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1050 },
+    permissions: ["clipboard-read", "clipboard-write"],
   });
   async function api(path, method = "GET", body, status = 200, token = "") {
     const csrf = (
@@ -127,8 +137,32 @@ try {
     "users create owned non-expiring tokens with working scope and recipient visibility",
     async () => {
       await openAccount();
-      await account.getByText("Standard user", {exact:true}).waitFor();
-      assert.equal(await account.getByRole("heading", {name:"Add a collaborator",exact:true}).count(),0);
+      await account.getByText("Standard user", { exact: true }).waitFor();
+      const connection = account.getByRole("region", {
+        name: "Remote MCP connection",
+      });
+      assert.equal(
+        await connection
+          .getByLabel("MCP endpoint", { exact: true })
+          .inputValue(),
+        base + "/mcp",
+      );
+      await connection.getByRole("button", { name: "Copy MCP URL" }).click();
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        base + "/mcp",
+      );
+      assert.equal((await api("schema/?mcp=1")).url, base + "/mcp");
+      assert.equal(
+        (await context.request.post(base + "/mcp", { data: {} })).status(),
+        401,
+      );
+      assert.equal(
+        await account
+          .getByRole("heading", { name: "Add a collaborator", exact: true })
+          .count(),
+        0,
+      );
       assert.equal(
         await account
           .getByRole("heading", { name: "Users", exact: true })
@@ -263,10 +297,47 @@ try {
         .getByRole("button", { name: "Sign out", exact: true })
         .click();
       await login("root", fixture.root);
+      await page.locator("#paper-switch").selectOption(pid);
       await openAccount();
-      await account.getByText("Root administrator", {exact:true}).waitFor();
-      await account.getByRole("heading", {name:"Add a collaborator",exact:true}).waitFor();
-      const users = account.locator(".user-management");
+      await account.getByText("Root administrator", { exact: true }).waitFor();
+      await account
+        .getByRole("heading", { name: "Add a collaborator", exact: true })
+        .waitFor();
+      const users = account.getByRole("region", { name: "Users", exact: true });
+      const originalProfile = (await api("session/")).user;
+      assert.equal(
+        await account.getByLabel("Display name", { exact: true }).inputValue(),
+        originalProfile.name,
+      );
+      const collaborators = account.getByRole("region", {
+        name: "Add a collaborator",
+        exact: true,
+      });
+      const memberList = collaborators.getByRole("list", {
+        name: "Users on this paper",
+        exact: true,
+      });
+      await until(
+        async () =>
+          !(await collaborators
+            .getByLabel("User to add", { exact: true })
+            .isDisabled()),
+      );
+      const directory = await api("users/");
+      assert.equal(
+        (await collaborators
+          .locator("select option[value]:not([value=''])")
+          .count()) - 2,
+        directory.length,
+      );
+      assert.ok(
+        await collaborators.locator('option[value="root"]').isDisabled(),
+      );
+      const originalMembers = await memberList.getByRole("listitem").count();
+      const originalHeads = (await api(`papers/${pid}/branches/`)).map((b) => [
+        b.name,
+        b.head,
+      ]);
       await users.getByLabel("New username", { exact: true }).fill("alice");
       await users
         .getByLabel("Initial password", { exact: true })
@@ -289,21 +360,107 @@ try {
         .filter({ hasText: "Created new-researcher" })
         .waitFor();
       assert.equal(
+        await account.getByLabel("Display name", { exact: true }).inputValue(),
+        originalProfile.name,
+      );
+      assert.deepEqual((await api("session/")).user, originalProfile);
+      assert.equal(
         await users
           .getByLabel("Initial password", { exact: true })
           .inputValue(),
         "",
       );
-      await account
-        .getByLabel("Existing account username", { exact: true })
-        .fill("new-researcher");
-      await account
+      await until(
+        async () =>
+          (await account
+            .getByLabel("User to add", { exact: true })
+            .inputValue()) === "new-researcher",
+      );
+      assert.equal(
+        await memberList.getByRole("listitem").count(),
+        originalMembers,
+      );
+      const memberRoute = `**/api/papers/${pid}/members/`;
+      await page.route(memberRoute, (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({
+              status: 400,
+              contentType: "application/json",
+              body: JSON.stringify({
+                detail: "Cannot grant this access right now.",
+              }),
+            })
+          : route.continue(),
+      );
+      await collaborators
         .getByRole("button", { name: "Add to paper", exact: true })
         .click();
+      await collaborators
+        .getByRole("alert")
+        .filter({ hasText: "Cannot grant this access right now." })
+        .waitFor();
+      assert.equal(
+        await memberList.getByRole("listitem").count(),
+        originalMembers,
+      );
+      assert.equal(
+        await collaborators
+          .getByLabel("User to add", { exact: true })
+          .inputValue(),
+        "new-researcher",
+      );
+      await page.unroute(memberRoute);
+      let writes = 0,
+        release;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      await page.route(memberRoute, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        writes++;
+        await gate;
+        await route.continue();
+      });
+      await collaborators
+        .getByRole("button", { name: "Add to paper", exact: true })
+        .click();
+      await until(async () => writes === 1);
+      assert.ok(
+        await collaborators
+          .getByRole("button", { name: "Saving access…", exact: true })
+          .isDisabled(),
+      );
+      await collaborators.locator("form").dispatchEvent("submit");
+      assert.equal(writes, 1);
+      release();
       await account
         .getByRole("status")
-        .filter({ hasText: "Collaborator updated" })
+        .filter({ hasText: "new-researcher added with editor access" })
         .waitFor();
+      await page.unroute(memberRoute);
+      assert.equal(writes, 1);
+      assert.equal(
+        await memberList.getByRole("listitem").count(),
+        originalMembers + 1,
+      );
+      await memberList
+        .getByRole("listitem")
+        .filter({ hasText: "@new-researcher" })
+        .getByText("editor", { exact: true })
+        .waitFor();
+      assert.deepEqual(
+        (await api(`papers/${pid}/branches/`)).map((b) => [b.name, b.head]),
+        originalHeads,
+      );
+      await collaborators.scrollIntoViewIfNeeded();
+      const feedback = await collaborators.getByRole("status").boundingBox();
+      assert.ok(
+        feedback && feedback.y >= 0 && feedback.y + feedback.height <= 1050,
+        "save feedback remains in view beside the form",
+      );
+      await collaborators.screenshot({
+        path: resolve(output, "collaborators-added.png"),
+      });
       await account.getByLabel("Theme", { exact: true }).selectOption("dark");
       await until(async () => (await api("account/preferences/")).darkMode);
       await page.setViewportSize({ width: 390, height: 844 });
@@ -316,6 +473,117 @@ try {
         fullPage: true,
       });
       await page.setViewportSize({ width: 1440, height: 1050 });
+    },
+  );
+  await check(
+    "collaborator roles, directory retries and membership lists refresh without page reload",
+    async () => {
+      const collaborators = account.getByRole("region", {
+        name: "Add a collaborator",
+        exact: true,
+      });
+      const members = collaborators.getByRole("list", {
+        name: "Users on this paper",
+        exact: true,
+      });
+      await collaborators
+        .getByLabel("User to add", { exact: true })
+        .selectOption("new-researcher");
+      assert.ok(
+        await collaborators
+          .getByRole("button", { name: "Update role", exact: true })
+          .isDisabled(),
+      );
+      await collaborators
+        .getByLabel("Collaborator role", { exact: true })
+        .selectOption("reviewer");
+      await collaborators
+        .getByRole("button", { name: "Update role", exact: true })
+        .click();
+      await collaborators
+        .getByRole("status")
+        .filter({ hasText: "new-researcher now has reviewer access" })
+        .waitFor();
+      await members
+        .getByRole("listitem")
+        .filter({ hasText: "@new-researcher" })
+        .getByText("reviewer", { exact: true })
+        .waitFor();
+      await page.route("**/api/users/", (route) =>
+        route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({
+            detail: "Directory temporarily unavailable.",
+          }),
+        }),
+      );
+      await collaborators
+        .getByRole("button", { name: "Refresh users", exact: true })
+        .click();
+      await collaborators
+        .getByRole("alert")
+        .filter({ hasText: "Directory temporarily unavailable" })
+        .waitFor();
+      assert.ok(
+        await collaborators
+          .getByLabel("User to add", { exact: true })
+          .isDisabled(),
+      );
+      await page.unroute("**/api/users/");
+      await collaborators
+        .getByRole("button", { name: "Refresh users", exact: true })
+        .click();
+      await until(
+        async () =>
+          !(await collaborators
+            .getByLabel("User to add", { exact: true })
+            .isDisabled()),
+      );
+      assert.equal(await collaborators.getByRole("alert").count(), 0);
+      await collaborators
+        .getByLabel("Collaborator role", { exact: true })
+        .selectOption("editor");
+      await collaborators
+        .getByRole("button", { name: "Update role", exact: true })
+        .click();
+      await collaborators
+        .getByRole("status")
+        .filter({ hasText: "new-researcher now has editor access" })
+        .waitFor();
+      await account.getByRole("button", { name: "Close", exact: true }).click();
+      await api(
+        `papers/${pid}/rooms/`,
+        "POST",
+        {
+          title: "Collaborator recipient check",
+          description: "Check collaborator invitations",
+        },
+        201,
+      );
+      await page
+        .locator(".sidebar nav")
+        .getByRole("button", { name: /^Chat(?:\s|$)/ })
+        .click();
+      await page
+        .locator(".chat-room-entry")
+        .filter({ hasText: "Collaborator recipient check" })
+        .click();
+      await page.getByRole("button", { name: /^Members \(/ }).click();
+      const recipient = page.getByLabel("Add a collaborator", { exact: true });
+      await recipient.waitFor();
+      await until(async () =>
+        (await recipient.locator("option").allTextContents()).some((text) =>
+          text.includes("new-researcher"),
+        ),
+      );
+      await openAccount();
+      await account
+        .getByRole("list", { name: "Users on this paper", exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: "@new-researcher" })
+        .getByText("editor", { exact: true })
+        .waitFor();
     },
   );
   await check(
@@ -539,6 +807,258 @@ try {
         .getByRole("button", { name: "Sign out", exact: true })
         .click();
       await login("new-researcher", replacement);
+    },
+  );
+  await check(
+    "reviewer role hides content controls and preserves reading and discussion",
+    async () => {
+      await openAccount();
+      await account
+        .getByRole("button", { name: "Sign out", exact: true })
+        .click();
+      await login("root", fixture.root);
+      await page.locator("#paper-switch").selectOption(pid);
+      await openAccount();
+      const collaborators = account.getByRole("region", {
+        name: "Add a collaborator",
+        exact: true,
+      });
+      await until(
+        async () =>
+          !(await collaborators
+            .getByLabel("User to add", { exact: true })
+            .isDisabled()),
+      );
+      await collaborators
+        .getByLabel("User to add", { exact: true })
+        .selectOption("new-researcher");
+      await collaborators
+        .getByLabel("Collaborator role", { exact: true })
+        .selectOption("reviewer");
+      await collaborators
+        .getByRole("button", { name: "Update role", exact: true })
+        .click();
+      await collaborators
+        .getByRole("status")
+        .filter({ hasText: "now has reviewer" })
+        .waitFor();
+      await account
+        .getByRole("button", { name: "Sign out", exact: true })
+        .click();
+      await login("new-researcher", "changed-user-password-753");
+      await page
+        .getByLabel("Workspace branch", { exact: true })
+        .selectOption("draft/checkout");
+      await page
+        .getByRole("heading", { name: "Later title", exact: true })
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Edit paper", exact: true })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await page
+          .getByRole("button", { name: "Edit details", exact: true })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await page
+          .getByRole("button", { name: "New branch", exact: true })
+          .count(),
+        0,
+      );
+      await page
+        .getByRole("button", { name: "Experiments", exact: true })
+        .click();
+      await page
+        .getByRole("heading", { name: "Later experiment", exact: true })
+        .waitFor();
+      assert.equal(
+        await page
+          .getByRole("button", { name: "New experiment", exact: true })
+          .count(),
+        0,
+      );
+      await page.getByRole("button", { name: "Chat", exact: true }).click();
+      await page
+        .getByRole("button", { name: "New room", exact: true })
+        .waitFor();
+      await openAccount();
+      await account
+        .getByRole("button", { name: "Sign out", exact: true })
+        .click();
+      await login("root", fixture.root);
+      await page.locator("#paper-switch").selectOption(pid);
+      await openAccount();
+    },
+  );
+  await check(
+    "paper access removal confirms scope, handles failure, updates members and retains account",
+    async () => {
+      const collaborators = account.getByRole("region", {
+        name: "Add a collaborator",
+        exact: true,
+      });
+      const members = collaborators.getByRole("list", {
+        name: "Users on this paper",
+        exact: true,
+      });
+      const target = members
+        .getByRole("listitem")
+        .filter({ hasText: "@new-researcher" });
+      const remove = target.getByRole("button", {
+        name: "Remove from paper new-researcher",
+        exact: true,
+      });
+      await until(async () => !(await remove.isDisabled()));
+      const before = (await api(`papers/${pid}/branches/`)).map((b) => [
+        b.name,
+        b.head,
+      ]);
+      await remove.click();
+      const confirmation = collaborators.getByRole("group", {
+        name: "Remove new-researcher from paper",
+        exact: true,
+      });
+      await confirmation
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      assert.equal(await target.count(), 1);
+      await remove.click();
+      const routePattern = `**/api/papers/${pid}/members/remove/`;
+      await page.route(routePattern, (route) =>
+        route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ detail: "Removal temporarily unavailable." }),
+        }),
+      );
+      await confirmation
+        .getByRole("button", { name: "Confirm remove from paper", exact: true })
+        .click();
+      await collaborators
+        .getByRole("alert")
+        .filter({ hasText: "Removal temporarily unavailable." })
+        .waitFor();
+      assert.equal(await target.count(), 1);
+      await page.unroute(routePattern);
+      await confirmation
+        .getByRole("button", { name: "Confirm remove from paper", exact: true })
+        .click();
+      await collaborators
+        .getByRole("status")
+        .filter({ hasText: "no longer has access" })
+        .waitFor();
+      assert.equal(await target.count(), 0);
+      assert.ok(
+        (await api("users/")).some((u) => u.username === "new-researcher"),
+      );
+      assert.ok(
+        !(await api(`papers/${pid}/participants/`)).some(
+          (u) => u.username === "new-researcher",
+        ),
+      );
+      assert.deepEqual(
+        (await api(`papers/${pid}/branches/`)).map((b) => [b.name, b.head]),
+        before,
+      );
+      await collaborators
+        .getByLabel("User to add", { exact: true })
+        .selectOption("new-researcher");
+      await collaborators
+        .getByLabel("Collaborator role", { exact: true })
+        .selectOption("reviewer");
+      await collaborators
+        .getByRole("button", { name: "Add to paper", exact: true })
+        .click();
+      await collaborators
+        .getByRole("status")
+        .filter({ hasText: "added with reviewer" })
+        .waitFor();
+    },
+  );
+  await check(
+    "site user removal protects root and refreshes paper menu, selector and saved profile",
+    async () => {
+      const users = account.getByRole("region", {
+        name: "Active users",
+        exact: true,
+      });
+      const rootRow = users.getByRole("listitem").filter({ hasText: "@root" });
+      assert.equal(await rootRow.getByRole("button").count(), 0);
+      const beforeProfile = (await api("session/")).user;
+      const target = users
+        .getByRole("listitem")
+        .filter({ hasText: "@new-researcher" });
+      await target
+        .getByRole("button", {
+          name: "Remove user new-researcher",
+          exact: true,
+        })
+        .click();
+      const confirm = users.getByRole("group", {
+        name: "Remove user new-researcher",
+        exact: true,
+      });
+      await confirm
+        .getByRole("button", { name: "Cancel", exact: true })
+        .click();
+      assert.equal(await target.count(), 1);
+      await target
+        .getByRole("button", {
+          name: "Remove user new-researcher",
+          exact: true,
+        })
+        .click();
+      await confirm
+        .getByRole("button", { name: "Confirm remove user", exact: true })
+        .click();
+      await users
+        .getByRole("status")
+        .filter({ hasText: "new-researcher removed" })
+        .waitFor();
+      await until(
+        async () =>
+          (await account
+            .getByRole("list", { name: "Users on this paper", exact: true })
+            .getByRole("listitem")
+            .filter({ hasText: "@new-researcher" })
+            .count()) === 0,
+      );
+      assert.equal(await target.count(), 0);
+      assert.equal(
+        await account
+          .getByLabel("User to add", { exact: true })
+          .locator('option[value="new-researcher"]')
+          .count(),
+        0,
+      );
+      assert.equal(
+        await account.getByLabel("Display name", { exact: true }).inputValue(),
+        beforeProfile.name,
+      );
+      assert.deepEqual((await api("session/")).user, beforeProfile);
+      const inactive = await context.request.post(base + "/api/login/", {
+        data: {
+          username: "new-researcher",
+          password: "changed-user-password-753",
+        },
+        headers: { "X-CSRFToken": (await api("session/")).csrf },
+      });
+      assert.equal(inactive.status(), 401);
+      await page.setViewportSize({ width: 390, height: 844 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, "account-removal-mobile.png"),
+        fullPage: true,
+      });
     },
   );
   assert.deepEqual(errors, []);

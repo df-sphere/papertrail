@@ -4,6 +4,8 @@
 /.agents/
 /.codex/
 /.aws/
+# Generated scp distribution; rebuild from paper_platform/build_mcp_client.py.
+/papertrail_mcp_client/
 .env
 .env.*
 !.env.example

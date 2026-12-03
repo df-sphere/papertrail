@@ -210,9 +210,12 @@ def staging_artifact_view(request, paper_id, proposal_id, digest):
         raise NotFound('File is not part of this proposal revision.')
     from .conflicts import file_name
     from .evidence import FIGURE_TYPES
+    from .paper_identity import manuscript_filename
+    named_state = state if digest in state['artifacts'] else combined
+    name = file_name(named_state, digest) if artifact.get('kind') == 'experiment-file' else manuscript_filename(paper_id, named_state, artifact, request.query_params.get("name"))
     response = HttpResponse(archive.artifact(digest, artifact['size']), content_type=artifact['media_type'])
     response['Content-Disposition'] = content_disposition_header(artifact['media_type'] not in FIGURE_TYPES or request.query_params.get('download') == '1',
-                                                               file_name(state if digest in state['artifacts'] else combined, digest))
+                                                               name)
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response

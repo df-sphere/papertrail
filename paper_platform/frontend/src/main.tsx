@@ -38,11 +38,19 @@ import "./style.css";
 import "./theme.css";
 import { AnchorComment, AnchorNote } from "./AnchorComment";
 import { Pdf } from "./PdfViewer";
+import { ZoomControl } from "./ZoomControl";
+import { paperPdfName } from "./paperFile";
 import type { Anchor, AnchorInput, Placement } from "./anchors";
 import { commentPageGroup } from "./paperReading";
 import { Pending, type PendingItem } from "./Pending";
 import { General, type RoomDestination } from "./General";
 import { Chat } from "./Chat";
+import {
+  PresencePulse,
+  AgentRequests,
+  AgentReplyPreferences,
+  type AgentRequest,
+} from "./AgentActivity";
 import { getChatDraft } from "./chatState";
 import { MergePanel, HistoryGraph, type Branch, type Proposal } from "./Review";
 import { PaperEditor, type Source } from "./Editor";
@@ -52,7 +60,8 @@ import { ConflictInbox } from "./ConflictInbox";
 import { StagingTools } from "./Staging";
 import { AgentPermissions } from "./AgentPermissions";
 import { AgentApprovals } from "./AgentApprovals";
-import { CreateUserForm } from "./Users";
+import { CreateUserForm, UserAccounts } from "./Users";
+import { Collaborators } from "./Collaborators";
 import {
   conflictLocation,
   readConflictLink,
@@ -103,6 +112,7 @@ type Thread = {
     recipient?: Recipient;
     created_at: string;
     commit_id?: string;
+    agent_requests?: AgentRequest[];
   }[];
 };
 type DiscussionData = {
@@ -141,6 +151,8 @@ type Commit = {
 };
 type Paper = {
   id: string;
+  number: number;
+  download_name: string;
   title: string;
   role: string;
   synthetic: boolean;
@@ -149,7 +161,7 @@ type Paper = {
   ssh_key_id?: string | null;
 };
 type Session = {
-  user: null | { username: string; label: string; root: boolean };
+  user: null | { username: string; name: string; label: string; root: boolean };
   csrf: string;
   local_preview: boolean;
   demo_login?: { username: string; password: string } | null;
@@ -506,6 +518,10 @@ function Discussion({
                             <time>{when(c.created_at)}</time>
                           </div>
                           <p>{c.body}</p>
+                          <AgentRequests
+                            items={c.agent_requests}
+                            request={api}
+                          />
                         </div>
                       ))}
                       {!readonly && (
@@ -787,6 +803,11 @@ function App() {
       : loadedRecord.id === loadedRecord.current_head)
       ? loadedRecord
       : null;
+  const currentPaper = papers.find((paper) => paper.id === paperId);
+  const pdfDownloadName = paperPdfName(
+    currentPaper?.number,
+    record?.state.title || currentPaper?.title || "",
+  );
   const [paperNavigation, setPaperNavigation] = useState<
     | (PdfNavigation & { paperId: string; branch: string; commit: string })
     | undefined
@@ -1208,14 +1229,13 @@ function App() {
           b.comments[0]?.created_at || "",
         ),
       ),
-    tasks = Object.values(state?.tasks || {}),
     experiments = Object.values(state?.experiments || {})
       .filter((e) => !e.deleted)
       .sort(
         (a, b) => (a.number || 0) - (b.number || 0) || a.id.localeCompare(b.id),
       ),
     pending = pendingCount;
-  const paperWide = currentTab === "Pending" || currentTab === "General";
+  const paperWide = currentTab === "Pending" || currentTab === "Chat";
   const focused =
     focusedDiscussion?.paper === paperId && focusedDiscussion.branch === branch
       ? focusedDiscussion
@@ -1287,10 +1307,12 @@ function App() {
     if (item.source === "room" && item.room_id) {
       setRoomDestination({
         roomId: item.room_id,
+        commentId: item.comment_id,
+        messageId: item.message_id,
         threadId: item.thread_id,
         request: Date.now(),
       });
-      setTab("General");
+      setTab("Chat");
       return;
     }
     if (!item.target || !item.branch || !item.thread_id) return;
@@ -1600,6 +1622,7 @@ function App() {
     );
   return (
     <div className="app">
+      <PresencePulse request={api} />
       <aside className="sidebar">
         <button
           className="brand brand-home"
@@ -1623,7 +1646,7 @@ function App() {
           </option>
           {papers.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.title}
+              #{p.number} · {p.title}
             </option>
           ))}
         </select>
@@ -1637,7 +1660,7 @@ function App() {
             [BookOpen, "Paper"],
             [FlaskConical, "Experiments"],
             [ListTodo, "Pending"],
-            [MessageSquare, "General"],
+            [MessageSquare, "Chat"],
             [History, "History"],
           ].map(([Icon, label]) => {
             const I = Icon as typeof BookOpen;
@@ -1703,9 +1726,9 @@ function App() {
           aria-label="Account & agents · Preferences"
           onClick={() => setModal("Account & agents")}
         >
-          <span className="avatar">{session.user.label[0]}</span>
+          <span className="avatar">{session.user.username[0]}</span>
           <div>
-            <strong>{session.user.label}</strong>
+            <strong>{session.user.username}</strong>
             <small>Account & agents · Preferences</small>
           </div>
           <Settings size={17} />
@@ -1747,6 +1770,12 @@ function App() {
                   darkMode={darkMode}
                   originalColors={originalPaperColors}
                   setOriginalColors={setOriginalPaperColors}
+                  downloadName={pdfDownloadName}
+                  zoomPercent={preferences.values.pdfZoom}
+                  setZoomPercent={(value) =>
+                    void preferences.update("pdfZoom", value)
+                  }
+                  preferenceError={preferences.error}
                   preferenceSaving={preferences.saving}
                 />
               )}
@@ -1781,7 +1810,12 @@ function App() {
                 !!reviewDestination
               }
             />
-            <span className="private-badge">Private</span>
+            <span
+              className="private-badge"
+              title="This workspace requires sign-in and paper membership. This label does not indicate Git repository visibility."
+            >
+              Private
+            </span>
             {session.local_preview && (
               <span className="preview-badge">Local preview</span>
             )}
@@ -1934,6 +1968,12 @@ function App() {
                 darkMode={darkMode}
                 originalColors={originalPaperColors}
                 setOriginalColors={setOriginalPaperColors}
+                downloadName={pdfDownloadName}
+                zoomPercent={preferences.values.pdfZoom}
+                setZoomPercent={(value) =>
+                  void preferences.update("pdfZoom", value)
+                }
+                preferenceError={preferences.error}
                 preferenceSaving={preferences.saving}
               />
             )}
@@ -2051,9 +2091,15 @@ function App() {
                 <section className="document">
                   <div className="section-heading">
                     <div>
-                      <h2>Manuscript</h2>
+                      <h2>
+                        {currentPaper?.number
+                          ? `Paper #${currentPaper.number}`
+                          : "Paper"}
+                      </h2>
                       <small>
-                        {state.manuscript?.name || "No manuscript attached"}
+                        {state.manuscript
+                          ? pdfDownloadName
+                          : "No manuscript attached"}
                       </small>
                       {commentVisibilityControl("showPaperComments")}
                     </div>
@@ -2097,6 +2143,12 @@ function App() {
                       darkMode={darkMode}
                       originalColors={originalPaperColors}
                       setOriginalColors={setOriginalPaperColors}
+                      downloadName={pdfDownloadName}
+                      zoomPercent={preferences.values.pdfZoom}
+                      setZoomPercent={(value) =>
+                        void preferences.update("pdfZoom", value)
+                      }
+                      preferenceError={preferences.error}
                       preferenceSaving={preferences.saving}
                       annotations={{
                         context: anchorView,
@@ -2377,13 +2429,25 @@ function App() {
                   discussion(focused.target)}
               </>
             )}
-            {currentTab === "General" && (
+            {currentTab === "Chat" && (
               <General
                 key={paperId + session.user.username}
                 paperId={paperId}
                 request={api}
                 participants={participants}
+                username={session.user.username}
                 destination={roomDestination}
+                hideResolved={
+                  preferences.values.hideResolvedGeneralConversations
+                }
+                setHideResolved={(value) =>
+                  void preferences.update(
+                    "hideResolvedGeneralConversations",
+                    value,
+                  )
+                }
+                preferenceSaving={preferences.saving}
+                preferenceError={preferences.error}
                 changed={() => setPendingRefresh((v) => v + 1)}
               />
             )}
@@ -2401,34 +2465,6 @@ function App() {
                   </a>
                 </div>
                 {mergePanel}
-                {!!tasks.length && (
-                  <details className="card">
-                    <summary>Tasks in this commit ({tasks.length})</summary>
-                    <p>
-                      Retained branch history. New personal reminders are in
-                      Pending.
-                    </p>
-                    {tasks.map((task) => (
-                      <article className="task" key={task.id}>
-                        <h3>{task.title}</h3>
-                        <p>
-                          {task.owner} · {task.status}
-                        </p>
-                        <button
-                          onClick={() =>
-                            setTarget({ kind: "task", id: task.id })
-                          }
-                        >
-                          Discuss task
-                        </button>
-                        {target.kind === "task" &&
-                          target.id === task.id &&
-                          !focused &&
-                          discussion(target)}
-                      </article>
-                    ))}
-                  </details>
-                )}
                 {focused?.target.kind === "task" && discussion(focused.target)}
                 <HistoryGraph
                   records={history}
@@ -2465,6 +2501,24 @@ function App() {
           current={record}
           request={api}
           close={() => setComparing(false)}
+          zoomPercent={preferences.values.pdfZoom}
+          renderPdf={(url) => (
+            <Pdf
+              url={url}
+              continuousReading
+              preservePage
+              darkMode={darkMode}
+              originalColors={originalPaperColors}
+              setOriginalColors={setOriginalPaperColors}
+              zoomPercent={preferences.values.pdfZoom}
+              setZoomPercent={(value) =>
+                void preferences.update("pdfZoom", value)
+              }
+              preferenceSaving={preferences.saving}
+              preferenceError={preferences.error}
+              downloadName={pdfDownloadName}
+            />
+          )}
         />
       )}
       {editing && session.user && (
@@ -2500,6 +2554,12 @@ function App() {
               darkMode={darkMode}
               originalColors={originalPaperColors}
               setOriginalColors={setOriginalPaperColors}
+              downloadName={pdfDownloadName}
+              zoomPercent={preferences.values.pdfZoom}
+              setZoomPercent={(value) =>
+                void preferences.update("pdfZoom", value)
+              }
+              preferenceError={preferences.error}
               preferenceSaving={preferences.saving}
             />
           )}
@@ -2554,6 +2614,7 @@ function App() {
             <Account
               root={session.user.root}
               username={session.user.username}
+              displayName={session.user.name}
               papers={papers}
               addPaper={() => setModal("Add paper")}
               removedPaper={async (id) => {
@@ -2582,6 +2643,15 @@ function App() {
                 setPapers([]);
                 setModal("");
                 await sessionLoad();
+              }}
+              onMembersChanged={async () => {
+                const view = paperRef.current,
+                  account = accountRef.current;
+                const people = await api<Recipient[]>(
+                  `papers/${paperId}/participants/`,
+                );
+                if (view === paperRef.current && account === accountRef.current)
+                  setParticipants(people);
               }}
               onUpdated={sessionLoad}
             />
@@ -2793,6 +2863,7 @@ function App() {
 function Account({
   root,
   username,
+  displayName,
   papers,
   addPaper,
   removedPaper,
@@ -2801,9 +2872,11 @@ function Account({
   onError,
   onLogout,
   onUpdated,
+  onMembersChanged,
 }: {
   root: boolean;
   username: string;
+  displayName: string;
   papers: Paper[];
   addPaper: () => void;
   removedPaper: (id: string) => Promise<void>;
@@ -2812,6 +2885,7 @@ function Account({
   onError: (e: string) => void;
   onLogout: () => Promise<void>;
   onUpdated: () => Promise<void>;
+  onMembersChanged: () => Promise<void>;
 }) {
   const [agents, setAgents] = useState<
       {
@@ -2824,6 +2898,12 @@ function Account({
     >([]),
     [token, setToken] = useState(""),
     [message, setMessage] = useState("");
+  const [createdUser, setCreatedUser] = useState("");
+  const [accountsRevision, setAccountsRevision] = useState(0);
+  const [profileName, setProfileName] = useState(displayName);
+  useEffect(() => {
+    setProfileName(displayName);
+  }, [displayName, username]);
   const [creatingAgent, setCreatingAgent] = useState(false);
   const creatingAgentRef = useRef(false);
   async function refresh() {
@@ -2855,7 +2935,7 @@ function Account({
         <p>
           {root
             ? "You manage user accounts and paper collaborators, as well as your own agents."
-            : "You can create and manage your own agents. Root manages user accounts and paper collaborators."}
+            : "You can create and manage your own agents. Root manages accounts, collaborators, adding papers from Git and repository SSH keys."}
         </p>
       </section>
       <section
@@ -2863,6 +2943,19 @@ function Account({
         aria-labelledby="preferences-heading"
       >
         <h3 id="preferences-heading">Preferences</h3>
+        <div className="account-zoom">
+          <strong>PDF zoom</strong>
+          <ZoomControl
+            value={preferences.values.pdfZoom}
+            change={(value) => void preferences.update("pdfZoom", value)}
+            disabled={preferences.saving || !preferences.ready}
+            label="PDF zoom preference"
+          />
+          <small>
+            Shared by paper, editor, draft and diff views. Enter 25–300% or use
+            − / +.
+          </small>
+        </div>
         <label>
           Theme
           <select
@@ -2886,6 +2979,7 @@ function Account({
               "showResolvedExperimentComments",
               "Show resolved experiment comments",
             ],
+            ["hideResolvedGeneralConversations", "Hide resolved Chat requests"],
             ["autoCompile", "Continuous LaTeX preview"],
             ["originalPaperColors", "Original paper colors"],
           ] as const
@@ -2916,7 +3010,36 @@ function Account({
       </section>
       {root && (
         <>
-          <CreateUserForm request={api} />
+          <CreateUserForm
+            request={api}
+            onCreated={(name) => {
+              setCreatedUser(name);
+              setAccountsRevision((value) => value + 1);
+            }}
+          />
+          <UserAccounts
+            request={api}
+            revision={accountsRevision}
+            removed={async () => {
+              setCreatedUser("");
+              setAccountsRevision((value) => value + 1);
+              if (paperId) await onMembersChanged();
+            }}
+          />
+          {paperId && (
+            <Collaborators
+              key={paperId}
+              paperId={paperId}
+              paperName={
+                papers.find((p) => p.id === paperId)?.title ||
+                "the selected paper"
+              }
+              createdUser={createdUser}
+              revision={accountsRevision}
+              request={api}
+              changed={onMembersChanged}
+            />
+          )}
           <PaperManagement
             papers={papers}
             api={api}
@@ -2926,6 +3049,36 @@ function Account({
         </>
       )}
       <h3>Your agents</h3>
+      <section className="card" aria-label="Remote MCP connection">
+        <h4>Connect an agent by URL</h4>
+        <p>
+          Use Model Context Protocol (MCP) over Streamable HTTP. The agent can
+          discover the paper tools and instructions without a local Papertrail
+          adapter.
+        </p>
+        <label>
+          MCP endpoint
+          <input readOnly value={`${window.location.origin}/mcp`} />
+        </label>
+        <button
+          onClick={() =>
+            void act(async () => {
+              await navigator.clipboard.writeText(
+                `${window.location.origin}/mcp`,
+              );
+              setMessage("MCP endpoint copied.");
+            })
+          }
+        >
+          Copy MCP URL
+        </button>
+        <p className="muted">
+          Configure the client to send Authorization: Bearer &lt;agent-token&gt;
+          with every request. Use a token below and start with
+          papertrail_overview. Its saved permissions and human review rules
+          still apply. Website chat also needs the local chat worker running.
+        </p>
+      </section>
       <p>
         Create agents for your account and choose when their tokens expire. Each
         agent acts within your access to its assigned papers.
@@ -2947,7 +3100,12 @@ function Account({
                   : "Revoked · date not recorded"}
             </small>
           </div>
-          {a.active && <AgentPermissions id={a.id} request={api} />}
+          {a.active && (
+            <>
+              <AgentReplyPreferences id={a.id} request={api} />
+              <AgentPermissions id={a.id} request={api} />
+            </>
+          )}
           {a.active && (
             <button
               onClick={() =>
@@ -3027,41 +3185,21 @@ function Account({
           <textarea readOnly aria-label="New agent token" value={token} />
         </div>
       )}
-      {root && paperId && (
-        <>
-          <h3>Add a collaborator</h3>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              void act(async () => {
-                await api(
-                  `papers/${paperId}/members/`,
-                  "POST",
-                  Object.fromEntries(f),
-                );
-                setMessage("Collaborator updated.");
-              });
-            }}
-          >
-            <label>
-              Existing account username
-              <input name="username" required />
-            </label>
-            <select name="role" aria-label="Collaborator role">
-              <option value="editor">Editor</option>
-              <option value="reviewer">Reviewer</option>
-            </select>
-            <button>Add to paper</button>
-          </form>
-        </>
-      )}
       <h3>Profile & password</h3>
+      <p>
+        Editing your profile: <strong>@{username}</strong>
+      </p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          const data = Object.fromEntries([...f].filter(([, v]) => v));
+          const data = {
+            ...(profileName !== displayName ? { name: profileName } : {}),
+            current_password: f.get("profile_current_password"),
+            ...(f.get("profile_new_password")
+              ? { password: f.get("profile_new_password") }
+              : {}),
+          };
           void act(async () => {
             await api("account/", "PATCH", data);
             await onUpdated();
@@ -3075,23 +3213,29 @@ function Account({
       >
         <label>
           Display name
-          <input name="name" autoComplete="name" />
+          <input
+            name="profile_name"
+            autoComplete="off"
+            maxLength={80}
+            value={profileName}
+            onChange={(event) => setProfileName(event.target.value)}
+          />
         </label>
         <label>
           Current password
           <input
-            name="current_password"
+            name="profile_current_password"
             type="password"
-            autoComplete="current-password"
+            autoComplete="section-profile current-password"
             required
           />
         </label>
         <label>
           New password (optional)
           <input
-            name="password"
+            name="profile_new_password"
             type="password"
-            autoComplete="new-password"
+            autoComplete="section-profile new-password"
             minLength={12}
           />
         </label>

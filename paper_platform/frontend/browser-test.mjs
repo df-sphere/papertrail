@@ -272,12 +272,14 @@ try {
     await page.getByText("Match on page 1", { exact: true }).waitFor();
   });
   await check("PDF zoom changes visible page size", async () => {
-    await page.getByLabel("PDF zoom").selectOption("1.5");
+    await page.getByLabel("PDF zoom").fill("150");
+      await page.getByLabel("PDF zoom").press("Enter");
     await page.waitForFunction(() => {
       const c = document.querySelector("canvas");
       return c && c.clientWidth > c.parentElement.clientWidth;
     });
-    await page.getByLabel("PDF zoom").selectOption("1");
+    await page.getByLabel("PDF zoom").fill("100");
+      await page.getByLabel("PDF zoom").press("Enter");
     await page.waitForFunction(() => {
       const c = document.querySelector("canvas");
       return c && c.clientWidth <= c.parentElement.clientWidth;

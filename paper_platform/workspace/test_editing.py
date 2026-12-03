@@ -35,7 +35,11 @@ class EditingTests(RuntimeMixin, TestCase):
         Membership.objects.create(paper_id=self.pid,user=self.bob,role='reviewer')
         self.agents=[]
         for owner in (self.alice,self.root):
-            _,token=issue_agent(owner,'EditorAgent',[self.pid])
+            agent,token=issue_agent(owner,'EditorAgent',[self.pid])
+            # These cases test authorized direct publication; default agents
+            # now require human review, which staging tests cover separately.
+            agent.permissions={'publish':'allowed'}
+            agent.save(update_fields=['permissions'])
             client=APIClient();client.credentials(HTTP_AUTHORIZATION='Bearer '+token);self.agents.append(client)
         self.source={'format':'markdown','title':'Edited paper','body':'## Abstract\n\nA **revised** manuscript with *emphasis*.\n\n- Retained evidence\n- Further review'}
         self.archive=Archive(self.pid)
@@ -172,6 +176,30 @@ class EditingTests(RuntimeMixin, TestCase):
         self.assertIn('Undefined control sequence',result.json()['detail'])
         self.assertEqual(len(self.archive.records()),2)
         self.assertEqual(self.archive.head('draft/alice'),saved)
+
+    def test_revtex_preview_and_commit_compile_offline_with_identical_pdf(self):
+        from django.conf import settings
+        body = (Path(settings.BASE_DIR) / 'latex-bootstrap-revtex.tex').read_text()
+        body = body.replace(r'\title{REVTeX installation check}', r'\title{\papertitle}')
+        source = {'format': 'latex', 'title': 'Physics journal draft', 'body': body}
+        compile_latex.cache_clear()
+        self.addCleanup(compile_latex.cache_clear)
+        with patch('workspace.latex.subprocess.Popen', wraps=subprocess.Popen) as launched:
+            preview = self.client.post(self.url+'edit/preview/', self.envelope(document=source), format='json')
+        self.assertEqual(preview.status_code, 200, preview.content[:1500])
+        self.assertTrue(preview.content.startswith(b'%PDF-'))
+        self.assertEqual(len(self.archive.records()), 1)
+        compiler_calls = [call.args[0] for call in launched.call_args_list if call.args[0][0] == '/usr/bin/prlimit']
+        self.assertEqual(len(compiler_calls), 1)
+        for flag in ('--unshare-all', '--untrusted', '--only-cached'):
+            self.assertIn(flag, compiler_calls[0])
+        compile_latex.cache_clear()
+        saved = self.edit(document=source)
+        self.assertEqual(saved.status_code, 200, saved.content[:1500])
+        artifact = saved.json()['state']['manuscript']
+        self.assertEqual(artifact['source'], source)
+        self.assertEqual(artifact['sha256'], fingerprint(preview.content))
+        self.assertTrue(artifact['build']['offline'])
 
     def test_latex_preview_and_commit_work_with_private_server_umask(self):
         # Background launchers may use owner-only defaults for new files. The

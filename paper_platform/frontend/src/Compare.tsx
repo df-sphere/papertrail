@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Download, FileDiff, X } from "lucide-react";
 import {
   branchCommits,
@@ -29,7 +29,11 @@ export function CompareCommits({
   current,
   request,
   close,
+  zoomPercent,
+  renderPdf,
 }: {
+  zoomPercent: number;
+  renderPdf: (url: string) => ReactNode;
   paperId: string;
   records: ComparisonCommit[];
   branches: Branch[];
@@ -38,6 +42,7 @@ export function CompareCommits({
   request: <T>(path: string) => Promise<T>;
   close: () => void;
 }) {
+  const [showPdfPreviews, setShowPdfPreviews] = useState(false);
   const [from, setFrom] = useState<Selection>({
     branch: initialBranch,
     commit: current.parent || current.id,
@@ -247,7 +252,7 @@ export function CompareCommits({
                   <span key={side}>
                     {result.pdfs[side] ? (
                       <a
-                        href={`/api/papers/${paperId}/artifacts/${result.pdfs[side]!.sha256}/`}
+                        href={`/api/papers/${paperId}/artifacts/${result.pdfs[side]!.sha256}/#zoom=${zoomPercent}`}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -258,11 +263,36 @@ export function CompareCommits({
                     )}
                   </span>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowPdfPreviews((value) => !value)}
+                  aria-expanded={showPdfPreviews}
+                >
+                  {showPdfPreviews ? "Hide PDF previews" : "Preview PDFs"}
+                </button>
                 <small>
                   PDF files are compared by content hash; text changes appear in
                   manuscript source when available.
                 </small>
               </div>
+            )}
+            {showPdfPreviews && (
+              <section
+                className="compare-pdf-previews"
+                aria-label="Compared PDFs"
+              >
+                {(["from", "to"] as const).map(
+                  (side) =>
+                    result.pdfs[side] && (
+                      <div key={side}>
+                        <h4>{side === "from" ? "From PDF" : "To PDF"}</h4>
+                        {renderPdf(
+                          `/api/papers/${paperId}/artifacts/${result.pdfs[side]!.sha256}/`,
+                        )}
+                      </div>
+                    ),
+                )}
+              </section>
             )}
             {!result.files.length ? (
               <p className="compare-empty">

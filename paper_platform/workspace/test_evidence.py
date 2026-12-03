@@ -195,8 +195,10 @@ class EvidenceTests(RuntimeMixin, TestCase):
     def test_permissions_and_agent_attribution_cover_file_publication(self):
         self.assertEqual(self.publish(client=self.reviewer).status_code, 403)
         self.assertEqual(self.publish(branch='master').status_code, 403)
-        _, token = issue_agent(self.root_user, 'RootAgent', [self.pid])
+        identity, token = issue_agent(self.root_user, 'RootAgent', [self.pid])
         agent = APIClient(); agent.credentials(HTTP_AUTHORIZATION='Bearer '+token)
+        self.assertEqual(self.publish(client=agent, branch='master').status_code, 403)
+        identity.permissions = {'publish': 'allowed'}; identity.save(update_fields=['permissions'])
         self.assertEqual(self.publish(client=agent, branch='master').status_code, 200)
         self.assertEqual(self.publish(client=agent).status_code, 403)
         head = self.archive.head('draft/charts')

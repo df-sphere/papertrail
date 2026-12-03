@@ -3,7 +3,7 @@ from uuid import uuid4
 from rest_framework.test import APIClient
 
 from .auth import issue_agent
-from .models import CollaborationEvent, Reminder, GeneralRoom, RoomThread, Membership, StagingProposal
+from .models import CollaborationEvent, Reminder, GeneralRoom, RoomThread, Membership, StagingProposal, RoomMember, RoomMessage, RoomMention
 from .test_staging import StagingTestBase
 from .tests import RuntimeMixin
 from django.test import TransactionTestCase, override_settings
@@ -22,6 +22,7 @@ class PersonalPendingTests(StagingTestBase):
         self.writer_client = APIClient(); self.writer_client.credentials(HTTP_AUTHORIZATION='Bearer '+token)
 
     def post(self, path, body, client=None, key=None, status=201):
+        if path=='rooms/' and 'title' in body: body={'description':'Test room purpose',**body}
         response = (client or self.other).post(self.base+path, body, format='json', HTTP_IDEMPOTENCY_KEY=key or str(uuid4()))
         self.assertEqual(response.status_code, status, response.content)
         return response.json()
@@ -59,25 +60,19 @@ class PersonalPendingTests(StagingTestBase):
         self.assertEqual(Reminder.objects.count(),1)
         self.assertEqual(CollaborationEvent.objects.count(),3)
 
-    def test_rooms_are_shared_in_paper_and_agent_addresses_reach_owner(self):
+    def test_private_room_agent_mentions_reach_owner_and_not_other_users(self):
         before=self.archive.export()
-        room=self.post('rooms/',{'title':'Methods'},self.bob_client)
-        path='rooms/'+room['id']+'/threads/'
-        row=self.post(path,{'body':'Check the fit','recipient':{'kind':'agent','id':f'agent:{self.writer.pk}'}},self.client)
+        room=self.post('rooms/',{'title':'Methods','member_ids':[str(self.alice.pk)]},self.bob_client)
+        path='rooms/'+room['id']+'/messages/'
+        self.post(path.replace('messages/','members/'),{'agent_id':str(self.writer.pk)},self.other,status=200)
+        row=self.post(path,{'body':'Check the fit','mentions':[f'agent:{self.writer.pk}']},self.bob_client)
         self.assertEqual(self.inbox()['counts']['comment'],1)
         self.assertEqual(self.inbox(self.bob_client)['counts']['comment'],0)
-        self.assertEqual(self.inbox()['items'][0]['room_id'],room['id'])
-        self.assertEqual(self.writer_client.get(self.base+path).json()['items'][0]['id'],row['id'])
-        row=self.post(path+row['id']+'/',{'action':'reply','body':'Working on it'},self.writer_client,status=200)
-        self.assertEqual(row['comments'][-1]['actor']['owner_username'],'alice')
-        self.assertEqual(row['comments'][-1]['actor']['kind'],'agent')
-        self.assertEqual(row['comments'][-1]['recipient']['kind'],'general')
-        self.post(path+row['id']+'/',{'action':'resolve','resolved':True,'expected_revision':1},status=409)
-        self.post(path+row['id']+'/',{'action':'resolve','resolved':True,'expected_revision':2},self.bob_client,status=200)
+        reply=self.post(path,{'body':'Working','reply_to':row['id']},self.writer_client)
+        self.assertEqual(reply['actor']['owner_username'],'alice')
+        self.assertEqual(reply['actor']['kind'],'agent')
+        self.post(path+row['id']+'/mentions/',{'recipient_id':f'agent:{self.writer.pk}','resolved':True,'expected_revision':1},self.writer_client,status=200)
         self.assertEqual(self.inbox()['counts']['comment'],0)
-        self.assertEqual(self.inbox(self.bob_client)['counts']['general_comment'],0)
-        self.post(path+row['id']+'/',{'action':'resolve','resolved':False,'expected_revision':3},status=200)
-        self.assertEqual(self.inbox()['counts']['comment'],1)
         self.assertEqual(self.archive.export(),before)
 
     def test_paper_isolation_membership_and_delegation(self):
@@ -98,23 +93,16 @@ class PersonalPendingTests(StagingTestBase):
         Membership.objects.filter(paper_id=self.pid,user=self.alice).delete()
         self.assertEqual(self.other.get(self.base+'rooms/').status_code,404)
 
-    def test_room_cursor_scope_retries_and_general_messages(self):
-        room=self.post('rooms/',{'title':'Planning'})
-        path='rooms/'+room['id']+'/threads/'
-        key=str(uuid4()); body={'body':'Hello everyone'}
+    def test_untagged_chat_messages_do_not_create_general_pending_items(self):
+        room=self.post('rooms/',{'title':'Planning','member_ids':[str(self.bob.pk)]})
+        path='rooms/'+room['id']+'/messages/'
+        key=str(uuid4());body={'body':'Hello everyone'}
         row=self.post(path,body,key=key)
         self.assertEqual(self.post(path,body,key=key),row)
-        self.assertEqual(RoomThread.objects.count(),1)
-        self.assertEqual(self.inbox()['counts']['comment'],1)
-        self.assertEqual(self.inbox(self.bob_client)['counts']['general_comment'],1)
-        other=self.post('rooms/',{'title':'Other room'})
-        self.assertEqual(self.other.get(self.base+'rooms/'+other['id']+'/threads/?before='+row['id']).status_code,404)
-        for n in range(51):
-            RoomThread.objects.create(room_id=room['id'],comments=[])
-        first=self.other.get(self.base+path).json()
-        second=self.other.get(self.base+path+'?before='+first['next_cursor']).json()
-        self.assertEqual(len(first['items']),50);self.assertEqual(len(second['items']),2)
-        self.assertEqual(len({v['id'] for v in first['items']+second['items']}),52)
+        self.assertEqual(RoomMessage.objects.count(),1)
+        for c in (self.other,self.client,self.bob_client):
+            self.assertEqual(self.inbox(c)['counts']['comment'],0)
+            self.assertEqual(self.inbox(c)['counts']['general_comment'],0)
 
     def test_comments_follow_branches_once_and_resolution_removes_action(self):
         response=self.post('discussions/',{'branch':'master','commit_id':self.first['id'],
@@ -192,36 +180,20 @@ class PersonalPendingTests(StagingTestBase):
             self.assertEqual(self.inbox(client)['pending_count'], 0)
         self.assertEqual(self.archive.export(), before)
 
-    def test_general_room_lifecycle_permission_and_pagination(self):
-        room = self.post('rooms/', {'title':'Everyone'})
-        path = 'rooms/'+room['id']+'/threads/'
-        row = self.post(path, {'body':'General room request'})
-        before = self.archive.export()
-        for client in (self.client, self.other, self.bob_client, self.writer_client):
-            item = self.inbox(client, '?kind=general_comment')['items'][0]
-            self.assertEqual(item['source'], 'room'); self.assertTrue(item['general'])
-        self.writer.permissions={'comments':'disabled'}; self.writer.save()
-        self.assertEqual(self.inbox(self.writer_client, '?kind=general_comment')['items'], [])
-        self.writer.permissions={}; self.writer.save()
-        for revision, resolved in ((1, True), (2, False)):
-            self.post(path+row['id']+'/', {'action':'resolve','resolved':resolved,'expected_revision':revision},
-                self.bob_client, status=200)
-            for client in (self.client, self.other, self.bob_client):
-                self.assertEqual(self.inbox(client, '?kind=general_comment')['total'], 0 if resolved else 1)
-        # General filtering happens before pagination; reminders never consume its page.
+    def test_tagged_chat_pending_filter_paginates_before_reminders(self):
+        room=self.post('rooms/',{'title':'Requests'})
+        for n in range(52):
+            message=RoomMessage.objects.create(room_id=room['id'],sequence=n+1,body=f'Request {n}',actor={})
+            RoomMention.objects.create(message=message,recipient_id=f'human:{self.alice.pk}',recipient={'kind':'user','id':f'human:{self.alice.pk}','label':'Alice'})
         Reminder.objects.create(paper_id=self.pid,owner=self.alice,title='Personal item',actor={})
-        template = RoomThread.objects.get(pk=row['id'])
-        RoomThread.objects.bulk_create([RoomThread(room_id=room['id'],comments=template.comments) for _ in range(51)])
-        first = self.inbox(query='?kind=general_comment'); second = self.inbox(query='?kind=general_comment&offset=50')
-        self.assertEqual(first['total'], 52); self.assertEqual(len(second['items']), 2)
-        self.assertEqual(first['pending_count'], 53)
-        self.assertEqual(first['counts']['comment'], 52)
-        self.assertEqual(first['counts']['general_comment'], 52)
-        self.assertEqual(len({i['id'] for i in first['items']+second['items']}), 52)
+        first=self.inbox(query='?kind=tagged_comment');second=self.inbox(query='?kind=tagged_comment&offset=50')
+        self.assertEqual(first['total'],52);self.assertEqual(len(second['items']),2)
+        self.assertEqual(first['pending_count'],53)
+        self.assertEqual(first['counts']['general_comment'],0)
+        self.writer.permissions={'comments':'disabled'};self.writer.save()
+        self.assertEqual(self.inbox(self.writer_client,'?kind=tagged_comment')['items'],[])
         self.assertEqual(self.other.get(self.base+'pending/?kind=invalid').status_code,400)
-        Membership.objects.filter(paper_id=self.pid,user=self.bob).delete()
-        self.assertEqual(self.bob_client.get(self.base+'pending/?kind=general_comment').status_code,404)
-        self.assertEqual(self.archive.export(), before)
+        self.assertEqual(self.inbox(self.client,f'?user_id={self.alice.pk}')['counts']['comment'],0)
 
     def test_only_ready_drafts_enter_approvers_list(self):
         row=self.create()
@@ -297,30 +269,28 @@ class RoomConcurrencyTests(RuntimeMixin, TransactionTestCase):
         user=get_user_model().objects.create_superuser('root')
         pid=str(uuid4());self.seed_paper(user,pid,'Concurrent room')
         room=GeneralRoom.objects.create(paper_id=pid,title='Shared',actor={})
-        thread=RoomThread.objects.create(room=room)
-        path=f'/api/papers/{pid}/rooms/{room.pk}/threads/{thread.pk}/'
+        RoomMember.objects.create(room=room,user=user)
+        path=f'/api/papers/{pid}/rooms/{room.pk}/messages/'
         barrier=Barrier(2)
         def reply(body,key):
             close_old_connections()
             try:
                 client=APIClient();client.force_authenticate(user=user)
                 barrier.wait(timeout=10)
-                response=client.post(path,{'action':'reply','body':body},format='json',HTTP_IDEMPOTENCY_KEY=key)
+                response=client.post(path,{'body':body},format='json',HTTP_IDEMPOTENCY_KEY=key)
                 return response.status_code,response.json()
             finally:
                 close_old_connections()
         with ThreadPoolExecutor(max_workers=2) as pool:
             futures=[pool.submit(reply,text,str(uuid4())) for text in ('First reply','Second reply')]
             results=[future.result(timeout=20) for future in futures]
-        self.assertTrue(all(status==200 for status,_ in results),results)
-        thread.refresh_from_db()
-        self.assertEqual({comment['body'] for comment in thread.comments},{'First reply','Second reply'})
-        self.assertEqual(thread.revision,3)
+        self.assertTrue(all(status==201 for status,_ in results),results)
+        self.assertEqual(set(room.messages.values_list('body',flat=True)),{'First reply','Second reply'})
+        self.assertEqual(list(room.messages.values_list('sequence',flat=True)),[1,2])
         key=str(uuid4())
         with ThreadPoolExecutor(max_workers=2) as pool:
             futures=[pool.submit(reply,'Retried reply',key) for _ in range(2)]
             results=[future.result(timeout=20) for future in futures]
-        self.assertEqual(results[0],results[1]);self.assertEqual(results[0][0],200)
-        thread.refresh_from_db()
-        self.assertEqual(len(thread.comments),3)
+        self.assertEqual(results[0],results[1]);self.assertEqual(results[0][0],201)
+        self.assertEqual(room.messages.count(),3)
         self.assertEqual(CollaborationEvent.objects.count(),3)

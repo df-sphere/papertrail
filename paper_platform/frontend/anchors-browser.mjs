@@ -275,7 +275,8 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
             height: a.height / b.height,
           };
         });
-      await page.getByLabel("PDF zoom", { exact: true }).selectOption("1.5");
+      await page.getByLabel("PDF zoom", { exact: true }).fill("150");
+      await page.getByLabel("PDF zoom", { exact: true }).press("Enter");
       await until(
         async () =>
           await page
@@ -297,7 +298,8 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
         });
       for (const key of Object.keys(initial))
         assert.ok(Math.abs(initial[key] - after[key]) < 0.002);
-      await page.getByLabel("PDF zoom", { exact: true }).selectOption("1");
+      await page.getByLabel("PDF zoom", { exact: true }).fill("100");
+      await page.getByLabel("PDF zoom", { exact: true }).press("Enter");
     },
   );
   await check(

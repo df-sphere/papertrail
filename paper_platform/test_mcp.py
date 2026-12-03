@@ -1,9 +1,98 @@
 """Connector and official SDK protocol tests; no real user credentials or jobs."""
 import unittest
-from unittest.mock import Mock
+import contextlib
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from unittest.mock import Mock, patch
 from uuid import uuid4
 from mcp import Client
-from mcp_server import Service, create_server
+from mcp_server import Service, create_server, main
+
+
+class CommandLineTests(unittest.TestCase):
+    def test_help_and_version_need_no_dependencies_or_token(self):
+        for option in ('--help', '--version'):
+            result = subprocess.run([sys.executable, '-S', str(Path(__file__).with_name('mcp_server.py')), option],
+                                    capture_output=True, text=True, timeout=10,
+                                    env={key: value for key, value in os.environ.items() if key not in ('PAPER_API_TOKEN', 'PAPER_API_URL')})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, '')
+            if option == '--help':
+                for text in ('PAPER_API_URL', 'PAPER_API_TOKEN', '--token-file', '--check', 'stdin/stdout', 'SSH tunnel'):
+                    self.assertIn(text, result.stdout)
+
+    def invoke(self, args, environment, service_factory=Service):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with patch.dict(os.environ, environment, clear=True), patch('mcp_server.Service', service_factory), \
+                patch('mcp_server.create_server') as server, contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = main(args)
+        return status, stdout.getvalue(), stderr.getvalue(), server
+
+    def test_missing_token_fails_without_starting_mcp_and_keeps_stdout_empty(self):
+        status, out, error, server = self.invoke([], {})
+        self.assertEqual(status, 2); self.assertEqual(out, '')
+        self.assertIn('PAPER_API_TOKEN', error); server.assert_not_called()
+
+    def test_environment_is_used_and_normal_launch_preserves_stdio(self):
+        status, out, error, server = self.invoke([], {'PAPER_API_URL': 'http://127.0.0.1:8888', 'PAPER_API_TOKEN': 'test-private-token'})
+        self.assertEqual((status, out, error), (0, '', ''))
+        configured = server.call_args.args[0]
+        self.assertEqual(configured.url, 'http://127.0.0.1:8888')
+        self.assertEqual(configured.token, 'test-private-token')
+        server.return_value.run.assert_called_once_with(transport='stdio')
+
+    def test_explicit_url_and_token_file_override_environment_without_logging_secrets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'private token'
+            path.write_text('file-test-secret\n', encoding='utf-8')
+            status, out, error, server = self.invoke(['--url', 'https://paper.example', '--token-file', str(path)],
+                {'PAPER_API_URL': 'http://127.0.0.1:8888', 'PAPER_API_TOKEN': 'environment-test-secret'})
+        self.assertEqual((status, out, error), (0, '', ''))
+        self.assertEqual(server.call_args.args[0].token, 'file-test-secret')
+        self.assertEqual(server.call_args.args[0].url, 'https://paper.example')
+
+    def test_unreadable_empty_or_multiline_token_file_never_falls_back_to_env(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)/'token'
+            for contents in (None, b'', b'token-one\ntoken-two', b'\xffbad-encoding'):
+                if contents is not None: path.write_bytes(contents)
+                status, out, error, server = self.invoke(['--token-file', str(path)], {'PAPER_API_TOKEN': 'fallback-must-not-be-used'})
+                self.assertEqual(status, 2); self.assertEqual(out, '')
+                server.assert_not_called()
+                self.assertNotIn('fallback-must-not-be-used', error)
+                self.assertNotIn('token-one', error)
+
+    def test_check_only_reads_and_exits_without_starting_protocol(self):
+        configured = Mock()
+        configured.url = 'http://127.0.0.1:8766'
+        configured.request.side_effect = [{'ok': True, 'status': 200, 'data': {'identity': 'test'}},
+                                          {'ok': True, 'status': 200, 'data': [{'id': 'test'}]}]
+        status, out, error, server = self.invoke(['--check'], {'PAPER_API_TOKEN': 'private-test-token'}, Mock(return_value=configured))
+        self.assertEqual(status, 0); self.assertEqual(error, '')
+        self.assertIn('Accessible papers: 1', out); self.assertNotIn('private-test-token', out)
+        self.assertEqual([call.args for call in configured.request.call_args_list], [('capabilities/',), ('papers/',)])
+        server.return_value.run.assert_not_called()
+
+    def test_check_failure_is_actionable_and_does_not_echo_server_response(self):
+        for status_code in (401, 403, 500):
+            configured = Mock()
+            configured.request.return_value = {'ok': False, 'status': status_code, 'error': {'detail': 'private-test-token'}}
+            status, out, error, server = self.invoke(['--check'], {'PAPER_API_TOKEN': 'private-test-token'}, Mock(return_value=configured))
+            self.assertEqual(status, 1); self.assertEqual(out, '')
+            self.assertIn(str(status_code), error); self.assertNotIn('private-test-token', error)
+            server.return_value.run.assert_not_called()
+
+    def test_missing_sdk_gives_setup_instruction_without_traceback(self):
+        stderr = io.StringIO()
+        with patch.dict(os.environ, {'PAPER_API_TOKEN': 'private-test-token'}), \
+                patch('mcp_server.create_server', side_effect=ImportError('synthetic')), contextlib.redirect_stderr(stderr):
+            self.assertEqual(main([]), 2)
+        self.assertIn('setup.py', stderr.getvalue())
+        self.assertNotIn('Traceback', stderr.getvalue())
 
 
 class ConnectorTests(unittest.TestCase):
@@ -27,6 +116,22 @@ class ConnectorTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_inbox_claim_and_completion_preserve_request_identity(self):
+        service=Service('http://127.0.0.1:8766','synthetic-test-token')
+        service.request=Mock(return_value={'ok':True})
+        identity, claim, key=[str(uuid4()) for _ in range(3)]
+        async with Client(create_server(service),mode='legacy',read_timeout_seconds=15) as client:
+            result=await client.call_tool('papertrail_inbox',{})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with('agent-inbox/')
+            result=await client.call_tool('papertrail_inbox',{'action':'claim','request_id':key})
+            self.assertFalse(result.is_error,result)
+            service.request.assert_called_with('agent-inbox/','POST',{'action':'claim'},request_id=key)
+            result=await client.call_tool('papertrail_inbox',{'action':'complete','request_id':key,
+                'id':identity,'claim':claim,'body':'Answer'})
+            self.assertFalse(result.is_error,result)
+            self.assertEqual(service.request.call_args.args[2],{'action':'complete','id':identity,'claim':claim,'body':'Answer'})
+
     async def test_annotation_tool_pins_pdf_context_and_reattachment_version(self):
         service=Service('http://127.0.0.1:8766','synthetic-test-token')
         service.request=Mock(return_value={'ok':True})
@@ -57,10 +162,10 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             result=await client.call_tool('papertrail_pending',{'paper_id':paper,'kind':'general_comment','offset':50})
             self.assertFalse(result.is_error,result)
             service.request.assert_called_with(f'papers/{paper}/pending/?kind=general_comment&offset=50')
-            result=await client.call_tool('papertrail_room_write',{'paper_id':paper,'room_id':room,'thread_id':thread,
-                'body':{'action':'reply','body':'Hello'},'request_id':key})
+            result=await client.call_tool('papertrail_room_write',{'paper_id':paper,'room_id':room,'reply_to':thread,
+                'body':{'body':'Hello'},'request_id':key})
             self.assertFalse(result.is_error,result)
-            service.request.assert_called_with(f'papers/{paper}/rooms/{room}/threads/{thread}/','POST',{'action':'reply','body':'Hello'},key,None)
+            service.request.assert_called_with(f'papers/{paper}/rooms/{room}/messages/','POST',{'body':'Hello','reply_to':thread},key,None)
             result=await client.call_tool('papertrail_reminder',{'paper_id':paper,'body':{'title':'Review'},'request_id':key})
             self.assertFalse(result.is_error,result)
             service.request.assert_called_with(f'papers/{paper}/reminders/','POST',{'title':'Review'},key,None)

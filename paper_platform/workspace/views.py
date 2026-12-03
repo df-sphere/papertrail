@@ -98,6 +98,8 @@ def access(request, paper_id, edit=False, owner=False):
 
 
 def index_record(record):
+    from .paper_identity import paper_number
+    paper_number(record['paper_id'])
     if record['branch'] != 'master':
         return
     Paper.objects.update_or_create(id=record['paper_id'], defaults={'title': record['state']['title'], 'head': record['id']})
@@ -144,7 +146,7 @@ def demo_credentials(request):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def session_view(request):
-    return Response({'user': {'username': request.user.username, 'label': request.user.get_full_name() or request.user.username, 'root': request.user.username == 'root' and request.user.is_superuser} if request.user.is_authenticated else None, 'csrf': get_token(request), 'local_preview': settings.DEBUG, 'demo_login': demo_credentials(request)})
+    return Response({'user': {'username': request.user.username, 'name': request.user.get_full_name(), 'label': request.user.get_full_name() or request.user.username, 'root': request.user.username == 'root' and request.user.is_superuser} if request.user.is_authenticated else None, 'csrf': get_token(request), 'local_preview': settings.DEBUG, 'demo_login': demo_credentials(request)})
 
 
 @require_POST
@@ -279,10 +281,15 @@ def revoke_agent(request, agent_id):
     return Response({'ok': True})
 
 
-@api_view(['POST'])
+@api_view(['GET', 'POST'])
 def users_view(request):
     """Provision an ordinary account, bounded by root's delegated authority."""
-    require_root(request, 'users')
+    require_root(request, 'collaborators' if request.method == 'GET' else 'users')
+    if request.method == 'GET':
+        users = get_user_model().objects.filter(is_active=True).order_by('username', 'id')
+        return Response([{'id': str(user.pk), 'username': user.username, 'name': user.get_full_name()}
+                         for user in users.only('id', 'username', 'first_name', 'last_name')],
+                        headers={'Cache-Control': 'private, no-store'})
     if set(request.data) - {'username', 'name', 'password'}:
         raise ArchiveError('Provide username, name and password only.')
     username = text_value(request.data.get('username'), 150)
@@ -307,8 +314,17 @@ def users_view(request):
                     status=201, headers={'Cache-Control': 'private, no-store'})
 
 
+@api_view(['POST'])
+def remove_user_view(request, user_id):
+    require_root(request, 'users')
+    from .account_control import confirmed, remove_user
+    confirmed(request.data, {'confirmed'})
+    return Response(remove_user(user_id), headers={'Cache-Control': 'private, no-store'})
+
+
 @api_view(['GET', 'POST'])
 def papers_view(request):
+    from .paper_identity import paper_number, pdf_filename
     if request.method == 'POST':
         require_root(request)
         from .papers import add_paper
@@ -324,6 +340,8 @@ def papers_view(request):
             continue
         head = archive.head()
         item = {'id': head['paper_id'], 'title': head['state']['title'], 'head': head['id'], 'synthetic': head['state']['synthetic'], 'role': membership.role}
+        item['number'] = paper_number(membership.paper_id)
+        item['download_name'] = pdf_filename(item['number'], item['title'])
         if attribution(request).get('deletion_admin'):
             config = PaperUpstream.objects.filter(paper_id=membership.paper_id).first()
             item['git_url'] = config.git_url if config else ''
@@ -504,7 +522,7 @@ def discussion_write_response(request, paper_id, command, commit):
     if not commit:
         raise ArchiveError('Provide the commit being reviewed.')
     event = write(archive, branch, commit, command, attribution(request), request.headers.get('Idempotency-Key', ''))
-    return Response({'event': event, 'discussion': read(archive, branch, commit)})
+    return Response({'event': event, 'discussion': read(archive, branch, commit, viewer=request.user)})
 
 
 @api_view(['GET', 'POST'])
@@ -512,7 +530,7 @@ def discussions_view(request, paper_id):
     if request.method == 'POST':
         return discussion_write_response(request, paper_id, request.data.get('command'), request.data.get('commit_id'))
     from .discussions import read
-    result = read(access(request, paper_id), request.query_params.get('branch', 'master'), request.query_params.get('commit'))
+    result = read(access(request, paper_id), request.query_params.get('branch', 'master'), request.query_params.get('commit'), viewer=request.user)
     return Response(result, headers={'Cache-Control': 'private, no-store'})
 
 
@@ -605,8 +623,10 @@ def conflict_artifact_view(request,paper_id,review_id,digest):
     if not artifact: raise NotFound('File is not part of this saved submission.')
     from .evidence import FIGURE_TYPES
     response=HttpResponse(archive.artifact(digest,artifact['size']),content_type=artifact['media_type'])
-    disposition='inline' if artifact['media_type'] in FIGURE_TYPES else 'attachment'
-    response['Content-Disposition']=content_disposition_header(disposition=='attachment', file_name(review.incoming_state,digest))
+    disposition='inline' if artifact['media_type'] in FIGURE_TYPES and request.query_params.get('download') != '1' else 'attachment'
+    from .paper_identity import manuscript_filename
+    name = file_name(review.incoming_state,digest) if artifact.get('kind') == 'experiment-file' else manuscript_filename(paper_id, review.incoming_state, artifact, request.query_params.get("name"))
+    response['Content-Disposition']=content_disposition_header(disposition=='attachment', name)
     response['X-Content-Type-Options']='nosniff'
     response['Cache-Control']='private, no-store'
     return response
@@ -648,19 +668,23 @@ def experiment_view(request, paper_id):
 
 @api_view(['GET'])
 def artifact_view(request, paper_id, digest):
+    from django.utils.http import content_disposition_header
+    from .paper_identity import manuscript_filename
     archive = access(request, paper_id)
-    artifact = next((r['state']['artifacts'][digest] for r in archive.records() if digest in r['state']['artifacts']), None)
-    if not artifact:
+    source = next((r['state'] for r in archive.records() if digest in r['state']['artifacts']), None)
+    if source is None:
         raise NotFound('Artifact is not published')
+    artifact = source['artifacts'][digest]
     if artifact.get('kind') == 'experiment-file':
         from .evidence import FIGURE_TYPES, filename
         name = filename(request.query_params.get('name', artifact['name']))
         content_type = artifact['media_type']
         disposition = 'attachment' if request.query_params.get('download') == '1' or content_type not in FIGURE_TYPES else 'inline'
     else:
-        name, content_type, disposition = 'manuscript.pdf', 'application/pdf', 'inline'
+        name, content_type = manuscript_filename(paper_id, source, artifact, request.query_params.get("name")), 'application/pdf'
+        disposition = 'attachment' if request.query_params.get('download') == '1' else 'inline'
     response = HttpResponse(archive.artifact(digest), content_type=content_type)
-    response['Content-Disposition'] = f'{disposition}; filename="{name}"'
+    response['Content-Disposition'] = content_disposition_header(disposition == 'attachment', name)
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response
@@ -713,13 +737,18 @@ def members_view(request, paper_id):
         role = request.data.get('role')
         if role not in ('editor', 'reviewer'):
             raise ArchiveError('Choose editor or reviewer')
-        user = get_user_model().objects.filter(username=request.data.get('username'), is_active=True).first()
-        if not user:
-            raise ArchiveError('Account does not exist; provisioning is administrator-managed')
-        old = Membership.objects.filter(paper_id=paper_id, user=user).first()
-        if old and old.role == 'owner':
-            raise ArchiveError('Owner membership cannot be replaced')
-        Membership.objects.update_or_create(paper_id=paper_id, user=user, defaults={'role': role})
+        username = text_value(request.data.get('username'), 150)
+        with transaction.atomic():
+            # Share the account row lock with removals. A concurrent grant must
+            # never leave an inactive account with a new membership.
+            users = get_user_model().objects.filter(username=username, is_active=True)
+            if not users.update(is_active=F('is_active')):
+                raise ArchiveError('Account does not exist; provisioning is administrator-managed')
+            user = users.get()
+            old = Membership.objects.filter(paper_id=paper_id, user=user).first()
+            if old and old.role == 'owner':
+                raise ArchiveError('Owner membership cannot be replaced')
+            Membership.objects.update_or_create(paper_id=paper_id, user=user, defaults={'role': role})
     return Response(list(Membership.objects.filter(paper_id=paper_id).values('user__username', 'role')))
 
 
@@ -728,6 +757,16 @@ def participants_view(request, paper_id):
     access(request, paper_id)
     from .comments import participants
     return Response(participants(paper_id))
+
+
+@api_view(['POST'])
+def remove_member_view(request, paper_id):
+    require_root(request, 'collaborators')
+    access(request, paper_id, owner=True)
+    from .account_control import confirmed, remove_member
+    confirmed(request.data, {'username', 'confirmed'})
+    remove_member(paper_id, request.data['username'])
+    return Response(list(Membership.objects.filter(paper_id=paper_id).values('user__username', 'role')))
 
 
 @api_view(['GET'])
@@ -743,8 +782,14 @@ def export_view(request, paper_id):
 
 @api_view(['GET'])
 def schema_view(request):
-    from .schema import SCHEMA
-    return Response(SCHEMA)
+    from .mcp_discovery import describe
+    return Response(describe(request.query_params, request.build_absolute_uri('/').rstrip('/')),
+                    headers={'Cache-Control': 'private, no-store'})
+
+
+def mcp_requires_asgi(request):
+    from django.http import JsonResponse
+    return JsonResponse({'detail': 'Start the service with ./run.sh -start (ASGI); Django runserver does not serve HTTP MCP.'}, status=503)
 
 
 def frontend(request):

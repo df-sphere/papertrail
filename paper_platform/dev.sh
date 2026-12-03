@@ -74,6 +74,10 @@ case "${1:-check}" in
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
     node frontend/account-browser.mjs
     ;;
+  browser-rooms)
+    export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
+    node frontend/room-chat-browser.mjs
+    ;;
   browser-chat)
     export PLAYWRIGHT_BROWSERS_PATH="$PWD/.runtime/browsers"
     node frontend/chat-browser.mjs
@@ -123,5 +127,5 @@ case "${1:-check}" in
     preview_port="${2:-${PAPER_PORT:-8765}}"
     exec .venv/bin/python serve.py "$preview_port"
     ;;
-  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|browser-repositories|browser-discussions|browser-conflicts|browser-sections|browser-accounts|browser-chat|browser-draft-links|browser-evidence|browser-collapse|browser-comments|browser-preferences|browser-ownership|browser-theme|audit|format|lock|schema' >&2; exit 2 ;;
+  *) echo 'Usage: bash dev.sh install|check|test|unit|setup|serve [port]|build|migrations|browser-install|browser|browser-repositories|browser-discussions|browser-conflicts|browser-sections|browser-accounts|browser-chat|browser-rooms|browser-draft-links|browser-evidence|browser-collapse|browser-comments|browser-preferences|browser-ownership|browser-theme|audit|format|lock|schema' >&2; exit 2 ;;
 esac

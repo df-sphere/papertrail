@@ -62,10 +62,11 @@ paths['/session/']={'get':{**operation('Get current identity and CSRF token; exp
 paths['/login/']={'post':{**operation('Human login; obtain CSRF token from session first',obj({'username':S,'password':S},['username','password'])),'security':[]}}
 paths['/logout/']={'post':operation('Sign out of the current human session',obj({}))}
 paths['/account/']={'patch':operation('Update human profile or password; password change revokes owned agent tokens',obj({'current_password':S,'password':S,'name':S},['current_password']))}
-preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False, 'showResolvedPaperComments': False, 'showResolvedExperimentComments': False}
+preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False, 'showResolvedPaperComments': False, 'showResolvedExperimentComments': False, 'hideResolvedGeneralConversations': False, 'pdfZoom': 100}
 preference_properties = {name: {'type': 'boolean', 'default': default} for name, default in preference_defaults.items()}
+preference_properties['pdfZoom'] = {'type': 'integer', 'default': 100, 'minimum': 25, 'maximum': 300, 'description': 'Shared PDF zoom percentage for paper, editor, draft and comparison viewers.'}
 SCHEMA['components']['schemas']['Preferences'] = {**obj(preference_properties, preference_defaults), 'additionalProperties': False}
-preference_patch = {**obj({name: {'type': 'boolean'} for name in preference_defaults}), 'additionalProperties': False, 'minProperties': 1}
+preference_patch = {**obj({name: {key: value for key, value in prop.items() if key != 'default'} for name, prop in preference_properties.items()}), 'additionalProperties': False, 'minProperties': 1}
 paths['/account/preferences/'] = {
     'get': operation('Read the signed-in human account preferences; defaults do not create stored values', result=ref('Preferences')),
     'patch': operation('Save only supplied preferences for the signed-in human. Independent of paper commits; no password required.', preference_patch, ref('Preferences')),
@@ -96,10 +97,12 @@ paths['/agents/']={'get':operation('List owned active/unrevoked tokens, includin
 paths['/users/']={'post':operation('Root or a root agent granted users creates ordinary users. Requires a valid unique username and initial password meeting password rules. No administrator privileges or paper memberships are granted. Other humans and agents without that delegated root authority are denied.',
     {**obj({'username':{'type':'string','maxLength':150},'name':{'type':'string','maxLength':80},'password':{'type':'string','minLength':12,'maxLength':1000,'writeOnly':True}},['username','password']),'additionalProperties':False},
     obj({'id':S,'username':S,'name':S},['id','username','name']))}
+paths['/users/']['get']=operation('Root lists active human accounts for selecting paper collaborators. Root agents require the collaborators grant. Returns id, username and display name only, in username order; no passwords, email addresses or credentials.',result={'type':'array','items':obj({'id':S,'username':S,'name':S},['id','username','name'])})
+paths['/users/{user_id}/remove/']={'parameters':[{'in':'path','name':'user_id','required':True,'schema':{'type':'integer','minimum':1}}], 'post':operation('Root or a root agent granted users removes an account by deactivation. confirmed must be true. Revokes owned agents and all memberships; cancels queued/running website requests and expires draft credentials. Retains account identity, private chat/draft history and all authored content. Root and the last active owner of a paper are protected. Repeat-safe; no content commits.',obj({'confirmed':{'const':True}},['confirmed']))}
 paths['/users/']['post']['security']=[{'sessionCookie':[]}]
 paths['/users/']['post']['responses']['201']=paths['/users/']['post']['responses'].pop('200')
 paths['/agents/{agent_id}/revoke/']={'parameters':[{'in':'path','name':'agent_id','required':True,'schema':UUID}],'post':operation('Revoke an owned agent',obj({}))}
-paths['/papers/']={'get':operation('List accessible papers; root also sees each paper Git URL'),'post':operation('Root or a root agent granted papers clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
+paths['/papers/']={'get':operation('List accessible papers with stable service-local number and download_name. Numbers survive renames, index rebuilds and remove/reimport; root also sees each paper Git URL'),'post':operation('Root or a root agent granted papers clones an SSH repository. Empty repositories start a paper; valid Papertrail repositories restore their complete archive. Other contents are rejected. Imported accounts and credentials are never trusted. Optional ssh_key_id must belong to this URL and is retained for background pushes; omission uses server SSH configuration.',obj({'id':UUID,'git_url':S,'title':S,'description':S,'ssh_key_id':UUID},['id','git_url']),ref('Commit'),True)}
 paths['/papers/']['post']['responses']['201']=paths['/papers/']['post']['responses'].pop('200')
 paths['/agents/']['post']['responses']['201']=paths['/agents/']['post']['responses'].pop('200')
 paths['/papers/{paper_id}/']={'get':operation('Read current workspace or one historical commit',result=ref('Commit'))}
@@ -118,6 +121,7 @@ paths['/papers/{paper_id}/merges/{proposal_id}/']={'get':operation('Inspect merg
 for name in ('branches','merges'):
     post=paths[f'/papers/{{paper_id}}/{name}/']['post'];post['responses']['201']=post['responses'].pop('200')
 paths['/papers/{paper_id}/members/']={'get':operation('Paper owner lists paper memberships'),'post':operation('Root grants an existing account editor/reviewer membership; non-root paper owners and their agents cannot manage collaborators. Existing paper access and delegated collaborator permissions still apply.',obj({'username':S,'role':{'enum':['editor','reviewer']}},['username','role']))}
+paths['/papers/{paper_id}/members/remove/']={'post':operation('Root removes one existing user from this paper with explicit confirmation. Root agents require collaborators permission. Root paper access is protected. Other memberships and the account stay active; the user and their agents lose this paper access, pending website requests are cancelled and draft credentials expire. Authorship/content preserved; response is the updated membership list. An absent membership is a successful no-op.', obj({'username':S,'confirmed':{'const':True}},['username','confirmed']))}
 paths['/papers/{paper_id}/participants/']={'get':operation('List General, active paper users and their active unexpired paper-scoped agents for addressing comments. Available to all paper participants; no credentials returned.',result={'type':'array','items':ref('Recipient')})}
 paths['/papers/{paper_id}/export/']={'get':operation('Export retained history and referenced artifacts; excludes private security state',result=ref('Export'))}
 upload=operation('Upload a versioned PDF up to 12 MB',result=ref('Commit'),write=True)
@@ -129,7 +133,7 @@ preview['responses']['200']={'description':'Temporary draft; no publication. JSO
 paths['/papers/{paper_id}/edit/']['post']['responses']['400']['description']='Invalid draft or failed compilation; no commit, branch or artifact is added. A successful earlier preview never authorizes changed source.'
 paths['/papers/{paper_id}/edit/preview/']={'post':preview}
 paths['/papers/{paper_id}/artifacts/{digest}/']={'get':{'summary':'Read a published artifact under current paper permissions','parameters':[{'in':'path','name':'digest','required':True,'schema':{'type':'string','pattern':'^[a-f0-9]{64}$'}}],'responses':{'200':{'description':'Verified manuscript bytes','content':{'application/pdf':{'schema':{'type':'string','format':'binary'}}}}}}}
-paths['/papers/{paper_id}/artifacts/{digest}/']['get']['parameters'].extend([{'in':'query','name':'name','schema':file_reference['properties']['name'],'description':'Download filename for experiment files.'},{'in':'query','name':'download','schema':{'enum':['1']},'description':'Download rather than display the figure. Other reproduction files always download.'}])
+paths['/papers/{paper_id}/artifacts/{digest}/']['get']['parameters'].extend([{'in':'query','name':'name','schema':file_reference['properties']['name'],'description':'Optional download filename. Manuscripts require paper_<number>[_<ASCII-title>].pdf with the matching paper number and at most 64 title characters; experiment filenames retain their existing validation.'},{'in':'query','name':'download','schema':{'enum':['1']},'description':'Download rather than display a manuscript or figure. Other reproduction files always download.'}])
 paths['/papers/{paper_id}/artifacts/{digest}/']['get']['responses']['200']={'description':'Checksum-verified retained manuscript or experiment file, including historical figures.','content':{kind:{'schema':{'type':'string','format':'binary'}} for kind in ['application/pdf','image/png','image/jpeg','application/octet-stream']}}
 paths['/schema/']={'get':operation('This OpenAPI specification')}
 for path,methods in paths.items():
@@ -177,7 +181,7 @@ paths[review_path+'{review_id}/']={
  'get':operation('Read saved base/current/incoming conflicts and decisions',result=ref('ContentConflict')),
  'post':operation('Human owner saves each conflict choice, refreshes a stale comparison, discards, or confirms completion. Complete requires all choices, confirmed=true, a commit note, current pinned head and successful final compilation. Refresh clears decisions. Request IDs support exact retries.',review_action,ref('ContentConflict'),True)}
 paths[review_path+'{review_id}/preview/']={'post':operation('Compile the selected result without advancing content. Requires matching revision and current target; all conflicts resolved.',obj({'expected_revision':{'type':'integer'}},['expected_revision']),obj({'pdf_base64':{'type':'string','contentEncoding':'base64'},'revision':{'type':'integer'}},['pdf_base64','revision']))}
-paths[review_path+'{review_id}/artifacts/{digest}/']={'get':{'summary':'Download a retained incoming file under current paper access; scripts/inputs download and never execute.','responses':{'200':{'description':'Verified file bytes'}}}}
+paths[review_path+'{review_id}/artifacts/{digest}/']={'get':{'summary':'Download a retained incoming file under current paper access; scripts/inputs download and never execute. download=1 requests an attachment; manuscript name may use paper_<number>[_<ASCII-title>].pdf.','responses':{'200':{'description':'Verified file bytes'}}}}
 for path,methods in list(paths.items()):
     if path.startswith('/papers/') and '/conflicts/' in path:
         methods['parameters']=[{'in':'path','name':'paper_id','required':True,'schema':UUID}]
@@ -229,7 +233,7 @@ staging_action['properties']['document'] = ref('ManuscriptSource')
 paths['/papers/{paper_id}/staging/{proposal_id}/']['post']['summary'] += ' edit_paper saves document corrections to the resolved combined manuscript; requires conflicts permission and fresh heads, retains revision history, invalidates readiness, and preserves corrections through refresh with explicit conflicts against updated branch content.'
 paths['/papers/{paper_id}/staging/{proposal_id}/preview/']={'post':operation('Compile combined proposal and return pdf_base64, without publication',obj({'expected_revision':{'type':'integer'}},['expected_revision']))}
 paths['/papers/{paper_id}/staging/{proposal_id}/credential/']={'post':operation('Authorized agent obtains a seven-day maximum credential restricted to this open review task; plaintext returned once',obj({}))}
-paths['/papers/{paper_id}/staging/{proposal_id}/artifacts/{digest}/']={'get':operation('Read file retained in this proposal; revision=N pins historical file membership')}
+paths['/papers/{paper_id}/staging/{proposal_id}/artifacts/{digest}/']={'get':operation('Read file retained in this proposal; revision=N pins historical file membership; download=1 requests an attachment; manuscript name may use paper_<number>[_<ASCII-title>].pdf')}
 paths['/approvals/']={'get':operation('Human owner lists administrative/comment action requests; agents see only their own')}
 paths['/approvals/{approval_id}/']={'get':operation('Read exact redacted request and action status'),'post':operation('Human owner approves or rejects an exact unexpired request',obj({'action':{'enum':['approve','reject']}},['action']))}
 for path, methods in paths.items():
@@ -242,16 +246,17 @@ paths['/papers/{paper_id}/manuscript/']['post'].setdefault('requestBody',{}).set
 
 # Paper-wide collaboration is separate from content branch history.
 SCHEMA['info']['version'] = '0.20.0'
-SCHEMA['info']['description'] += ' Personal Pending and shared General rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant’s Pending list without gaining their reminder or approval authority.'
-paths['/papers/{paper_id}/pending/']={'get':operation('Read own Pending across all branches, including owned-agent recipients, ready draft approvals, open merge reviews, paper-scoped agent approvals and personal reminders. user_id selects another paper participant only for root with users permission; kind=comment|general_comment|draft|merge|reminder|approval; kind=general_comment selects unresolved conversations containing a General recipient, visible to every paper participant until resolved and restored when reopened. kind=comment includes both personal and General comments; counts.general_comment is a subset of counts.comment, counted once in pending_count. include_done=1; offset pagination returns 50 items, counts and next_offset.')}
+SCHEMA['info']['description'] += ' Personal Pending and paper Chat rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant’s Pending list without gaining their reminder or approval authority.'
+paths['/papers/{paper_id}/pending/']={'get':operation('Read own Pending across all branches, including owned-agent recipients, ready draft approvals, open merge reviews, paper-scoped agent approvals and personal reminders. user_id selects another paper participant only for root with users permission; kind=comment|general_comment|tagged_comment|draft|merge|reminder|approval; kind=general_comment selects unresolved conversations containing a General recipient, visible to every paper participant until resolved and restored when reopened. kind=comment includes both personal and General comments; counts.general_comment and counts.tagged_comment are subsets of counts.comment, counted once in pending_count. kind=tagged_comment selects explicit requests to the selected user or their owned agents. tagged, tagged_user, tagged_agents and tagged_comment_ids retain targeting even after General replies; comment_id identifies the displayed addressed comment. include_done=1; offset pagination returns 50 items, counts and next_offset.')}
 reminder_create=obj({'title':{'type':'string','maxLength':240},'notes':{'type':'string','maxLength':10000}},['title'])
 reminder_update=obj({**reminder_create['properties'],'status':{'enum':['open','in_progress','done']},'expected_revision':{'type':'integer','minimum':1}},['expected_revision'])
 paths['/papers/{paper_id}/reminders/']={'post':operation('Create a personal database reminder for the authenticated human or agent owner. Requires reminders permission; cannot assign another owner.',reminder_create,write=True)}
 paths['/papers/{paper_id}/reminders/{reminder_id}/']={'post':operation('Update own reminder with exact expected_revision; root views others read-only.',reminder_update,write=True)}
-paths['/papers/{paper_id}/rooms/']={'get':operation('List all shared rooms in this paper, 50 per page; follow next_cursor using before.'),'post':operation('Any participant with comments permission creates a paper room.',obj({'title':{'type':'string','maxLength':120}},['title']),write=True)}
+paths['/papers/{paper_id}/rooms/']={'get':operation('List shared rooms in this paper, 50 per page; follow next_cursor using before. attention_count per room and in the response counts unresolved conversations explicitly addressed to the authenticated user or their owned agents (General is excluded). attention_only=1 filters before pagination.'),'post':operation('Any participant with comments permission creates a paper room.',obj({'title':{'type':'string','maxLength':120}},['title']),write=True)}
 room_message=obj({'body':{'type':'string','maxLength':10000},'recipient':recipient_choice},['body'])
-paths['/papers/{paper_id}/rooms/{room_id}/threads/']={'get':operation('List room conversations, 50 per page; before=next_cursor. All paper participants can read.'),'post':operation('Start a conversation. General by default; all paper participants see General conversations in Pending until resolved. Explicit user/agent recipients reach that user or agent owner.',room_message,write=True)}
+paths['/papers/{paper_id}/rooms/{room_id}/threads/']={'get':operation('List room conversations, 50 per page; before=next_cursor. hide_resolved=1 excludes resolved conversations; tagged=1 returns unresolved conversations addressed to the caller or owned agents. Filters apply before pagination. Human responses include private expanded state, defaulting to open expanded/resolved collapsed; regular agent reads do not reveal the owner’s private display choices. tagged, tagged_user, tagged_agents and tagged_comment_ids identify addressed comments. All paper participants can read.'),'post':operation('Start a conversation. General by default; all paper participants see General conversations in Pending until resolved. Explicit user/agent recipients reach that user or agent owner.',room_message,write=True)}
 paths['/papers/{paper_id}/rooms/{room_id}/threads/{thread_id}/']={'get':operation('Read a conversation and retained author/recipient identities.'),'post':operation('Append a reply without overwriting others, or resolve/reopen with exact expected_revision. All room writes require comments permission and stable idempotency UUID; no branch changes.',obj({'action':{'enum':['reply','resolve']},**room_message['properties'],'resolved':{'type':'boolean'},'expected_revision':{'type':'integer','minimum':1}},['action']),write=True)}
+paths['/papers/{paper_id}/rooms/{room_id}/threads/{thread_id}/view/']={'patch':operation('Save only the authenticated account’s expanded boolean for this conversation. Human session or explicit account permission required; membership and room/thread scope enforced. Repeat-safe atomic upsert; no discussion revision, event or content commit. Other participants’ choices cannot be read or changed.', {**obj({'expanded':{'type':'boolean'}},['expanded']),'additionalProperties':False}, obj({'expanded':{'type':'boolean'}},['expanded']))}
 for path, methods in paths.items():
     if '/rooms/' in path or '/reminders/' in path or path.endswith('/pending/'):
         import re as _re
@@ -275,7 +280,7 @@ SCHEMA['info']['description'] += ' Passage/area comments retain original PDF ide
 SCHEMA['info']['version']='0.21.1'
 
 # Private chat uses separate owner-only database records and outbound workers.
-SCHEMA['info']['version']='0.22.7'
+SCHEMA['info']['version']='0.22.11'
 SCHEMA['info']['description'] = SCHEMA['info']['description'].replace('No general execution or chatbot endpoints.',
     'Private chat delegates requests to an owner-run Codex or Claude worker; the website does not call a model provider or run uploaded scripts.')
 SCHEMA['info']['description'] += (' Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. '
@@ -330,3 +335,137 @@ paths['/papers/{paper_id}/staging/{proposal_id}/']['delete'] = operation(
     'Human owner deletes an unpublished content draft at its exact revision. Requires confirmed=true; active agent requests must finish or stop first. Retains history, revokes review credentials and removes the draft from normal reads/lists/chat links. Published drafts and merges cannot be deleted.',
     obj({'expected_revision': {'type': 'integer', 'minimum': 1}, 'confirmed': {'type': 'boolean'}}, ['expected_revision', 'confirmed']), write=True)
 paths['/papers/{paper_id}/chat/{chat_id}/']['get']['summary'] += ' Includes recent_drafts: up to three distinct non-deleted proposals ordered by their newest request in this conversation, with title, branch, status and last_requested_at.'
+
+# Remote MCP discovers the same contract, including intentionally human-only routes.
+SCHEMA['info']['version'] = '0.24.0'
+paths['/schema/']['get']['parameters'] = [
+    {'in':'query','name':'catalog','schema':{'enum':['1']},'description':'List every operation concisely.'},
+    {'in':'query','name':'search','schema':S,'description':'Filter catalog by path or summary.'},
+    {'in':'query','name':'path','schema':S,'description':'Exact catalog path template; returns one operation and referenced definitions.'},
+    {'in':'query','name':'method','schema':{'enum':['GET','POST','PATCH','DELETE']}},
+    {'in':'query','name':'topic','schema':S,'description':'Empty lists workflow guides; otherwise returns the named guide.'},
+    {'in':'query','name':'mcp','schema':{'enum':['1']},'description':'Connection metadata for this website origin; never contains credentials.'},
+]
+SCHEMA['x-mcp'] = {'path':'/mcp','transport':'streamable-http','authentication':'Bearer agent token',
+                   'stateless':True,'discovery':'/api/schema/?mcp=1','guides':'/api/schema/?topic='}
+
+# Public room directory; private, explicitly joined Chat streams (separate from Agent chat).
+_room_base='/papers/{paper_id}/rooms/'
+_room=_room_base+'{room_id}/'
+_chat_description={'type':'string','minLength':1,'maxLength':3000}
+_chat_title={'type':'string','minLength':1,'maxLength':120}
+_chat_revision={'type':'integer','minimum':1}
+_chat_bool={'type':'boolean'}
+_chat_attachment=obj({'id':UUID,'name':S,'media_type':S,'size':{'type':'integer'},'sha256':S,'url':S})
+_chat_mention=obj({'id':S,'recipient':recipient_snapshot,'resolved':_chat_bool,'revision':_chat_revision,'can_resolve':_chat_bool})
+_chat_message=obj({'id':UUID,'room_id':UUID,'sequence':{'type':'integer','minimum':1},'body':S,'actor':{'type':'object'},'created_at':S,
+ 'mentions':{'type':'array','items':_chat_mention},'attachments':{'type':'array','items':_chat_attachment},
+ 'tagged':_chat_bool,'reply_to':{'type':['object','null'],'description':'Quoted original id, body excerpt, actor and sequence.'}})
+_chat_room=obj({'id':UUID,'paper_id':UUID,'title':S,'description':S,'is_member':_chat_bool,'member_count':{'type':'integer'},
+ 'attention_count':{'type':'integer'},'unread_count':{'type':'integer'},'latest_sequence':{'type':'integer'},
+ 'last_read_sequence':{'type':'integer'},'access_request':{'type':['object','null']}})
+paths[_room_base]={
+ 'get':operation('All paper collaborators may browse room names/descriptions. Nonmembers receive no message content, activity or mention counts. 50 items with next_offset; pass offset.',result=obj({'items':{'type':'array','items':_chat_room},'next_offset':{'type':['integer','null']}})),
+ 'post':operation('Create Chat room with required title/description; creator joins automatically. member_ids are existing paper collaborator user IDs. Agents act through their owner membership. No content commit.',obj({'title':_chat_title,'description':_chat_description,'member_ids':{'type':'array','maxItems':100,'items':S}},['title','description']),_chat_room,True)}
+paths[_room]={'get':operation('Read public directory metadata; private counts only for room members.',result=_chat_room),
+ 'patch':operation('Any room member edits the name or description.',obj({'title':_chat_title,'description':_chat_description}),_chat_room,True)}
+paths[_room+'members/']={
+ 'get':operation('Members only: items are member users; candidates are remaining paper collaborators; mentions are allowed human/agent recipients with stable id and canonical @handle. An owner room membership permits their authorized scoped agents.'),
+ 'post':operation('Any room member adds an existing paper collaborator, approving any pending access request. Cannot create accounts or add outsiders.',obj({'user_id':S},['user_id']),write=True)}
+paths[_room+'messages/']={
+ 'get':operation('Members only, including root. Last 50 messages by default, oldest first. before/after are exclusive sequence cursors; around is a message UUID. tagged=1 filters unresolved mentions to caller/owned agents before pagination. Returns room, items, has_before, has_after. Replies remain messages in this stream.',result=obj({'room':_chat_room,'items':{'type':'array','items':_chat_message},'has_before':_chat_bool,'has_after':_chat_bool})),
+ 'post':operation('Append message with body and/or up to5 own unsent attachment IDs. reply_to quotes a message in this same room. Known @handles and explicit mentions IDs create individual actionable requests. Untagged messages never enter Pending. No content commit.',obj({'body':{'type':'string','maxLength':32000},'reply_to':{'type':['string','null'],'format':'uuid'},'mentions':{'type':'array','maxItems':40,'items':S},'attachment_ids':{'type':'array','maxItems':5,'uniqueItems':True,'items':UUID}}),_chat_message,True)}
+paths[_room+'messages/{message_id}/']={'get':operation('Read one room message, quoted reply, retained authors, individual mentions and authenticated attachment URLs.',result=_chat_message)}
+paths[_room+'messages/{message_id}/mentions/']={'post':operation('Sender or addressed user/agent owner resolves/reopens one mention with exact revision. Other recipients remain pending independently.',obj({'recipient_id':S,'resolved':_chat_bool,'expected_revision':_chat_revision},['recipient_id','resolved','expected_revision']),_chat_message,True)}
+paths[_room+'read/']={'post':operation('Human only: advance own last-read sequence monotonically, bounded by newest message. Does not resolve mentions.',obj({'sequence':{'type':'integer','minimum':0}},['sequence']))}
+paths[_room+'legacy-location/']={'get':operation('Members only: map retained thread_id and optional comment_id to migrated message_id for old links.')}
+paths[_room+'access-requests/']={
+ 'get':operation('All paper collaborators see pending access requests for this room, with requester, note, revision and can_decide/can_cancel. Message content remains private.'),
+ 'post':operation('Nonmember requests access; only one pending request per user/room. Visible to every paper participant and in Pending until decided/cancelled.',obj({'note':{'type':'string','maxLength':1000}}),write=True)}
+paths[_room+'access-requests/{request_id}/']={'post':operation('Any room member approves/declines; requester alone cancels. Exact revision required; approval adds user membership and removes pending item for everyone.',obj({'action':{'enum':['approve','decline','cancel']},'expected_revision':_chat_revision},['action','expected_revision']),write=True)}
+paths[_room+'attachments/']={
+ 'get':operation('List own unsent uploads for this room, up to50. Members only.'),
+ 'post':operation('Upload a private file to attach in a subsequent message. Up to10 MiB decoded; PDF, PNG/JPEG (up to16 million pixels), UTF-8 .tex/.txt/.md/.csv. Up to50 unsent files per sender/room; no execution. Response contains id/name/size/media_type/sha256/url. Database storage, independent of Git.',obj({'name':{'type':'string','maxLength':120},'content_base64':{'type':'string','contentEncoding':'base64','maxLength':13981016},'sha256':{'type':'string','pattern':'^[a-f0-9]{64}$'}},['name','content_base64']),_chat_attachment,True)}
+paths[_room+'attachments/{attachment_id}/']={
+ 'get':operation('Authenticated binary download, members only; unsent uploads only to uploader. Private/no-store/nosniff. inline=1 permitted only for published PNG/JPEG; other files force download.'),
+ 'delete':operation('Remove only own unsent upload; stable idempotency UUID required.',obj({}),write=True)}
+paths[_room+'attachments/{attachment_id}/']['get']['responses']['200']={'description':'Private attachment bytes','content':{'application/octet-stream':{'schema':{'type':'string','format':'binary'}}}}
+for _legacy in (_room+'threads/',_room+'threads/{thread_id}/'):
+ paths[_legacy]['get']['summary']=paths[_legacy]['get']['summary'].replace('All paper participants can read.','')+' Legacy read only; explicit room membership is required, including root. Use messages/ for the active stream.'
+ paths[_legacy]['post']=operation('Retired legacy conversation write returns410; use messages/ and per-message mentions instead. Existing history remains readable.')
+ paths[_legacy]['post']['responses']={'410':{'description':'Use room messages API.'},'404':{'description':'Room membership required.'}}
+ paths[_legacy]['post']['deprecated']=True
+paths['/papers/{paper_id}/pending/']['get']['summary']+=' Chat messages are private and enter Pending only for unresolved explicit tags; root user filtering never bypasses room membership. kind=room_access shows pending room access requests to all paper collaborators. Untagged Chat messages are excluded; General paper/experiment comments retain their existing policy.'
+for _path,_fields in {
+ _room_base:{'offset':{'type':'integer','minimum':0}},
+ _room+'messages/':{'before':{'type':'integer','minimum':1},'after':{'type':'integer','minimum':1},'around':UUID,'tagged':{'enum':['0','1']}},
+ _room+'legacy-location/':{'thread_id':UUID,'comment_id':UUID},
+ _room+'attachments/{attachment_id}/':{'inline':{'enum':['0','1']}},
+}.items():
+ paths[_path]['get']['parameters']=[{'in':'query','name':name,'schema':value} for name,value in _fields.items()]
+for _path in (_room_base,_room+'messages/',_room+'access-requests/',_room+'attachments/'):
+ paths[_path]['post']['responses']['201']=paths[_path]['post']['responses'].pop('200')
+SCHEMA['info']['description']+=' Chat room directories and access requests are paper-visible; room messages and files require explicit membership even for root. Mentions create per-recipient Pending requests. Private Agent chat remains a separate service.'
+
+# Supply parameters for paths added after the original contract was constructed.
+import re as _schema_re
+for _path, _entry in paths.items():
+    _existing = {p['name']:p for p in _entry.get('parameters',[]) if p['in']=='path'}
+    for _name in _schema_re.findall(r'{(.*?)}', _path):
+        _existing.setdefault(_name, {'in':'path','name':_name,'required':True,
+            'schema': {'type':'integer','minimum':1} if _name=='user_id' else
+                      {'type':'string','pattern':'^[a-f0-9]{64}$'} if _name=='digest' else UUID})
+    if _existing: _entry['parameters'] = list(_existing.values())
+
+# Structured editor buffers permit incomplete data; committed evidence has stricter schemas.
+SCHEMA['components']['schemas']['EditorBuffer']['oneOf'] = [
+    obj({'document':obj({'format':{'enum':['latex','markdown']},'title':{'type':'string','maxLength':240},
+        'body':{'type':'string','maxLength':2*1024*1024}},['format']),
+        'description':{'type':'string','maxLength':3000},'compile_error':{'type':'string','maxLength':20000}},['document']),
+    obj({'fields':obj({**{key:{'type':'string','maxLength':100000} for key in
+             ('title','question','summary','conclusions','metrics','note')},'tab_ids':{'type':'array','items':S}}),
+         'evidence':{'type':'object','description':'Unfinished Evidence shape; see workflow guide and preserve all fields.'},
+         'scripts':{'type':'array','items':obj({'name':S,'content':S})},
+         'uploads':{'type':'object','additionalProperties':obj({'sha256':S,'content_base64':S},['sha256','content_base64'])}},
+         ['fields','evidence','scripts','uploads'])]
+
+_query_fields = {
+ '/staging/': {'mine':S,'closed':S}, '/papers/{paper_id}/staging/':{'branch':S},
+ '/papers/{paper_id}/staging/{proposal_id}/':{'revision':{'type':'integer','minimum':1}},
+ '/papers/{paper_id}/staging/{proposal_id}/artifacts/{digest}/':{'revision':{'type':'integer','minimum':1},'download':S,'name':S},
+ '/papers/{paper_id}/conflicts/{review_id}/artifacts/{digest}/':{'download':S,'name':S},
+ '/papers/{paper_id}/chat/':{'archived':S},
+ '/papers/{paper_id}/chat/{chat_id}/messages/':{'before':{'type':'integer','minimum':0},'after':{'type':'integer','minimum':0}},
+ '/papers/{paper_id}/drafts/':{key:S for key in ('kind','branch','base_commit','target')},
+ '/papers/{paper_id}/drafts/{draft_id}/':{'after_revision':{'type':'integer','minimum':1},'history':S},
+}
+for _path, _fields in _query_fields.items():
+    _params=paths[_path]['get'].setdefault('parameters',[])
+    for _name,_type in _fields.items():
+        if not any(p['in']=='query' and p['name']==_name for p in _params):
+            _params.append({'in':'query','name':_name,'schema':_type})
+# These administrative operations also accept explicitly delegated root agents.
+for _path in ('/account/ssh-keys/','/account/repository-connection/','/users/'):
+    for _method, _op in paths[_path].items():
+        if _method in ('get','post'): _op.pop('security',None)
+paths['/chat/jobs/{job_id}/']['post']['summary'] += ' event_id is required for session/progress/approval/complete/fail; use stable IDs across retries. status/release do not require it.'
+
+SCHEMA['info']['version']='0.25.0'
+reply_settings=obj({'auto_reply_rooms':{'type':'boolean'},'auto_reply_comments':{'type':'boolean'}})
+paths.update({
+ '/presence/':{'post':operation('Human-only website heartbeat. active=false marks away; contact expires after65 seconds. Visible only to fellow room members.',obj({'active':{'type':'boolean'}},['active']))},
+ '/agents/{agent_id}/reply-preferences/':{'get':operation('Human owner reads per-agent automatic reply preferences; both default off.',result=reply_settings),
+   'patch':operation('Human owner saves automatic replies. Enabling queues retained unhandled requests; disabling cancels running work and pauses queued requests. Existing grants and draft review still apply.',reply_settings,result=reply_settings)},
+ '/agent-inbox/':{'get':operation('Account-level agent reads only its own eligible addressed requests; queued, working or failed. Does not mark messages read or requests resolved.'),
+   'post':operation('Shared worker/MCP queue. claim uses stable Idempotency-Key and returns request id, claim and source context. Renew with heartbeat every60s; expiry becomes failed, never silently replays. complete posts body once to original room/discussion, optionally with proposal_id. fail ends execution. No other agent or human may claim.',
+      obj({'action':{'enum':['claim','heartbeat','complete','fail']},'id':UUID,'claim':UUID,'body':{'type':'string','maxLength':32000},'proposal_id':UUID},['action']),write=True)},
+ '/agent-inbox/{request_id}/':{'post':operation('Human agent owner stops or explicitly retries failed work after inspection. Does not resolve the source request.',obj({'action':{'enum':['cancel','retry']},'confirmed':{'const':True}},['action','confirmed']))},
+ '/papers/{paper_id}/rooms/{room_id}/members/remove/':{'post':operation('Human room creator/manager or member root removes a person/agent. People may leave; agent owners may remove their agents. Keep at least one human member; creator departure transfers management to earliest remaining member. Removing a person removes their room agents and stops requests. Retain messages.',obj({'user_id':S,'agent_id':UUID,'confirmed':{'const':True}},['confirmed']),write=True)},
+})
+paths['/papers/{paper_id}/rooms/{room_id}/members/']['post']=operation('Any member adds one paper user or an authorized agent whose owner is already a room member. Explicit room agent membership is required.',obj({'user_id':S,'agent_id':UUID}),write=True)
+paths['/papers/{paper_id}/rooms/{room_id}/members/']['get']['summary']='Member-only username roster, removable human/agent entries, add candidates and private expiring presence. Worker listening differs from MCP last-active; no private machine paths exposed.'
+for _path, _entry in paths.items():
+    _existing={p['name']:p for p in _entry.get('parameters',[]) if p['in']=='path'}
+    for _name in _schema_re.findall(r'{(.*?)}',_path):
+        _existing.setdefault(_name,{'in':'path','name':_name,'required':True,'schema':UUID})
+    if _existing: _entry['parameters']=list(_existing.values())

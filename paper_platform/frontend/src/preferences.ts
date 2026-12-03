@@ -1,4 +1,5 @@
-export type PreferenceName =
+type BooleanPreferenceName =
+  | "hideResolvedGeneralConversations"
   | "showPaperComments"
   | "showExperimentComments"
   | "showResolvedPaperComments"
@@ -6,10 +7,15 @@ export type PreferenceName =
   | "autoCompile"
   | "darkMode"
   | "originalPaperColors";
-export type Preferences = Record<PreferenceName, boolean>;
+export type Preferences = Record<BooleanPreferenceName, boolean> & {
+  pdfZoom: number;
+};
+export type PreferenceName = keyof Preferences;
 type Storage = Pick<globalThis.Storage, "getItem" | "removeItem">;
 
 export const defaultPreferences: Preferences = {
+  pdfZoom: 100,
+  hideResolvedGeneralConversations: false,
   showPaperComments: true,
   showExperimentComments: false,
   showResolvedPaperComments: false,

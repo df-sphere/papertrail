@@ -143,6 +143,10 @@ class Worker:
             except Exception as error:
                 if isinstance(error, APIError) and error.status in (401, 403, 409):
                     self.cancelled.set(); self.stop.set()
+                elif isinstance(error, APIError) and error.status == 404 and self.current:
+                    # Revoking one paper hides its active job. Cancel that run;
+                    # the service can still handle other authorized papers.
+                    self.cancelled.set()
                 if time.monotonic()-self.last_contact > 60:
                     self.cancelled.set()
 

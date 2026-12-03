@@ -119,14 +119,23 @@ def materialize(values, reachable):
     return threads
 
 
-def read(archive, branch, commit=None):
+def read(archive, branch, commit=None, *, viewer=None, include_activity=True):
     records = archive.records()
     branch, record, reachable = context(archive, records, branch, commit)
     values = ensure_migrated(archive, records)
     from .upstream import discussion_status
     from .anchors import for_revision
     threads = materialize(values, reachable)
+    activity = {}
+    if include_activity:
+        from .agent_inbox import public_status
+        from .models import AgentInboxRequest
+        ids=['comment:'+c['id'] for t in threads.values() for c in t['comments']]
+        for row in AgentInboxRequest.objects.filter(paper_id=archive.paper_id,source_id__in=ids).select_related('agent__owner','job__proposal','proposal'):
+            activity.setdefault(row.source_id,[]).append(public_status(row,viewer))
     for thread in threads.values():
+        for comment in thread['comments']:
+            if include_activity: comment['agent_requests']=activity.get('comment:'+comment['id'],[])
         if thread.get("anchor"):
             thread["display_anchor"] = for_revision(thread, record, reachable)
     if not branch.startswith('review/'):
@@ -161,7 +170,7 @@ def target_for(record, target):
     return {'kind': kind, 'id': identity}
 
 
-def write(archive, branch, commit, command, actor, request_id):
+def write(archive, branch, commit, command, actor, request_id, *, authorize=None, on_accept=None):
     if not isinstance(command, dict):
         raise ArchiveError('Expected a comment command.')
     request_id = uid(request_id)
@@ -170,6 +179,7 @@ def write(archive, branch, commit, command, actor, request_id):
     digest = fingerprint(canonical({'branch': branch, 'commit': record['id'], 'command': command, 'actor': actor['id']}))
     with locked(archive) as log:
         migrate_locked(archive, log, records)
+        if authorize is not None: authorize()
         retry = DiscussionEvent.objects.filter(paper=log, request_id=request_id).first()
         if retry:
             if retry.value['request_hash'] != digest:
@@ -243,6 +253,10 @@ def write(archive, branch, commit, command, actor, request_id):
             raise ArchiveError('Unsupported comment operation.')
         thread.pop('version', None)
         accepted = append(log, thread, record['id'], branch, request_id, digest, now)
+        if kind == 'comment':
+            from .agent_inbox import enqueue_comment
+            enqueue_comment(archive.paper_id, thread, thread['comments'][-1])
+        if on_accept is not None: on_accept(accepted)
         # Database save and outgoing notification are one transaction.
         PaperUpstream.objects.filter(paper_id=archive.paper_id, removed_at=None).exclude(git_url='').update(
             requested_discussion_revision=log.revision, next_attempt_at=timezone.now())

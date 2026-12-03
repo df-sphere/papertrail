@@ -1,3 +1,80 @@
+Implemented and live, 2026-12-03 — Single Chat room removal flow (frontend0.25.2):
+- Chat Members has one Remove member action, a searchable allowed person/agent picker
+  without a default selection, then a separate confirmation naming the member and room.
+- Cancel/Back/Escape, safe keyboard focus, inline errors, stale-selection checks and
+  last-person protection. Self-selection leaves the room through the same flow.
+- Existing removal permissions/history retention apply. Paper collaborators and root
+  account management retain their existing controls, as explicitly requested.
+- 4 new unit cases,22 frontend test files,1 backend regression,13 browser workflows
+  and live asset verification pass. No live data changes or source commit; API0.25.0.
+
+Implemented and live, 2026-12-03 — Chat scroll behavior (frontend0.25.1):
+- Room and Agent chat follow new messages when already at the bottom; typing/sending
+  while scrolled up preserves the visible message and loaded history. Separate old
+  room windows remain intact until Jump to latest. Delayed and failed sends tested.
+- 5 new unit cases,21 frontend test files,8 isolated browser workflows and live asset
+  verification pass. API remains0.25.0; no restart, database change or source commit.
+
+Implemented and tested, 2026-12-02 — Chat presence and automatic agent inbox (0.25.0):
+- Human labels use usernames; agents appear as agentname (username). Presence expires,
+  and MCP-only activity is distinguished from a continuously listening worker.
+- Explicit removable agents in each room; creator/member root removes people,
+  users can leave, owners remove their agents. Existing history is retained; removing
+  access cancels pending work. Last human protected; departed creator role transfers.
+- Per-agent DB settings for room and comment replies default off. Human direct agent
+  tags, direct replies and addressed comments create shared claimed work. Agent messages
+  do not trigger loops. Source grants, membership and resolution are rechecked.
+- Worker and MCP share expiring claims; fresh worker sessions isolate request context.
+  Responses appear once at their source, remain unresolved for human acknowledgement,
+  and preserve existing draft-first content permissions. Explicit retry after failure.
+- Inbox is an agent tool, not a new website page. Source requests show status/draft
+  links; owners can stop/retry work and open its private execution for questions.
+- MCP recommends inbox checks at startup/between tasks/before finishing. Unattended
+  monitoring requires the continuous service or client scheduling. Restart existing
+  workers to load updated local instructions; no model calls made during validation.
+- Tests, migration rehearsal, activation and live root/alice verification passed.
+  See PLAN and paper_platform/test-results/agent-inbox-finish.status before resuming.
+
+Implemented, 2026-12-02 — History task list removed (0.24.1 frontend patch):
+- User approved removing Tasks in this commit. Saved records/history exports remain;
+  existing task-comment links still open from Pending. API remains0.24.0.
+- 4 backend tests,5 isolated browser checks and live root/Alice checks pass.
+- This supersedes the task-button navigation finding below by removing that path;
+  it does not change shared discussion-focus logic.
+
+Historical review finding, 2026-12-02 — History tasks (0.24.0, superseded above):
+- Selected commit task snapshots work;4 API checks pass. Legacy tasks are separate
+  from private Pending reminders and have no create/edit/status controls in History.
+- Reproduced: open task A's comment from Pending, click Discuss task on B; composer
+  remains on A and new comments land on A. The proposed fix was to clear stale
+  focusedDiscussion when selecting another task and test that exact transition.
+- Review only; no application or live-data change applied. Evidence:
+  paper_platform/test-results/history-tasks-review.json.
+
+Paper Chat rooms, 2026-12-02 — 0.24.0 (implemented, tested and live):
+- General is renamed Chat; one chronological stream per room, inline quoted replies.
+- Every room requires a name and description; any member can edit them. Directory
+  names/descriptions are visible to all paper collaborators; messages/files/member
+  lists require explicit membership, including root. Authorized agents share their
+  owner's room membership while retaining existing permission/scope limits.
+- Creator joins automatically and selects paper collaborators; any member may add
+  more. Nonmembers request access, visible to every paper user in Pending until a
+  member approves/declines or the requester cancels. Paper removal revokes rooms.
+- @username and canonical agent handles support multiple tags. Only unresolved
+  explicit tags enter Chat-message Pending. Per-recipient resolution; untagged
+  messages create unread activity only. General paper/experiment policy unchanged.
+- Attach PDF/PNG/JPEG/UTF-8 TeX/text/Markdown/CSV,10 MiB/file,5 files/message.
+  Private authenticated downloads; unsent files reusable/removable by uploader.
+  Stored in database along with messages, members, requests and unread state, not Git.
+- Mentions filter includes old history; reply/Pending links highlight exact messages;
+  five-second visible-page updates preserve reading position. Hide-resolved setting
+  remains database-backed. Private Agent chat is separate; tags do not execute agents.
+- Migrations0022/23 preserve old room history, authors, timestamps and resolution,
+  add existing paper collaborators to old rooms, and supply editable descriptions.
+  Old conversation collapse choices retained but no longer used by the stream UI.
+  MCP tools/guide/schema updated; older copied connectors use generic new routes.
+  No content commits needed; full database backup includes Chat files and history.
+
 PAPERTRAIL: REQUIREMENTS AND NEXT IMPLEMENTATION PLAN
 ===================================================
 Date: 2026-11-24
@@ -6,6 +83,18 @@ Implementation baseline: application 0.13.0 (commit-linked database discussions)
 Source milestone: 0.13.0, Store commit-linked comments in database and add resolved
 discussion controls, recorded at the user's request on top of6a80f9a (0.12.0).
 Status: requirements tracker and brainstorming; implemented items are labeled.
+
+Implemented 2026-12-02 — 0.23.0 authenticated website MCP:
+- /mcp Streamable HTTP; per-request Bearer authentication and existing API permissions.
+- 16 tools, 11 guide topics, all94 API operations searchable with exact input schemas.
+- Paper/edit buffers, staging, experiments/evidence/sections, comments/General/Pending,
+  private chat worker contracts, merges/conflicts and delegated administration documented.
+- Human-only decisions remain protected; private chats are not made public by discovery.
+- URL copy in Account & agents; local stdio adapter optional. No OAuth flow or universal
+  client compatibility claim; remote client must support Bearer headers. HTTP requests
+  are stateless; review-only executors should use restricted task credentials.
+- Chat polling/model execution still requires the local worker; the website MCP supplies
+  tools and instructions only. Prior future-MCP notes below describe earlier baselines.
 
 Latest user decision, 2026-11-24 — database discussions (0.13.0):
 - Move comments to the database, retaining the commit they belong to and their
@@ -28,15 +117,75 @@ all retained paper files/heads and existing discussion history preserved.
 Earlier dated comment-in-content-commit requirements below are superseded by this
 approved policy. Retained historical records stay byte-for-byte unchanged.
 
-General conversations and mentions, 2026-12-01 — requested, not implemented:
-- Add Hide resolved conversations in General and account Preferences; save in DB.
-- Allow open and resolved conversations to expand/collapse individually.
-  Persist each conversation's display state per user.
-- Pending should identify conversations where the user is tagged.
-- Highlight General rooms containing requests for the user and provide navigation
-  to their addressed comments/conversations so requests are easy to find.
-The request was interrupted before implementation. Source milestone0.22.7 contains
-completed editor navigation/search only; these General changes are next pending work.
+Copyable MCP connector, 2026-12-02 — 0.22.12 delivered/tested:
+- ./papertrail_mcp_client includes connector, README, launch/offline installer,
+ 28 dependency wheels and hashed manifest/requirements; no credentials or papers.
+- Current bundle Linux x86_64/CPython3.13/glibc>=2.34. Destination details not yet
+  supplied; matching wheels required elsewhere. Python/venv is a prerequisite.
+- mcp_server.py directly reads PAPER_API_URL/TOKEN; --url/--token-file override.
+  --help/version work without SDK; --check verifies dependencies/auth/read access.
+-25 checks and clean copied-folder offline install/15-tool discovery pass.
+  Website unchanged0.22.11, no live writes, service restart or source commit.
+
+User removal and role verification, 2026-12-02 — 0.22.11 implemented/tested/live:
+- Root Account Active users supports confirmed Remove user (deactivation, not
+  erasure); removes memberships and revokes agents and outstanding website requests.
+- Users on this paper supports confirmed Remove from paper, preserving account and
+  other papers. Both retain authorship/history; root protected, last owner guarded.
+- Menu member list/user selector and comment recipients refresh after removal.
+  Profile loads signed-in saved name and @username separately from new-user forms.
+- Current human/agent role enforced: reviewers read/discuss on every branch;
+  editors change their own branches; only root/authorized root agents write master.
+  Existing drafts cannot be changed/published after downgrade. Removal revokes
+  scoped credentials even if membership is later restored.
+-28 backend checks,84 frontend units,10 isolated browser workflows and worker
+  cancellation unit pass. Live root/Alice checks pass; business DB values and57
+  paper files preserved. No real account/access changes, migration or commit.
+
+Root collaborator management, 2026-12-02 — 0.22.10 implemented/validated/live:
+- Root sees active accounts in a dropdown grouped by current paper membership.
+  Newly created users are selected automatically. Current users/roles appear in
+  Users on this paper in the account menu and update immediately after saving.
+- Local loading/success/error feedback, retryable directory loading and duplicate
+  submission guards make Add to paper results visible. Existing roles can update;
+  owner membership remains protected. Recipient selectors refresh immediately.
+- Minimal directory GET requires root or a root agent with collaborators permission.
+  No credentials exposed, membership rules unchanged, no content commit or migration.
+-15 account tests,84 frontend unit cases and7 isolated browser workflows pass.
+
+PDF preferences and paper identity, 2026-12-01 — 0.22.9 implemented/validated/live:
+- Editable25–300% PDF zoom and ten-point +/- buttons share a database-backed user
+  setting, including Account Preferences, paper/editor/drafts/merge and diff previews.
+  Native Open From/To PDF links receive the saved initial zoom; browser-native zoom
+  changes are separate from the Papertrail preference.
+- Each paper has a durable service-local number; downloads use paper_N_short-title.pdf
+  with a safe64-character title, falling back to paper_N.pdf. Rename/remove/reimport
+  and disposable-index rebuilds retain the number; DB backup preserves assignments.
+- Private means authenticated paper workspace, not remote Git visibility. Root alone
+  sees Add paper and Account & agents→Papers with generated SSH repository-key setup.
+- Migration0021 adds only identity/preference metadata. Existing artifact bytes and
+  Git history are not renamed. API/unit/browser checks cover persistence and access.
+
+General conversations and mentions, 2026-12-01 — 0.22.8 implemented/validated/live:
+- Hide resolved conversations in General and Account Preferences share one DB value.
+- All conversations have Expand/Collapse; each choice is private per user/thread,
+  retained across logins, browsers and resolution/reopening. Unsaved defaults remain
+  open expanded/resolved collapsed; hiding resolved defaults off.
+- Pending shows Tagged you/Tagged your agent badges and a Tagged conversations filter.
+  General replies never obscure an earlier explicitly addressed request.
+- General highlights rooms/counts for unresolved requests to the user/owned agents.
+  Click the for-you badge for a grouped chooser of addressed comments; selecting
+  expands the chosen conversation and scrolls/highlights the exact comment without
+  hiding rooms. Requests for me remains the separate explicit filter. Go/Next request
+  cycles inside a conversation. Counts represent conversations, not individual replies.
+  Tags use structured To recipients, not body-text @mentions. Viewing never resolves.
+- Filters precede pagination; room ordering is explicit and stable. General shared
+  Pending behavior remains; overlapping counts never inflate the total.
+- Migration0020 adds only preference/view storage; no content branch advancement.
+  Unit/API/browser and live Alice/root checks pass; all old DB values and57 common
+  files retained through migration/activation. No source commit requested.
+Follow-up observed during validation: transient LoginAttempt SQLite lock when login
+overlaps worker polling; retry succeeded. Investigate login write reservation separately.
 
 Editor navigation/search, 2026-12-01 — 0.22.7 implemented/validated and live:
 - Source typing preserves its viewport, including while PDF following is enabled.

@@ -53,6 +53,19 @@ class Callbacks:
 
 
 class WorkerTests(unittest.TestCase):
+    def test_heartbeat_cancels_inaccessible_paper_job_without_stopping_other_papers(self):
+        worker = Worker.__new__(Worker)
+        worker.stop = Mock(); worker.stop.wait.side_effect = [False, True]
+        worker.cancelled = threading.Event()
+        worker.api = Mock()
+        worker.service_id, worker.instance = str(uuid4()), str(uuid4())
+        worker.runtime_ready, worker.runtime_error = True, ''
+        worker.current = {'id': str(uuid4())}
+        worker.event = Mock(side_effect=APIError('Paper not found', 404))
+        worker.heartbeat()
+        self.assertTrue(worker.cancelled.is_set())
+        worker.stop.set.assert_not_called()
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.path=Path(self.temp.name)

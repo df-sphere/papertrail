@@ -1,3 +1,331 @@
+SOURCE MILESTONE — 2026-12-03: user requested commit; frontend0.25.2/API0.25.0.
+Commit scope is all completed application work sincefb36b5b, title:
+Add authenticated agent collaboration and private Chat rooms.
+101 selected source/docs/test files; whitespace and credential-pattern scan clean.
+Keep user AGENTS.md edits, pending_paper.txt, run-meeting.sh and credential scripts
+outside commit. Generated clients/runtime/builds ignored. No push requested. Check
+git log for final milestone hash; SUMMARY records validation and scope. All approved
+implementation tasks complete; site remains on gnr-1:8766, shell on gnr-2.
+
+CURRENT — 2026-12-03: Chat room removal COMPLETE, frontend0.25.2/API0.25.0 live.
+User approved Chat rooms only. Single Members > Remove member picker/confirmation;
+no default target, allowed human/agent choices, self-leave, last-person guard, Cancel
+focus, inline errors and stale membership selection invalidation. General.tsx uses
+existing API with duplicate-submit gate. Paper/account controls untouched.
+4 new unit cases,22 frontend test files,1 backend test,9 removal browser workflows
+and4 inbox regressions pass. Initial hidden-label selector collisions corrected and
+both browser suites rerun. Dark/narrow screenshot inspected. Exact served assets match
+tested .runtime/room-remove-dist on gnr-1:8766; no service restart/migration/live DB
+writes/model calls. Reports test-results/room-remove-{browser,activation,live}.json;
+inbox regression also updates agent-inbox-browser.json. Old index backup
+.runtime/room-remove-index-before-20261203T181945Z.html. Current terminal is gnr-2;
+do not start duplicate service. No required work remains; no commit requested.
+Preserve all earlier uncommitted work and never inspect credential scripts.
+
+PREVIOUS IMPLEMENTATION — 2026-12-03: Chat room removal only, frontend0.25.2 testing.
+User approved rooms-only scope. Added RemoveRoomMember.tsx and roomMembers.ts:
+single Members action, no default radio selection, searchable allowed people/agents,
+Continue then explicit confirmation with Cancel focused, Back/Cancel/Escape, local
+errors and stale-target invalidation. Last person blocked; self-leave uses same flow.
+General callback reuses existing API, gates duplicate writes; no backend changes.
+Build staged .runtime/room-remove-dist;22 frontend test files pass (4 new unit cases).
+Synthetic room-remove-browser and updated agent-inbox-browser currently running;
+logs test-results/room-remove-{browser,inbox-regression,backend}.log. Need finish
+validation, inspect dark/narrow screenshot, activate assets only and verify gnr-1.
+Current terminal gnr-2; no duplicate service/restart. Live frontend still0.25.1/API0.25.0.
+No commit requested; preserve prior changes and never inspect credential scripts.
+
+PREVIOUS DISCUSSION — 2026-12-03: consolidate removal controls; scope pending.
+User asks opinion on one Remove button, then target list and conscious confirmation.
+Inspected General.tsx (human/agent rows), Collaborators.tsx and Users.tsx; each has
+per-row buttons. Recommend one entry per view, no selected target by default, explicit
+named final confirmation; preserve existing permissions/history. Clarify rooms-only
+versus also paper access/account removal before implementation. No code/runtime/tests
+changed; no commit requested. Existing frontend0.25.1/API0.25.0 site on gnr-1:8766.
+
+PREVIOUS — 2026-12-03: Chat scroll fix COMPLETE, frontend0.25.1/API0.25.0 live.
+Room sends now merge into loaded history instead of replacing latest50/forcingbottom.
+chatScroll.ts supplies bottom tolerance8px + contiguous/filtered message merging;
+General uses layout effect after message render; Agent chat no forcedbottom on send.
+5 unit cases,21 frontend test files,8 synthetic browser workflows all pass. Reports
+test-results/chat-scroll-{browser,activation,live}.json + logs. Live assets verified
+on gnr-1:8766 via SSH from current gnr-2 terminal. No restart/migration/live DB writes,
+model calls or commit. Old frontend index .runtime/scroll-index-before-20261203T175342Z.html.
+No required work remains. Preserve prior uncommitted work and credential scripts.
+
+PREVIOUS — 2026-12-03: approved Chat/agent task COMPLETE, 0.25.0 live.
+Resumed and reread all instructions/history. This terminal is on gnr-2; service is
+still on gnr-1:8766. Read-only SSH to gnr-1 confirmed expected frontend assets and
+papertrail-preview tmux session. Do not start a duplicate instance on gnr-2 against
+the shared database. No further implementation/activation/testing required. No
+commit requested; preserve all prior uncommitted work and credential scripts.
+User controls: Chat > Members for human/agent membership; Account & agents for
+off-default automatic replies. Inbox remains agent-only; statuses are beside source
+requests. Existing workers need restart to load updated prompts/tools; no worker was
+restarted or model called. Current host check did not change DB/preferences/content.
+
+CHECKPOINT — 2026-12-02: 0.25.0 activation and live checks COMPLETE.
+All required targeted tests now pass, including15 new lifecycle/concurrency cases,
+41 connector/worker checks,20 UI test files,4 new +8 existing browser workflows.
+Private migration rehearsal preserved42 tables; final username/plural build passes.
+Completed: tmux session papertrail-inbox-upgrade ran paper_platform/.runtime/
+finish_agent_inbox.sh. Durable state: paper_platform/test-results/agent-inbox-finish.
+status and .log; activation and live JSON reports beside them. Inspect these first
+on resume. Backup accounts-pre-agent-inbox-20261203T040035Z.sqlite3 created.
+Activation JSON confirms42 old tables/71 files preserved and defaults off. Website
+0.25.0 running on gnr-1:8766. Live root screenshot confirms username footer but was
+captured before member rows finished loading; await roster render before any later
+visual assertion/screenshot. Isolated full browser workflows already passed.
+Do not repeat activation if its report exists. User authorized this work;
+no further input needed, no commit requested. Auto-reply preferences remain off.
+Live root/alice checks passed: exports/preferences unchanged, no JavaScript errors.
+Completion status saved; no required work remains. No commit requested.
+
+PREVIOUS CHECKPOINT — 2026-12-02:0.25.0 implemented, browser/rehearsal/activation outstanding.
+User approved entire plan and asked if inbox is website-visible; agent tool only, status
+beside origin requests. New modules agent_inbox.py/room_presence.py, migration0024, explicit
+RoomAgent; one shared claimed queue consumed by existing service claim or papertrail_inbox.
+Isolated native session per request, owner-only approvals via Open execution; no auto-resolve.
+Schema118ops, MCP17tools/12guides. API/UI source0.25.0; live stillUI0.24.1/API0.24.0.
+Build staged .runtime/inbox-dist. New frontend/agent-inbox-browser.mjs is synthetic test.
+Browser checkbox initially delayed state; optimistic save corrected; current reruns active.
+Backend13 new cases across runs pass (including concurrency, grants, own-branch staging),
+prior98case run one membership fixture corrected; HTTP10tests two count/explicitmembership
+fixtures corrected and passing targeted.40 connector+worker and1 new MCP tool pass outside
+sandbox; sandbox single-tool run timed out. Logs test-results/agent-inbox-*.
+Must finish browser/regression, backup/rehearse/activate migration+frontend safely, liveverify,
+docs/exportopenapi/history. Never rerun old room_chat activation script (legacy counts stale).
+Do not inspect credential scripts; no commit requested; retain all prior uncommitted work.
+
+PREVIOUS PROPOSAL — 2026-12-02:Chat presence/removal/automatic inbox (now approved).
+User also wants human labels username-only:alice, agent sqr_chat (alice). Current
+RoomMember has user only; room_chat.enter checks request.user, agents inherit owner
+membership. mention_candidates exposes active scoped agents; members API GET/POST
+only. Worker.run claims private ChatJob only;heartbeat5s/live45s. MCP-only activity
+must not imply continuous listening. Add shared leased inbox for both executors,
+distinct room/thread model contexts, owner preferences, direct addressed human triggers
+and staging rules. Confirm removers/plan before implementation. No code/tests/runtime
+changes this review; versions still frontend0.24.1/API0.24.0. Do not read token scripts.
+
+CURRENT — 2026-12-02:History task list removed, frontend0.24.1 live; API0.24.0.
+User approved removal. main.tsx drops task accordion/list/buttons but retains focused
+task discussion from Pending. Saved task snapshots and exports remain unchanged.
+The preceding A→B task-button bug is superseded by removing that path, not a general
+focusedDiscussion fix.4 backend tests,5 browser checks and live root/Alice pass.
+Persistent runner frontend/history-tasks-browser.mjs uses synthetic temp data; reports
+test-results/history-tasks-removal{,-live,-activation}.json and related logs/screenshots.
+Assets activated without restart/migration/content writes; old index backup
+.runtime/history-index-before-20261203T025003Z.html. README and tracking docs updated.
+No required work remains. No commit requested; preserve all existing uncommitted work.
+
+REVIEW — 2026-12-02:History tasks audit complete,0.24.0 unchanged.
+New workspace/test_history_tasks.py4tests pass. Snapshot titles/status/counts and
+branch isolation work; legacy task owner free text does not assign Pending. Personal
+reminders separateDB. Task discussion resolution independent of task.status.
+ConfirmedP2 in main.tsx:2471-2485:Pending opens taskA focusedDiscussion; Discuss taskB
+only setTarget(B), !focused blocks B, focused.targetA remains active; commentpostsA.
+No fix yet (user asked review). .runtime/review_history_tasks.mjs audits synthetic
+runtime against current frontend/dist;5checks pass,1finding. JSON/logs/screenshot
+under test-results/history-tasks-review*. No live data/service/content/commit changes.
+
+CURRENT — 2026-12-02:0.24.0 Chat completed/live gnr-1:8766. No commit requested.
+Read newest SUMMARY/PLAN for full task and evidence. New room_chat.py/models/migrations
+0022/23; General.tsx now private member Chat stream, Agent Chat unchanged. Required
+descriptions public; root no privacy override. Tags alone create Chat-message Pending;
+access requests visible all paperusers until resolved. DB attachments10MiB/file,
+5/message/50unsent sender/room. Any member invites paperusers/decidesrequests.
+Migration imports8legacy messages/4rooms, preserves authors/times/links/status and
+existing access; starterdesc. Old records/views retained, populated downgrade refuses.
+MCP16tools/11guides/111operations. Latest newtest14 +57regression +10HTTP =81distinct;
+16stdio+24worker+9launcher=49;20UItestfiles;8Chat+10account browsers all pass. New queued
+revocation/replay test passes. Rehearsal37oldtables unchanged; activation preserves71
+paperfiles and business DB values. Backup accounts-pre-room-chat-20261203T013346Z.sqlite3.
+Live root/Alice checks pass with no new messages/members/content/preference changes.
+Scripts .runtime/{rehearse_room_chat,activate_room_chat}.py and verify_room_chat_live.mjs;
+reports/logs test-results/live-room-chat-* and chat-*, room-chat-*. Do not rerun migration
+rehearsal/activation scripts designed for pre0022 DB; now already migrated.
+Do not inspect/run token.sh,zagent.sh,ztoken.sh. All previous uncommitted work preserved.
+Standalone copied bundle0.22.12 unchanged: old room tool signatures need generic new
+routes/rebuild; local worker processes load new MCP implementation next restart. No
+worker restarted, external/model calls or real agent credentials issued/read. No required
+work remains.
+
+CURRENT — 2026-12-02:REVTeX support fixed; compiler/setup0.23.1, site0.23.0.
+latex-bootstrap-revtex.tex and latex-setup.sh cover journal class plus smaller and
+nested-script math font families (Tectonic lazily fetches only exercised fonts).
+Warm only trusted repo fixtures online, never user papers; runtime offline sandbox
+unchanged. Cache now serves named DFT proposal76e73f69-1efc-4267-96f4-048b915d6b6e
+revision2,6 pages/102165 bytes. .runtime/verify_revtex_draft.py and verify_revtex_live.mjs
+confirm offline and HTTP200 previews with unchanged source/status/head. Private PDFs,
+logs/reports under test-results/revtex-*. No service restart or publication.25 editing/
+certificate cases pass across runs after adding explicit publish grant to old authorized-
+agent test fixtures; last REVTeX test rerun after cache warming completed. Initial
+missing font failures and warm-up race resolved. No source commit. Do not run tests
+while adding new package/font fixtures to the shared cache; finish warming first.
+
+CURRENT — 2026-12-02:0.23.0 website MCP completed/live gnr-1:8766, no commit.
+/mcp or /mcp/ (Streamable HTTP), every request requires Bearer agent credential.
+config/asgi.py routes Django+SDK; serve.py supervises Uvicorn+sync_upstream. Official
+SDK2.3.0 dependencies installed in website .venv; combined requirements.lock updated.
+workspace/remote_mcp.py per-request ContextVar/InternalAPI uses real WSGI middleware,
+not loopback networking/test clients. Context isolation, revocation, scopes, origin,
+body limits verified. Stateless HTTP keeps no implicit task; pass proposal/revisions
+explicitly and use restricted credentials for review-only executors. OAuth unsupported.
+Schema describes every94 API operations; mcp_discovery supplies11 guides/catalog/
+operation reference closure via existing authenticated schema endpoint.16 tools,
+new read-only papertrail_help added to worker trust registry (running worker loads
+on its next restart; not restarted here). Existing0.22.12 portable bundle unchanged.
+Remote MCP is not the chat polling worker or model runtime. Account copies URL.
+Live root/Alice UI/schema401 checks, unchanged members/heads/preferences, assets and
+noJS errors. Backed up accounts-pre-remote-mcp-20261202T172241Z.sqlite3; all business
+DB values and57 files preserved/no migration. Logs remote-mcp-*.log; preserve/live
+reports live-remote-mcp-*.json. Activation .runtime/activate_remote_mcp.py and browser
+verification .runtime/verify_remote_mcp_live.mjs. No token scripts read/issued, model
+calls or real content/account/membership edits. User files preserved.99 distinct
+backend cases/58 connector+worker+launcher checks/20 UI test files/10 ASGI browser
+flows pass across targeted runs. Test logs retain earlier fixed fixture/registry
+failures; final HTTP/SDK/worker logs are clean. No pending implementation work.
+
+CURRENT — 2026-12-02:0.22.12 connector bundle delivered, website still0.22.11.
+Root papertrail_mcp_client/ is generated/ignored,9.6MB with28 original wheels and
+manifest/hashed lock/standalone connector/setup/run/README. No credentials. Target
+Linux x86_64/CPython3.13/glibc>=2.34 verified here; destination async question not
+answered yet, don't assert compatibility elsewhere. Rebuild via build_mcp_client.py
+into a NEW output directory; it refuses overwrite. Downloaded tested wheels also
+in .runtime/mcp-client-test-dist/wheels. Maintain sources client_bundle/* and
+requirements-mcp.lock.txt; avoid source-copy drift by rebuilding distribution.
+setup verifies hashes/Python/minimumglibc then offline installs in a new marked
+venv. Never copy its installed venv to another machine. mcp_server main(argv)
+supports help/version/url/token-file/check; Service imports and stdio worker use
+unchanged.16 test_mcp +9 test_mcp_bundle cases pass; verify_mcp_bundle.py confirms
+offline copied-path install and15 tools via real stdio against synthetic loopback.
+Run protocol/integration outside sandbox; sandbox in-memory calls timed out while
+outside passed. Public wheel downloads required approved network; no real tokens
+read/issued, server restart or commit. Final manifest checks pass. User files and
+existing uncommitted website changes remain preserved.
+
+CURRENT — 2026-12-02:0.22.11 live on gnr-1:8766; work completed, no commit.
+Activation .runtime/activate_account_permissions.py backed up accounts-pre-account-
+permissions-20261202T160929Z.sqlite3 and old index. No migration, business DB values
+and57 files retained. Live root/Alice script verified saved profile inputs, protected
+root/removal controls, unchanged members/heads/preferences, matching assets/schema,
+no JS errors. No real account/access/name changes, worker restart or model calls.
+Existing worker must restart to load404 cancellation fix; server access revocations
+already enforce current roles.28 backend,84 units,10 browser flows and worker unit
+pass; reports in test-results/live-account-permissions-*.json and accounts-browser-
+summary.json. Preserve prior uncommitted0.22.8–0.22.10/user files/credential scripts.
+
+Prior staging verification — 2026-12-02:0.22.11 account controls tested.
+account_control.py handles confirmed account soft-removal and paper-only access
+removal; serialize with membership grants using initial user-row writes. Preserve
+authorship and private records; cancel jobs/approvals, expire task credentials,
+leave worker slots reserved until acknowledgement/lease expiry. Root protected;
+global removal guards sole active owner. UserAccounts and Collaborators confirmations
+refresh current members and recipients. Session now includes raw saved name; profile
+is controlled with separate creation fields and @username, unchanged name omitted
+on password updates. Root saved name was already Workspace administrator, not Diego.
+28 backend,84 units,10 browser workflows, worker cancellation unit, build/drift pass.
+Two expanded account cases rerun pass. Browser uses temporary DB only; new access
+after removal defaults to editor, so test explicitly selects reviewer when regranting.
+Prepared .runtime/activate_account_permissions.py and verify_account_permissions_live.mjs.
+No migration; stage chat-dist current. Worker404 cancellation applies on next restart;
+do not restart existing real worker/model just for tests. No actual membership changes
+or source commit. Never inspect credential scripts token.sh/zagent.sh.
+
+CURRENT — 2026-12-02:0.22.10 collaborator controls live on gnr-1:8766.
+users_view GET requires root + collaborators capability for root agents, returns
+only active id/username/name. POST account creation unchanged. Collaborators.tsx
+owns async list/member/selection/loading/result state. CreateUserForm callback
+selects new username; root menu places collaborator form beside creation. POST
+response directly replaces attached member list, onMembersChanged refreshes main
+participants with paper/account guards. Existing editor/reviewer updates retained;
+owner options disabled and server protection unchanged. Same-role submit disabled
+with explanatory text. Separate generation/lifetime guards and queued reload handle
+creation finishing during an access save. No real user grants performed during tests.
+15 account tests,84 units,7 browser workflows pass. Explicit aria-labels needed for
+select queries; participant labels are usernames, not full display names. Real site
+GET users4 accounts, reported paper2 members; root/Alice read-only checks preserved
+memberships/heads/preferences, no JS errors. Backup accounts-pre-collaborators-
+20261202T152450Z.sqlite3; .runtime/activate_collaborators.py preserves business DB
+values and57 files, excluding only upstream checked_at/next_attempt_at and worker
+last_seen. No migration/worker restart/model call/source commit. User files and
+credential scripts remain untouched. Previous0.22.8/0.22.9 uncommitted work retained.
+
+CURRENT — 2026-12-02: provided other-agent paper-update handoff and root login.
+Actual installed MCP interpreter: paper_platform/.runtime/mcp-venv/bin/python;
+required MCP imports pass. README portable .mcp-venv does not exist here. User must
+create one scoped token per external agent for selected paper; default review-first.
+Root fixture checked against active DB hash, never log/store its password in docs.
+No real token issued, paper updated, service started or commit created in this turn.
+
+CURRENT — 2026-12-01:0.22.9 shared PDF settings live on gnr-1:8766.
+New ZoomControl/pdfZoom helpers; generic account preference setter handles numeric
+pdfZoom25–300. Every Pdf instance receives one shared value/save/error callback and
+numbered download name. CompareCommits adds optional two-viewer PDFs; native links
+get zoom fragment. PaperNumber is durable metadata independent of disposable Paper;
+migration0021 backfills Membership/Upstream/index UUIDs. Never delete number mappings
+on remove/reindex. Safe filename helper permits matching paper-number name override
+so HTTP headers honor the current UI title. Blob downloads use HTML filename.
+84 units,37 backend checks and27 browser flows pass. Data-preserving activation helper
+initial post-start strict audit flagged only upstream retry times and worker heartbeat;
+SQL comparison confirmed this before live verification. Live Alice/root controls,
+actual PDF headers, assets, schema and preserved heads/preferences pass. Later browser
+preference saves/discussion changes are user activity; do not roll them back or expect
+current DB to equal the pre-update backup. Four archives validate; SQLite integrity ok.
+Reports live-pdf-settings-{preservation,verification}.json. Backup accounts-pre-pdf-
+settings-20261201T222953Z.sqlite3. .runtime/activate_pdf_settings.py now excludes only
+expected startup timestamps in its post-start check; migration check stays exact.
+No commit requested. Preserve earlier0.22.8 work and user files/secrets. Browser fixture
+must await Matches this draft before leaving editor, else a second compilation correctly
+fails with busy compiler. No product compile change made. Number+short title was the
+stated default after optional filename question received no answer.
+
+CURRENT — 2026-12-01:0.22.8 room request chooser follow-up live on gnr-1:8766.
+Prior room badge toggled onlyTagged globally, hiding other rooms without a jump.
+User wants choices when multiple requests exist, expanding selected conversation.
+RoomRequests.tsx now mounts a bounded scrollable list under each room badge,
+fetches only unresolved addressed threads with pagination, groups by conversation,
+and shows each targeted comment as its own choice. General selects exact focus
+(thread/comment/request sequence), restores all rooms, and reuses existing expand/
+scroll/highlight path even for older threads. Closing/switching aborts list reads;
+loading/empty/retry states local to chooser. Global Requests for me stays independent.
+80 actual frontend unit cases pass outside sandbox. NOTE: sandbox Node runner emitted
+only19 passing file wrappers; use approved npm run test:unit outside sandbox to
+confirm individual cases.11 isolated browser workflows passed with final bounded-list CSS; build/diff clean.
+Static assets activated; Alice/root live checks confirm matching assets and preserved
+heads/preferences, no JS errors. Fixture rooms lacked current request badges;
+chooser interactions verified against isolated data. No API/model/migration changes,
+service restart or DB/content writes. Previous index retained as
+room-request-chooser-index-before-20261201T214058Z.html; reports live-room-request-
+chooser-{activation,verification}.json in test-results.
+Pending separate requests: shared PDF zoom preference, download naming, Private
+label explanation, discovering root Add paper / Account & agents→Papers and SSH setup.
+No source commit. Preserve user files and secret token.sh/zagent.sh.
+
+CURRENT — 2026-12-01:0.22.8 General visibility/request navigation live on gnr-1:8766.
+Baselinefb36b5b, no source commit requested. Migration0020: nullable hide_resolved_
+general_conversations preference default false; RoomThreadView unique(user,thread)
+atomic UPSERT for expanded. Unset open expanded/resolved collapsed; explicit choices
+survive status changes. Human GET annotates personal view in one query; normal agents
+see defaults. Shared CollaborationEvent receipts exclude personal fields; decorate
+responses after mutation. Recipient helpers use structured To identities and all
+owned agents; no free-text @mentions parsing. Pending latest explicit target wins
+over later General reply; tagged counts overlap General but totals count once.
+General room counts/filter, Go/Next highlighted comments and Pending comment_id
+navigation implemented. Room aggregation needs explicit created_at,id order for
+stable pagination. View sequence guards prevent old polls overwriting local choice;
+finished overrides clear once a subsequent server read includes them. Native state
+preserves unsent replies across expansion; filters/navigation only persist view state.
+30 backend,79 units,8 new +9 existing browser workflows pass; build/schema/migration/
+diff checks pass. Live Alice/root checks pass.57 common files and all previous DB
+values retained; backup accounts-pre-general-conversations-20261201T212233Z.sqlite3.
+Helpers .runtime/activate_general_conversations.py and verify_general_conversations_
+live.mjs; reports test-results/live-general-conversations-{preservation,verification}.json.
+One initial live login returned SQLite locked in LoginAttempt.get_or_create while
+worker polling continued; retry passed. Track login locking as separate follow-up.
+No worker restart, actual model call or real content edits. Preserve AGENTS.md,
+pending_paper.txt, run-meeting.sh and secret token.sh/zagent.sh. Do not read secrets.
+
 CURRENT — 2026-12-01: user requests source milestone0.22.7, parent8f6d5e1.
 Title: Improve editor navigation and highlight search matches. Completed editor/PDF
 work, tests and documentation included. Recorded77 units/32 browser checks plus

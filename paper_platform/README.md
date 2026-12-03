@@ -1,9 +1,33 @@
-# Papertrail — local paper collaboration, 0.22.7
+# Papertrail — local paper collaboration, 0.22.11
 
 Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
 share a saved Staging review, resolve conflicts one at a time, preview the combined
 results and publish with the destination owner’s approval. Authenticated agent tools
 and unpublished paper/experiment staging remain available.
+
+### PDF zoom and paper names
+
+Every PDF viewer has an editable percentage and **− / +** controls (25–300%).
+Press Enter or leave the percentage field to save; buttons change it by ten
+percentage points. **Account & agents → Preferences → PDF zoom** uses the same
+account setting. It is stored in the database across browsers and logins, and is
+shared by paper, editor, draft, merge-review and comparison previews. **Git diff →
+Preview PDFs** opens both PDFs with these controls; Open From/To PDF uses the saved
+zoom as the initial setting in the browser's own PDF viewer. Browser-native changes
+there are not saved back to Papertrail.
+
+Each paper has a stable service-local number, displayed in the paper selector and
+main viewer. Downloads use `paper_<number>_<short-title>.pdf`, with a safe title of
+at most 64 characters; an empty title falls back to `paper_<number>.pdf`. The number
+survives title changes, disposable-index rebuilds and removal/reimport in this
+installation. Back up the account database to retain number assignments. Existing
+paper commits and artifact bytes/names are not rewritten.
+
+The **Private** header means the workspace requires sign-in and paper membership;
+it does not report Git repository visibility. Root accounts see **Add paper** in
+the sidebar and repository/SSH-key controls under **Account & agents → Papers**.
+Other accounts can manage their own agents, but cannot add papers or generate
+repository keys. See **Paper repositories and synchronization** below.
 
 ### Agents and staging
 
@@ -115,10 +139,89 @@ remain bounded by their parent's permissions, scope, expiration and revocation.
 ### Connect a terminal agent through MCP
 
 MCP means **Model Context Protocol**, the interface through which an agent discovers
-and calls tools. The first connector is a local process using standard input/output
-(stdio), authenticated to the existing service with a scoped agent token. It uses
-the [official Python SDK](https://github.com/modelcontextprotocol/python-sdk).
-This is not a remote HTTP/OAuth MCP endpoint.
+and calls tools. The website now serves authenticated **Streamable HTTP** at `/mcp`
+(and `/mcp/`) using the [official Python SDK](https://github.com/modelcontextprotocol/python-sdk).
+Use the MCP URL shown under **Account & agents → Connect an agent by URL**:
+
+```text
+URL: http://127.0.0.1:8766/mcp
+Transport: Streamable HTTP
+Header: Authorization: Bearer <your scoped agent token>
+```
+
+Configure that URL and secret header in the agent's MCP client. No Papertrail client
+package or local `mcp_server.py` is needed for this connection. The client must support
+configuring a Bearer header; this release does not implement OAuth registration/login.
+The URL alone does not authorize access. Keep tokens in the client's secret configuration,
+not in URLs or tool arguments. An SSH tunnel may provide the loopback URL; published
+origins require HTTPS. The remote service reads credentials from each HTTP request,
+not from `PAPER_API_TOKEN` in the website process environment.
+
+Start with `papertrail_overview`, then `papertrail_help`. Empty help lists 11 topic
+guides: start, papers, staging, experiments, editor, comments, general, chat, merges,
+accounts and errors. `papertrail_api_schema(catalog=true)` lists all 94 API operations;
+select its exact `path` template and `method` for inputs, parameters and all referenced
+schemas. `search` filters the catalog. Ordinary HTTP clients can discover the same
+information at authenticated `/api/schema/?mcp=1`, `?topic=`, `?catalog=1`, or retrieve
+the complete OpenAPI contract without query parameters. MCP resources expose
+`papertrail://workflow`, `papertrail://api/catalog` and `papertrail://guide/{topic}`.
+
+Every tool goes through the real website API middleware, token scope, roles,
+capabilities and approval checks. Paper/experiment/section changes use unpublished
+staging by default. Explicitly allowed publication still checks branch ownership,
+revision, head and compilation. Attached editor assistance always stays uncommitted.
+Comments remain database records, so participants can comment on any accessible
+branch, including master. Private chat and human-only approval controls stay private
+and human-only; publishing API metadata does not grant authority to use every route.
+
+HTTP is stateless: retain proposal IDs, revisions and stable mutation IDs between
+calls. No caller token or implicit active proposal is retained across requests. For
+review-only executors, supply the restricted task credential rather than the ordinary
+account token. Review-first proposals cannot self-publish. Remote MCP supplies tools;
+it does not run a model or fetch website chat jobs. `agent_worker.py` remains the
+separate worker for website chat and locally executed work.
+
+`./run.sh -start` starts the ASGI application (Asynchronous Server Gateway Interface)
+with Uvicorn and the existing upstream-sync worker. For separately managed deployments,
+run `.venv/bin/python -m uvicorn config.asgi:application --host 127.0.0.1 --port 8766`
+and manage `sync_upstream` independently. Configure `PAPER_HOSTS`, HTTPS and trusted
+proxy handling for the deployment. `/mcp` validates Host and exact Origin when supplied,
+rejects query-string credentials, and rechecks credentials on every request. Only trust
+forwarded headers from your actual reverse proxy. Plain Django `runserver` serves the
+website/API but returns an actionable503 for `/mcp`. Install the updated service
+`requirements.lock.txt` before restarting an older installation.
+
+The transport follows the [MCP HTTP transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+The full API test checks that every implemented route/method is in the published catalog.
+Uploads are bounded at16 MiB encoded JSON; returned API payloads at32 MiB. Use direct
+authenticated artifact downloads for larger files. Uploaded scripts are never executed.
+
+#### Optional local stdio adapter
+
+The older local adapter is still available for clients that launch standard-input/output
+(stdio) servers. The previously generated `papertrail_mcp_client/` directory is the
+0.22.12 portable distribution; it is optional and is not the remote endpoint or chat worker.
+
+The connector (0.22.12) includes `--help`, `--version`, `--url`, `--token-file`
+and a read-only `--check`. It reads `PAPER_API_URL` and `PAPER_API_TOKEN` directly;
+command-line URL/token-file options take precedence. No chat worker is needed for
+a terminal agent using MCP. `--help` works before installing dependencies.
+
+For a copyable directory with offline dependencies, build on a matching machine:
+
+```bash
+paper_platform/.runtime/mcp-venv/bin/python paper_platform/build_mcp_client.py \
+  --output ./papertrail_mcp_client
+```
+
+The builder uses pinned dependencies and includes their wheels, hashes, connector,
+installer and README. It refuses to overwrite an existing distribution and copies
+no credentials or website data. Copy the entire resulting directory with `scp`,
+then run its `setup.py` using the Python version recorded in `bundle.json`.
+Python/venv must already be installed; dependency installation uses no network.
+See `build_mcp_client.py --help` for wheelhouse, Python and platform options.
+Native wheels must match the destination; validate the copied environment before
+configuring an agent. The generated distribution is excluded from source control.
 
 Install its optional dependencies separately from the service environment:
 
@@ -157,7 +260,11 @@ requesting caller, following the existing token-issuance workflow.
 Available tools:
 
 - `papertrail_overview`: identity, effective permissions, paper access and workflow.
-- `papertrail_api_schema`: operation bodies, validation rules and API routes.
+- `papertrail_api_schema`: searchable operation catalog, selected input schemas, or full API contract.
+- `papertrail_help`: detailed workflows for every website area.
+- `papertrail_chat_context`, `papertrail_editor_draft`: request context and uncommitted editor assistance.
+- `papertrail_annotate`: paper text/area comments and explicit reattachment.
+- `papertrail_pending`, `papertrail_rooms`, `papertrail_room_write`, `papertrail_reminder`: discussion and personal action workflows.
 - `papertrail_request`: any documented API operation, with normal server permissions.
 - `papertrail_start_task`: a new proposal and authenticated website review link.
 - `papertrail_start_merge`: compare pinned source/destination heads in a shared merge review.
@@ -168,7 +275,7 @@ Available tools:
 Use a stable UUID `request_id` for each mutation and retain it across retries of
 that exact request. Do not assume a timeout means the operation failed; inspect
 its proposal/branch/action status. After mandatory review, the human publishes on
-the website and the agent checks the resulting commit. A connection with an active
+the website and the agent checks the resulting commit. A local stdio connection with an active
 review task remains restricted until that task is published or closed. Independent
 parallel tasks can use separate connector processes. The owner’s general agent
 token remains an account-level credential; do not give it to a review-only executor
@@ -437,7 +544,7 @@ The bare name `review` is also reserved so that merge proposals can create
 
 `./run.sh -start` and `dev.sh serve` now supervise both the web process and the
 worker; failure of either stops the pair. A plain `manage.py runserver` does not
-start the worker. For separate service management, run `manage.py sync_upstream`;
+start the worker or HTTP MCP endpoint. For separate service management, run `manage.py sync_upstream`;
 `manage.py sync_upstream --once` checks all configured papers once. Settings:
 `PAPER_SYNC_INTERVAL` (seconds, default 60, minimum 5), `PAPER_GIT_TIMEOUT`
 (seconds per Git operation, default 15). Clone requests have a 120-second timeout;
@@ -867,12 +974,30 @@ commit. Existing PDF uploads and old snapshots remain available.
 ### Local LaTeX compiler
 
 `latex-setup` downloads checksum-verified Tectonic 0.17.0 for Linux x86_64 and warms
-an offline cache using only the repository-owned `latex-bootstrap.tex`. Requires
+an offline cache using only the repository-owned `latex-bootstrap.tex` and
+`latex-bootstrap-revtex.tex`. Requires
 `curl`, `tar`, `sha256sum`, Linux `bwrap` (bubblewrap) and `prlimit`. Installation
-needs network access; user builds have no network. The initial cache is about 44 MB,
-supporting article, amsmath/amssymb, geometry, graphicx, booktabs and hyperref.
-Other packages and external figures/bibliographies require a future attachment
-workflow; missing dependencies produce diagnostics rather than automatic downloads.
+needs network access; user builds have no network. Supported templates include article
+and REVTeX 4.2 (`revtex4-2`, APS/PRB two-column reprint), with amsmath/amssymb,
+geometry (article), graphicx, booktabs, hyperref and the REVTeX supporting packages.
+Missing classes/packages must be added to the trusted installation fixtures and
+cached by an administrator; they are not downloaded while compiling user documents.
+External figures/bibliographies require an attachment workflow. A missing `.cls` or
+`.sty` is a dependency problem and does not by itself mean the manuscript is invalid.
+
+For an existing installation that already has Tectonic, populate REVTeX without
+replacing the compiler (run from `paper_platform`):
+
+```bash
+flock -w 30 .runtime/latex/compile.lock env \
+  XDG_CACHE_HOME="$PWD/.runtime/latex/cache" \
+  XDG_CONFIG_HOME="$PWD/.runtime/latex/config" \
+  .runtime/latex/bin/tectonic --untrusted --keep-logs \
+  --outdir .runtime/latex/bootstrap latex-bootstrap-revtex.tex
+```
+
+Use only the repository-owned installation fixture for this network-enabled step.
+Retry the draft preview afterwards; no service restart or paper edit is needed.
 
 Every build runs Tectonic's untrusted/offline mode inside new Linux namespaces,
 with only its static executable, read-only package cache and a fresh temporary work
@@ -1276,12 +1401,42 @@ Migration0009 preserves existing expiry dates, hashes, ownership and scopes.
 The **root** account can create users through **Account & agents →
 Users → Create a user** or `POST /api/users/`. Supply a unique username, optional
 display name and initial password meeting the existing password rules. New users
-are ordinary accounts; add them to papers through **Add a collaborator**. Other
+are ordinary accounts; add them to papers through **Add a collaborator**. The
+**User to add** dropdown lists active accounts, grouped by whether they already
+belong to the selected paper. Creating an account refreshes the list and selects
+that user. Choose Editor or Reviewer and click **Add to paper**; the confirmation
+appears beside the button, and **Users on this paper** plus comment recipients
+update immediately. Existing collaborators can have their role updated; owner
+access cannot be replaced. **Refresh users** retries a failed load or picks up
+accounts created in another session. Other
 humans cannot create human accounts. Root-owned agents require an explicit users
 grant or exact-action approval.
 Each human can create/revoke their own agents within their current paper access.
 An agent granted credential management can create bounded child agents; children
 cannot exceed the parent's rights or outlive its expiration/revocation.
+
+Root can **Remove from paper** beside a member in **Users on this paper**. This
+removes only that paper's access for the user and their agents; other papers and
+the account remain accessible. **Active users → Remove user** instead deactivates
+the account, removes all memberships and revokes its agents. Both actions require
+confirmation and preserve authored comments, commits, experiments and private
+history. Root is protected; a sole remaining paper owner cannot be deactivated.
+The member list and comment recipients refresh after removal. The API equivalents
+are `POST /api/papers/{paper_id}/members/remove/` with `username` and
+`confirmed: true`, and `POST /api/users/{user_id}/remove/` with `confirmed: true`.
+Root agents need the collaborators or users capability, respectively. In-flight
+website jobs are marked cancelled and their credentials revoked; a worker updated
+to0.22.11 also interrupts its current run when a revoked paper returns404. Removing
+one paper does not stop the worker service from handling its other papers.
+
+Editors can create branches and edit content on branches owned by their account;
+their agents share that ownership and remain subject to explicit agent grants.
+Reviewers can read and discuss on any branch, including master, but cannot create
+branches or edit/commit paper, experiment, section or saved-draft content. Only
+root and its authorized agents can write master. The server checks current paper
+roles on each request, including changes to existing drafts after a downgrade.
+Account profile fields load the signed-in user's saved name and show their username;
+creating another user does not replace the current profile.
 
 The website and agents use the same API. The server derives author identity
 from authentication; a caller cannot choose an author name. Historical labels
@@ -1636,7 +1791,7 @@ Run `bash paper_platform/dev.sh browser-accounts` for token expiry/revocation,
 root user creation, new-user agent ownership and selected-commit checkout checks.
 
 
-### Personal Pending and General rooms (0.20)
+### Personal Pending and paper Chat rooms (0.24)
 
 Account & agents → Account identifies the username and Root administrator or
 Standard user role. Only root and root-owned agents explicitly granted Collaborators
@@ -1647,7 +1802,10 @@ comments addressed to you, your owned agents or **General**, ready drafts you ca
 merge reviews you proposed or whose destination you own, paper-scoped agent action
 approvals, and personal reminders. **To: General** comments appear for every
 participant in that paper, including the author. Use **Action type → General
-comments** (or its count button) to show only shared requests. **All comments**
+comments** (or its count button) to show only shared requests. **Tagged conversations**
+shows explicit requests addressed to you or your agents; badges distinguish the two.
+Root sees the selected participant's tags when inspecting another user's list.
+**All comments**
 includes both shared and personally addressed discussions. An inherited conversation
 is listed once; resolution removes
 it until reopened. Links open its retained paper revision, experiment/tab, room or
@@ -1657,38 +1815,93 @@ on their behalf. Existing cross-paper tools and saved draft lists remain availab
 
 Use **Add reminder** for a private title and notes. Status is Open, In progress or
 Done; completed reminders can be shown again. This is a manual note, never a job
-runner. Old branch-committed tasks remain under History → Tasks in this commit.
+runner. Legacy tasks remain in saved commits and history exports. The History page
+no longer displays a separate task list. Existing task-comment requests can still
+be opened from Pending.
 
-**General** contains rooms for the selected paper. Every participant, including
-reviewers and agents with Comments permission, can create a room, start conversations,
-reply, resolve and reopen. All messages remain visible to all paper participants;
-an explicit user or agent recipient adds an unresolved conversation to that user's
-or agent owner's Pending list, while General reaches all participants. This applies
-to replies too: a conversation containing both directed and General comments is
-shared until resolved and appears only once. Reopening restores it. Resolved
-conversations collapse and can be expanded. Rooms do not depend on
-the selected content branch or revision.
+**Chat** contains rooms for the selected paper. Every paper collaborator can see
+room names/descriptions, create a room, or request access. **New room** requires a
+name and description and optionally lets you select existing paper collaborators;
+the creator joins automatically. Open **Members → Edit room details** to update
+the description. A member may add another paper collaborator or approve/decline an
+access request; only its requester can cancel it. Requests are visible to every
+paper collaborator in **Pending → Room access requests** until resolved.
 
-Migration0016 adds Reminder, GeneralRoom, RoomThread and CollaborationEvent tables.
-These records live in the service database; they do not advance paper branches or
-enter content merges. Keep database backups together with paper/common artifacts:
-Git exports and the existing paper discussion backup do **not** contain these new
-room/reminder tables. Writes retain authenticated attribution, request receipts and
-revision checks. Concurrent replies append to the latest conversation; stale status
-changes fail visibly. Reusing the original UUID and identical body safely retries an
-uncertain write without duplication. API reads are private/no-store and paginated.
+Only explicit members may read messages, member lists and attachments, including
+root. An authorized agent uses its owner's membership and existing Comments grant;
+joining a room never grants paper editing or publication rights. Removing paper
+access removes room memberships and cancels that user's pending access requests.
+Re-adding paper access requires fresh room invitations. New paper collaborators do
+not automatically join existing rooms.
+
+Each room has one chronological stream. **Reply** quotes the original message and
+appends your reply at the bottom; click its quote to jump back and highlight the
+original. Type **@** to choose a member or their agent. User handles use usernames;
+agent handles include the owner, agent name and a short unique ID. Multiple tags
+are supported. Each tag is an independent request in the recipient's/agent owner's
+Pending list. Sender or addressed owner can **Mark addressed** or **Reopen** each
+request. Untagged room messages do not enter Pending. Mentioning an agent queues
+automatic work only when its owner enabled room replies (see0.25.0 below).
+General paper/experiment comments retain their existing shared policy.
+
+Room badges show unread messages and unresolved mentions. **Mentions for me** finds
+requests throughout the full history, including beyond the latest50 messages.
+Pending links open and highlight the exact message. **Load earlier messages** and
+**Jump to latest** navigate history. Updates poll every five seconds while visible;
+reading older messages does not force the stream to the bottom. Sending also retains
+your reading position and any loaded history; when already at the bottom, the view
+follows new messages after rendering. Agent chat uses the same rule (0.25.1).
+Human read markers
+are private per account and never resolve requests. **Hide resolved requests** and
+its Account Preferences control share a database setting across logins. Messages
+with all their tags resolved are hidden by that filter; untagged messages remain.
+
+**Attach** accepts PDF, PNG/JPEG, UTF-8 LaTeX/text/Markdown and CSV files up to10 MiB
+each, at most5 per message. Images are limited to16 million pixels. Unsent uploads
+are visible only to their uploader; saved messages expose them only to current room
+members through authenticated downloads. The website does not execute attachments.
+Unsent files can be reused or removed through **Unsent uploads**; at most50 are kept
+per sender/room. Attachments and message records live in the database, not Git or
+public paper artifacts. Private **Agent chat** remains a separate interface.
+
+Migrations0022/0023 add room members, normalized messages, individual mentions,
+attachments and access requests. Old conversations/authors/timestamps/resolution
+states remain intact and are imported into the stream. Older replies quote their
+conversation's opening message, because historical data did not identify individual
+reply targets. Existing rooms retain access for their current paper collaborators
+and get an editable starter description based on their room title. Old links map
+to imported messages; legacy thread reads remain membership-protected, writes return
+410. Old per-conversation expansion choices are retained in the database, but the
+new interface has no separate conversation threads to collapse.
+
+Back up the **whole database** alongside paper/common artifacts. Git and paper
+comment exports do not include Chat records or files. All room writes retain
+attribution and stable idempotency UUIDs; requests/mention decisions require exact
+revisions. Retries never duplicate messages/uploads. API reads use private/no-store.
+Database downgrade is refused while Chat data exists; restore a verified backup
+instead of discarding new room history. Root Pending filtering never bypasses room
+membership. No content commit or branch merge is needed for Chat.
 
 Authenticated MCP tools `papertrail_pending`, `papertrail_rooms`,
 `papertrail_room_write` and `papertrail_reminder` use the same API permissions and
 paper access. Room writes use Comments; reminders have their own per-agent grant.
 Root agents need Users permission to inspect another participant's Pending list.
 Existing attenuated review-task credentials cannot write rooms or reminders.
-See openapi.json for routes, required revisions, recipients and pagination.
+Use `papertrail_help(topic="general")` for the complete Chat workflow and
+`papertrail_request` for membership, access decisions, files and mention resolution.
+`papertrail_rooms` lists directory metadata or messages; `papertrail_room_write`
+creates a room or appends a message with optional `reply_to`. See openapi.json for
+routes, required revisions, recipients and pagination. The source connector is0.24.0;
+older copied standalone connectors must use the new generic routes or be rebuilt.
+Run `bash paper_platform/dev.sh browser-rooms` for isolated Chat browser validation.
 
-The website and `papertrail_pending` accept `kind=general_comment`. Returned comment
-items carry `general: true` when their conversation includes a General recipient.
-`counts.general_comment` is a subset of `counts.comment`; `pending_count` counts each
-conversation only once. Filtering precedes pagination. Existing unresolved General
+The website and `papertrail_pending` accept `kind=general_comment` and
+`kind=tagged_comment`. Returned comment items carry `general: true` for a General
+recipient and `tagged`, `tagged_user`, `tagged_agents`, `tagged_comment_ids` for
+explicit requests. `comment_id` identifies the addressed comment to open.
+`counts.general_comment` and `counts.tagged_comment` are overlapping subsets of
+`counts.comment`; `pending_count` counts each conversation only once. Filtering
+precedes pagination. Existing unresolved General
 comments are included automatically without rewriting events or content commits.
 Paper membership and agent Comments permission still limit access.
 
@@ -1761,3 +1974,79 @@ three-page demo** to the paper selector, with four sample comments across pages
 production, and does not modify those accounts or their existing papers. Repeating
 the command preserves edits, comments, resolutions and removed example memberships.
 Choose the example on `master` and enable **Show comments** to try both directions.
+
+### Room presence and automatic agent replies (0.25.0)
+
+Chat uses usernames (`alice`) and agent names with their owner's username
+(`sqr_chat (alice)`). Members shows people and explicitly added agents separately.
+An agent needs both its own room membership and its owner's current paper/room access.
+Existing authorized agents retain their room access during migration; newly created
+agents must be added through Members → Add an agent.
+
+People show Online, Away or Offline. Human browser contact expires after 65 seconds;
+three minutes without activity shows Away. Workers show Listening, Working, Paused,
+Auto replies off or Needs attention. Ordinary MCP requests show recent/last activity;
+connecting once does not claim the agent is continuously listening. Presence details
+are available only to room members and never expose private worker paths or machines.
+
+The room creator and root, when a member, may remove participants. Everyone can leave,
+and owners can remove their own agents. The last human member cannot leave; a departing
+creator passes management to the longest-standing remaining member. Removing a human
+also removes their room agents and cancels automatic requests. Messages/files remain
+in history, while future reads and writes require renewed membership.
+
+In **Chat → Members**, use the single **Remove member** button (frontend0.25.2).
+Search and select a person or agent; nobody is selected by default. **Continue** opens
+a confirmation naming that member and room, explaining the loss of room access and
+cancellation of automatic work. **Confirm removal** performs the change; selecting
+yourself instead offers **Confirm leave room**. **Back**, **Cancel** and Escape let you
+leave without removing anyone. Only permitted targets are selectable, and the last
+person is protected. This flow applies to Chat rooms; paper and account management
+keep their separate controls.
+
+Under Account & agents, each active agent has two saved **Automatic replies** settings:
+room requests and paper/experiment comments. Both start off. Once enabled, room members
+can request work by mentioning the agent or replying directly to its message; paper
+comments must address that exact agent. Ordinary chatter, general comments, tags for
+the owner, and agent-authored messages do not launch automatic work. Enabling a setting
+queues retained unhandled requests recorded since this feature was installed. Disabled
+settings do not prevent explicit manual tool use within the agent's existing grants.
+Disabling a setting stops its automatic execution. Publication still follows saved
+agent permissions and review-first rules; root/branch ownership restrictions apply.
+
+A continuous `agent_worker.py` service polls the same queue used by the authenticated
+`papertrail_inbox` MCP tool. Worker and MCP claims compete atomically; the first wins.
+The worker creates a fresh native session for each addressed request, supplying current
+room/thread context rather than reusing private Agent chat history. Native permission
+requests/questions remain private to the owner through **Open execution**.
+
+Ordinary MCP agents should check `papertrail_inbox` when starting, between tasks and
+before finishing. `papertrail_help(topic="inbox")` provides the full workflow:
+
+1. `action="list"` reads only that exact agent's eligible requests.
+2. `action="claim"` with a stable `request_id` reserves one request. Retain its `id`
+   and `claim`; read the returned paper/branch/source context before acting.
+3. Call `action="heartbeat"` with `id`/`claim` at least every 60 seconds during work.
+   Use normal staging tools for paper/experiment changes; create an owned branch if needed.
+4. Call `action="complete"` with `id`, `claim`, `body` and optional `proposal_id`.
+   The server posts that answer once in the original conversation and adds its review
+   link. Do not separately post another reply or mark the request addressed.
+5. Use `action="fail"` if unable to finish. Expired/interrupted executions remain
+   failed; the owner inspects saved work before selecting Retry. No silent replay.
+
+MCP discovery instructions cannot schedule a stopped or idle model. Unattended replies
+require the running worker or a scheduler supplied by the agent application. Restart
+local workers to load the updated prompt/tool instructions; the website never starts
+model processes itself. Previously copied portable clients must be refreshed to expose
+the dedicated inbox tool, or may call the documented `/api/agent-inbox/` route directly.
+
+There is no separate website Inbox page. Queued/Working/Replied/Failed status appears
+beside the original request, with draft links and owner-only execution/Stop/Retry
+controls. Pending continues to show unresolved mentions/comments. A successful answer
+does not resolve the human's request. Status, queue records, room membership and reply
+preferences are stored in the database and do not advance content branch heads.
+
+Migration `0024_agent_inbox_presence` adds these records and preferences. Back up the
+whole database before upgrade; retained paper files and authored messages are unchanged.
+Restore the whole pre-upgrade database for rollback rather than dropping queue tables
+containing request/execution history. Tests use synthetic agents and never call a model.
