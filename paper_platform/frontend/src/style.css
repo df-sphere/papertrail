@@ -1014,8 +1014,8 @@ main {
   scroll-margin-block: 24px;
 }
 .selected-comment-label { color: #176453; }
-.anchor-label { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
-.comment-number { min-width: 28px; background: #fff0c8; color: #674a1b; border-color: #bb8a30; }
+.anchor-label { display:flex; align-items:center; gap:6px; }
+.comment-number { display:inline-flex; align-items:center; justify-content:center; min-width:22px; min-height:22px; flex-shrink:0; border:1px solid #bb8a30; border-radius:5px; background:#fff0c8; color:#674a1b; font-weight:600; box-sizing:border-box; }
 [data-theme="dark"] .thread.selected-thread { background: #203b37; border-color: #8acbb6; box-shadow: 0 0 0 2px #8acbb6; }
 [data-theme="dark"] .selected-comment-label { color: #b5ecda; }
 .thread-status {
@@ -3152,8 +3152,13 @@ a.reproduction-file {
 .selection-actions blockquote, .anchor-note blockquote, .anchor-composer blockquote { white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid #bd933b; padding: 8px 12px; margin: 8px 0; max-height: 180px; overflow: auto; font-size: 13px; }
 .anchor-composer { display: grid; gap: 12px; margin-bottom: 20px; text-align: left; }
 .anchor-composer label { display: grid; gap: 6px; }
-.anchor-note { margin: 12px 0; padding: 12px; border: 1px solid #b9b19460; border-radius: 6px; font-size: 12px; }
-.anchor-note .inline { flex-wrap: wrap; gap: 8px; }
+.anchor-note { margin:8px 0; padding:8px; border:1px solid #b9b19460; border-radius:6px; font-size:12px; }
+.anchor-controls { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.anchor-controls > button { font-size:12px; }
+.anchor-controls .anchor-jump { display:inline-flex; align-items:center; gap:6px; padding:4px 6px; max-width:100%; white-space:nowrap; }
+.anchor-jump .anchor-page { font-weight:600; }
+.anchor-jump-label { border-left:1px solid var(--border,#dce3e1); padding-left:6px; }
+.anchor-location-status { color:var(--muted,#728185); font-size:11px; }
 .anchor-note small { display: block; margin-top: 8px; }
 [data-theme="dark"] .annotation-toolbar { border-color: #41514f; }
 [data-theme="dark"] .anchor-marker { background: #604e29; color: #fff0c8; }

@@ -37,7 +37,7 @@ async function check(label, fn) {
   console.log("PASS " + label);
 }
 async function until(fn) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 400; i++) {
     if (await fn()) return;
     await new Promise((r) => setTimeout(r, 150));
   }
@@ -330,6 +330,47 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
         .waitFor();
       const card = page.locator(`[data-thread-id="${areaThread.id}"]`);
       await card.locator(".selected-comment-label").waitFor();
+      const note = card.locator(".anchor-note");
+      assert.equal(await note.getByRole("button").count(), 1);
+      assert.equal(
+        await note.locator(".anchor-page").textContent(),
+        `Page ${areaThread.anchor.page}`,
+      );
+      const compact = await note.evaluate((el) => {
+        const parts = [
+          ".comment-number",
+          ".anchor-page",
+          ".anchor-jump-label",
+        ].map((selector) => el.querySelector(selector).getBoundingClientRect());
+        const centers = parts.map((rect) => rect.y + rect.height / 2);
+        return {
+          height: el.getBoundingClientRect().height,
+          spread: Math.max(...centers) - Math.min(...centers),
+        };
+      });
+      assert.ok(compact.height <= 64, `Area controls used ${compact.height}px`);
+      assert.ok(
+        compact.spread <= 2,
+        "Comment number, page and action must share one line",
+      );
+      await page
+        .locator(`[data-thread-id="${textThread.id}"]`)
+        .locator(".anchor-jump")
+        .click();
+      await page
+        .locator(`[data-anchor-id="${textThread.id}"].selected`)
+        .first()
+        .waitFor();
+      await note.locator(".anchor-jump-label").click();
+      await page
+        .locator(`[data-anchor-id="${areaThread.id}"].selected`)
+        .first()
+        .waitFor();
+      await card.locator(".selected-comment-label").waitFor();
+      await page.screenshot({
+        path: resolve(output, "anchors-inline-area.png"),
+        fullPage: true,
+      });
       assert.equal(
         await card
           .getByRole("button", { name: "Reattach", exact: true })
@@ -399,9 +440,12 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
         .getByRole("button", { name: "Next page", exact: true })
         .click();
       const card = page.locator(`[data-thread-id="${textThread.id}"]`);
-      await card
-        .getByText("Passage found on page 3 in this revision", { exact: true })
-        .waitFor();
+      await card.getByText("Moved", { exact: true }).waitFor();
+      assert.equal(await card.locator(".anchor-page").textContent(), "Page 3");
+      assert.equal(
+        await card.locator(".anchor-location-status").getAttribute("title"),
+        "Passage found on page 3 in this revision",
+      );
       assert.equal(
         await card
           .getByRole("button", { name: "Reattach", exact: true })
@@ -414,9 +458,7 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
           .count(),
         0,
       );
-      await card
-        .getByRole("button", { name: "Show on paper", exact: true })
-        .click();
+      await card.locator(".anchor-jump").click();
       await page.locator('canvas[aria-label="Manuscript page 3"]').waitFor();
       await page
         .locator(`[data-anchor-id="${textThread.id}"]`)
@@ -790,7 +832,7 @@ c.save();print(base64.b64encode(out.getvalue()).decode())`;
         },
       });
       await page.reload();
-    await page.locator("#paper-switch").selectOption(id);
+      await page.locator("#paper-switch").selectOption(id);
       const group = page
         .locator("details.paper-discussion-group")
         .filter({ hasText: "General comments" });

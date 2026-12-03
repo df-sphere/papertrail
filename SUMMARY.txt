@@ -1,3 +1,29 @@
+2026-12-03 — User-requested source milestone — compact comment controls0.25.3
+User requests commit. Read instructions/history and reviewed11 related files since
+1525516. Title: Compact paper comment navigation controls. Includes component/styles,
+annotation browser coverage, frontend version and documentation. Existing15 annotation
+browser workflows,22 frontend test files, build/typecheck and exact live asset checks
+pass. Exclude user AGENTS.md edits, local files and credential scripts. No new tests,
+push, service restart or live data operation needed for this source checkpoint.
+
+2026-12-03 — Compact paper-comment location controls — 0.25.3 frontend, live
+Read repository instructions/history. Confirmed numbered discussion button and Show
+on paper both called the same highlighted-location navigation; number identifies the
+comment, not the PDF page. Combined number, Page N and Show on paper in one inline
+button. Reduced note padding/spacing, retained exact navigation/accessibility label,
+and kept uncertain-location repair actions in one wrapping row. Relocated passages
+show compact Moved status with full location tooltip. No anchor/state/backend changes.
+Extended browser checks verify one area control, shared baseline and <=64px area-note
+height, navigation from both number/action, relocation and retained reattachment.
+All15 annotation browser workflows and22 existing frontend test files pass; no JS
+errors. Typecheck/build/diff checks pass. Inspected anchors-inline-area.png. Synthetic
+data only; no live comments/content/preferences/model calls changed. Activated assets
+only on gnr-1:8766 and verified exact JS/CSS/index via read-only SSH; backend/API0.25.0,
+no restart/migration. Backup anchor-controls-index-before-20261203T183216Z.html.
+Evidence paper_platform/test-results/anchor-controls-* and anchors-browser-summary.json.
+README/PLAN/VERSIONS/notes/pending updated. Source baseline1525516; no new commit
+requested. No required work remains. User files/credentials retained untouched.
+
 2026-12-03 — User-requested source milestone — frontend0.25.2/API0.25.0
 User requests commit of completed work accumulated sincefb36b5b. Commit title:
 Add authenticated agent collaboration and private Chat rooms.

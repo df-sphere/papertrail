@@ -1,5 +1,12 @@
 # Application versions
 
+0.25.3 frontend patch — 2026-12-03, live on gnr-1:8766. Combine duplicated
+paper-comment navigation into one inline number/Page N/Show on paper control.
+Compact area-note spacing; relocated status with tooltip; location-repair actions
+share a wrapping row.15 annotation browser workflows,22 frontend test files,
+build/typecheck and exact live asset verification pass. Backend/API0.25.0; no
+restart, migration, live comment/content changes, model calls or source commit.
+
 0.25.2 frontend patch — 2026-12-03, live on gnr-1:8766. Chat Members has one
 Remove member action, searchable allowed people/agents with no default selection,
 and a separate named confirmation. Cancel focus, keyboard dismissal, stale selection

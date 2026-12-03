@@ -1917,8 +1917,12 @@ available. The saved Show comments / Show resolved comments preferences also con
 markers, and resolved conversations remain collapsible.
 
 Markers and discussion cards share the same numbers across pages. Clicking a paper
-marker scrolls to its highlighted discussion; clicking its discussion number or
-**Show on paper** opens the matching page and highlights the passage or area.
+marker scrolls to its highlighted discussion. Each discussion has one compact
+control combining the comment number, **Page N**, and **Show on paper**; clicking
+any part opens the matching page and highlights the passage or area (frontend0.25.3).
+The number matches the comment marker, not the page number. Relocated passages show
+**Moved**, with the location explanation in its tooltip. Location-repair controls
+share the same row and wrap on narrow screens.
 Posting keeps the new discussion selected even when the saved comments preference
 is off. Manuscript controls wrap beside the discussion; historical views offer
 **Edit current paper**, which opens the latest content on that branch.

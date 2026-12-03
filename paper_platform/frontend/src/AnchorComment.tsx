@@ -143,16 +143,44 @@ export function AnchorNote({
   };
   return (
     <div className="anchor-note">
-      <div className="anchor-label">
-        <button
-          className="comment-number"
-          disabled={!placement?.page}
-          aria-label={`Show comment ${number} on paper`}
-          onClick={() => open(false)}
-        >
-          {number}
-        </button>
-        <strong>{messages[status]}</strong>
+      <div className="anchor-controls">
+        {placement?.page ? (
+          <button
+            type="button"
+            className="anchor-jump"
+            aria-label={`Show comment ${number} on paper`}
+            title={`Comment ${number} · ${messages[status]}. Highlight its location on the paper.`}
+            onClick={() => open(false)}
+          >
+            <span className="comment-number" aria-hidden="true">
+              {number}
+            </span>
+            <span className="anchor-page">Page {placement.page}</span>
+            <span className="anchor-jump-label">Show on paper</span>
+          </button>
+        ) : (
+          <div className="anchor-label">
+            <span className="comment-number" aria-label={`Comment ${number}`}>
+              {number}
+            </span>
+            <strong>{messages[status]}</strong>
+          </div>
+        )}
+        {status === "relocated" && (
+          <span className="anchor-location-status" title={messages.relocated}>
+            Moved
+          </span>
+        )}
+        {status === "needs_review" && (
+          <>
+            <button type="button" onClick={() => open(true)}>
+              View original {original.kind === "text" ? "passage" : "area"}
+            </button>
+            <button type="button" disabled={disabled} onClick={reattach}>
+              Reattach
+            </button>
+          </>
+        )}
       </div>
       {original.quote && <blockquote>{original.quote}</blockquote>}
       {status === "needs_review" && (
@@ -161,21 +189,6 @@ export function AnchorNote({
           explicitly resolved.
         </p>
       )}
-      <div className="inline">
-        {placement?.page && (
-          <button onClick={() => open(false)}>Show on paper</button>
-        )}
-        {status === "needs_review" && (
-          <>
-            <button onClick={() => open(true)}>
-              View original {original.kind === "text" ? "passage" : "area"}
-            </button>
-            <button disabled={disabled} onClick={reattach}>
-              Reattach
-            </button>
-          </>
-        )}
-      </div>
       {current.commit_id !== original.commit_id && (
         <small>Attachment updated; the original reference is retained.</small>
       )}

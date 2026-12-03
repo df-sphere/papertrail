@@ -1,3 +1,19 @@
+CURRENT — 2026-12-03: compact anchor controls COMPLETE, frontend0.25.3 live.
+User requested commit: Compact paper comment navigation controls, based on1525516.
+See git log for milestone hash; only11 related source/test/doc files included.
+User asks whether number and Show on paper duplicate actions and requests one row.
+Confirmed both call open(false); number is comment ID, separate Page N is PDF page.
+AnchorNote now has one button combining badge/page/action, with repair actions in the
+same wrapping row. Relocated status compact Moved + explanatory tooltip; uncertain
+anchors retain original-location/reattach. Source baseline1525516.
+Build .runtime/anchor-controls-dist activated. Updated anchors-browser asserts one button,
+inline alignment, reduced area-note height and navigation via both badge/action paths.
+All15 annotation workflows and22 frontend test files pass; screenshot inspected.
+Logs/reports test-results/anchor-controls-*; exact served assets verified on gnr-1:8766
+from current gnr-2 shell. API0.25.0; no live data changes, migration, restart or model
+calls. Backup .runtime/anchor-controls-index-before-20261203T183216Z.html. No required
+work remains. Preserve user files and credential scripts. No push requested.
+
 SOURCE MILESTONE — 2026-12-03: user requested commit; frontend0.25.2/API0.25.0.
 Commit scope is all completed application work sincefb36b5b, title:
 Add authenticated agent collaboration and private Chat rooms.

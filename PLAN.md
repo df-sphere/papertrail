@@ -1,5 +1,21 @@
 # Paper platform plan
 
+## 2026-12-03 — Compact paper-comment location controls — 0.25.3 frontend completed, live
+
+Purpose: remove duplicate navigation actions and reduce the area-comment card height.
+
+- [x] Confirm both controls open the same highlighted location; number identifies comment.
+- [x] Combine number, current page and Show on paper into one inline control.
+- [x] Keep location-repair controls together and verify navigation/layout across revisions.
+- [x] Build, activate frontend assets and verify the running site.
+
+Focused user-requested change from1525516. Preserve original-location/reattach behavior
+for uncertain anchors and responsive wrapping. No backend or stored-comment changes.
+All15 annotation browser workflows and22 frontend test files pass; compact control
+layout and navigation checked, screenshot inspected, exact live assets verified.
+API0.25.0; no restart, migration, model calls or source commit. Reports anchor-controls-*.
+User subsequently requested source commit: Compact paper comment navigation controls.
+
 ## 2026-12-03 — Source milestone — frontend0.25.2/API0.25.0
 
 User requested a commit of completed application work sincefb36b5b. Reviewed101

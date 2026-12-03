@@ -1,3 +1,11 @@
+Implemented and live, 2026-12-03 — Compact paper-comment controls (frontend0.25.3):
+- One inline control combines the comment number, Page N and Show on paper; clicking
+  any part opens the same highlighted location. Number identifies the comment marker.
+- Area comments use less vertical space; repair actions remain together with responsive
+  wrapping, and relocated text shows Moved with an explanatory tooltip.
+- 15 annotation browser workflows and22 frontend test files pass; live assets verified.
+  API0.25.0, no data changes or new source commit.
+
 Implemented and live, 2026-12-03 — Single Chat room removal flow (frontend0.25.2):
 - Chat Members has one Remove member action, a searchable allowed person/agent picker
   without a default selection, then a separate confirmation naming the member and room.
