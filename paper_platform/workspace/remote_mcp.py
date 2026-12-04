@@ -133,7 +133,9 @@ class RemoteMCP:
             return await self.app(scope, receive, send)
 
         async def reject(status, message):
-            headers = {'Cache-Control': 'private, no-store'}
+            headers = {'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY'}
+            if not settings.DEBUG and scope.get('scheme') == 'https':
+                headers['Strict-Transport-Security'] = f'max-age={settings.SECURE_HSTS_SECONDS}'
             if status == 401:
                 headers['WWW-Authenticate'] = 'Bearer realm="Papertrail MCP"'
             await JSONResponse({'detail': message}, status_code=status, headers=headers)(scope, receive, send)
@@ -171,6 +173,8 @@ class RemoteMCP:
 
         async def private_send(message):
             if message['type'] == 'http.response.start':
+                if not settings.DEBUG and scope.get('scheme') == 'https':
+                    message['headers'] = list(message.get('headers', [])) + [(b'strict-transport-security', f'max-age={settings.SECURE_HSTS_SECONDS}'.encode())]
                 message['headers'] = list(message.get('headers', [])) + [(b'cache-control', b'private, no-store'), (b'x-content-type-options', b'nosniff')]
             await send(message)
 

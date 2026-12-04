@@ -154,23 +154,19 @@ def session_view(request):
 def login_view(request):
     try:
         body = json.loads(request.body)
-        username, password = str(body.get('username', ''))[:150], str(body.get('password', ''))[:1000]
+        username, password = body.get('username', ''), body.get('password', '')
+        if (not isinstance(username, str) or not isinstance(password, str)
+                or not username or len(username) > 150 or len(password) > 1000):
+            raise ValueError()
     except (ValueError, AttributeError):
         return JsonResponse({'detail': 'Invalid login request'}, status=400)
-    key = fingerprint((request.META.get('REMOTE_ADDR', '') + '|' + username).encode())
-    now = timezone.now()
-    with transaction.atomic():
-        attempt, _ = LoginAttempt.objects.select_for_update().get_or_create(key=key, defaults={'started_at': now})
-        if now - attempt.started_at > timedelta(minutes=15):
-            attempt.failures, attempt.started_at = 0, now
-        if attempt.failures >= 8:
-            return JsonResponse({'detail': 'Too many attempts. Try again after 15 minutes.'}, status=429)
-        user = authenticate(request, username=username, password=password)
-        if not user:
-            attempt.failures += 1
-            attempt.save()
-            return JsonResponse({'detail': 'Invalid username or password'}, status=401)
-        attempt.delete()
+    from .login_security import login_attempt
+    user, retry_after = login_attempt(request, username, password)
+    if retry_after is not None:
+        return JsonResponse({'detail': 'Too many attempts. Try again later.'}, status=429,
+                            headers={'Retry-After': str(retry_after)})
+    if not user:
+        return JsonResponse({'detail': 'Invalid username or password'}, status=401)
     login(request, user)
     return JsonResponse({'username': user.username})
 
@@ -187,10 +183,14 @@ def logout_view(request):
 def account_view(request):
     human_only(request, 'account')
     user = request.user
-    if not user.check_password(str(request.data.get('current_password', ''))):
+    current_password = request.data.get('current_password', '')
+    if (not isinstance(current_password, str) or len(current_password) > 1000
+            or not user.check_password(current_password)):
         raise PermissionDenied('Current password required')
     password = request.data.get('password')
-    if password:
+    if password is not None and password != '':
+        if not isinstance(password, str) or len(password) > 1000:
+            raise ArchiveError('Passwords must be text of at most 1000 characters.')
         validate_password(password, user)
         user.set_password(password)
         Agent.objects.filter(owner=user, active=True).update(active=False, revoked_at=timezone.now())

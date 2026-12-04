@@ -1,3 +1,81 @@
+2026-12-03 — Requested source checkpoint — 0.27.0
+User requested commit of completed password/HTTPS hardening and portable, version-aware
+deployment. Read AGENTS/AGENT/history/tasks and reviewed changes against d82652a.
+Checkpoint title: Harden authentication and add version-aware deployment. Includes
+native installer, release compatibility/recovery, private configuration, root bootstrap,
+migration0026, tests and deployment/security documentation. Prior validation retained:
+34 operational unit checks;52 SQLite cases (1 PostgreSQL-only skip);47 PostgreSQL cases;
+27 email regressions;2 native HTTPS/migration/restore scenarios;23 frontend unit files
+and build, fresh dependencies and packaged-app import checks. No implementation changes
+or redundant test reruns for this commit; whitespace and staged-file checks performed.
+Preserve user AGENTS.md, unrelated files, credentials and runtime artifacts outside the
+commit. No push or service restart. Preview remains0.26.2/gnr-2:8766; destination systemd,
+public certificate and existing SQLite data-transfer checks remain as documented.
+
+2026-12-03 — Password/HTTPS and version-aware native deployment — 0.27.0 implemented/package built
+User approved Linux admin/Caddy/PostgreSQL implementation and requested compatible
+patches/upgrades. Strict private JSON configuration rejects unsafe production values;
+password type/length/common/numeric/similarity validation, IP-wide and pair login limits,
+concurrency locks/expiry index0026, secure HTTPS headers/proxy trust and root bootstrap/
+recovery added. Recovery revokes owned agent credentials and old sessions. Production
+supervisor reads configuration before selecting runtime locks; SSH preview behavior retained.
+Added deploy.sh, release metadata/manifests and modular native installer, dedicated
+unprivileged app/proxy services, persistent storage, isolated compiler setup, status/check,
+backup/restore and root reset. Semantic versions/checksums reject downgrades, unsupported
+jumps, conflicting same-version contents, source drift and changed existing migrations.
+Upgrade prepares dependencies first, stops writers, snapshots DB/files/config/code, applies
+pending migrations, validates and activates; failed/interrupted operations retain journal
+and original backup for exact resume. Restore couples matching code/data; destructive
+restore requires backup ID. Root-owned code/cache and private config/backups; managed
+local PostgreSQL connection cannot be redirected by ambient PG variables; excess DB
+privileges rejected. No silent adoption of an unmanaged/SQLite preview installation.
+Validation:34 deploy/config/supervisor/lock unit checks pass;52 SQLite auth/API cases
+(1 PG-only skip),47 PostgreSQL auth/account/MCP including concurrent login,27 email
+regressions,23 frontend unit files/build pass. Fresh locked Python dependency install
+passes.2 real integration scenarios pass with PostgreSQL17.7 and verified Caddy2.11.9:
+0025→0026/repeat migrations, retained root hash/preferences/discussions, unknown future
+schema/privileged role rejection, real dump/restore and artifact restore; real local
+HTTPS, secure cookies/CSRF, forged proxy headers, MCP bearer/origin and runtime ownership.
+Production deployment checks and sandboxed REVTeX compile pass. Intentional HSTS
+subdomain/preload warnings alone suppressed; no host-wide trust-store changes. Initial
+integration found supervisor config ordering/HSTS policy issues, fixed and retested.
+Final package: paper_platform/.runtime/releases/papertrail-0.27.0.tar.gz;149 files,
+release e413fef940765176ffc19c2018fbb55e2c31047da1ac4935557b964c3439b7e9.
+Evidence paper_platform/test-results/deployment-*,security-*,native-integration.log;
+source/OpenAPI/frontend/MCP version0.27.0. Updated DEPLOYMENT/SECURITY/README/PLAN/VERSIONS/
+AGENTS_NOTES/agent_pending. Temporary PostgreSQL and HTTPS processes stopped after tests.
+Limits: no Ubuntu/Debian root install/systemd activation or real public certificate
+issuance on this RHEL HPC host; installer/service preflights enforce target checks.
+Existing preview0.26.2/gnr-2:8766 and DB unchanged, no live migration/restart, no real
+email/model calls or source commit. Old SQLite→managed PostgreSQL transfer remains a
+separate migration task. Baseline d82652a; user/unrelated files and credential scripts
+preserved. Next: choose destination and follow DEPLOYMENT.md, then public HTTPS/recovery
+checks; package is ready for that step.
+
+2026-12-03 — Password/HTTPS and portable deployment review — 0.27.0 proposed
+User requested security review and simpler installation on other machines. Read
+AGENTS/AGENT/history/tasks and reviewed auth, settings, sessions, agent tokens,
+MCP transport, launcher, root/demo setup, SSH identities and offline LaTeX isolation.
+Current passwords use salted PBKDF2; agent tokens hashed; login has IP+username
+limits; sessions enforce CSRF and production secure cookies. Production demo seeding
+and credential prefill disabled; profile/password changes revoke agents. Local preview
+remains separate from a public deployment. No live credentials inspected.
+Reproduced using isolated temporary settings: weak application SECRET_KEY and wildcard
+hosts accepted; PAPER_PRODUCTION=true silently sets DEBUG=True, disables secure cookies
+and HTTPS redirects. Django deployment check reports HSTS, weak test secret and frame
+header warnings. Evidence paper_platform/test-results/security-config-review.json and
+security-deploy-check-before.log. No database connections/content writes or service changes.
+Consulted official Django deployment/password docs, Caddy HTTPS/service docs, Uvicorn
+proxy settings and bubblewrap docs. Native Linux recommended initially due to existing
+Linux isolation requirements; Docker is an alternative requiring a tested sandbox path.
+Proposed stronger configuration/validation/rate controls, trusted HTTPS proxy, root
+bootstrap/recovery, private secrets, installer/service/update/backup/restore commands,
+and meaningful security/deployment tests. Asked required target/scope approval via
+async question per AGENTS.md large-change rule. Options Linux admin setup (recommended),
+Docker Compose, or no-admin environment. Awaiting answer; application code unchanged.
+Next: implement approved0.27.0 package for selected target. No commit requested; existing
+service remains gnr-2:8766, baseline d82652a. No public deployment or certificates issued.
+
 2026-12-03 — Requested source checkpoint — 0.26.2
 User requested commit. Read instructions/history and reviewed the completed changes
 since bf572ba: Resend notification delivery/verification, compact account tabs without

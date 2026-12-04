@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from runtime_lock import RuntimeInUse, RuntimeLock, check_available
+from config.environment import load_config
 
 
 def supervise(commands):
@@ -47,9 +48,11 @@ def supervise(commands):
             signal.signal(kind, handler)
 
 
-if __name__ == '__main__':
+def main(port=8765):
+    # Resolve the same private installation config as Django before acquiring
+    # locks; production code directories are deliberately read-only.
+    load_config()
     os.chdir(Path(__file__).resolve().parent)
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     runtime = Path(os.environ.get('PAPER_RUNTIME', Path.cwd() / '.runtime/preview'))
     try:
         # Check legacy/standalone workers before taking the service lock. The lock
@@ -57,11 +60,15 @@ if __name__ == '__main__':
         check_available(runtime)
         with RuntimeLock(runtime / 'service.lock', port=port):
             result = supervise([
-                [sys.executable, '-m', 'uvicorn', 'config.asgi:application', '--host', '127.0.0.1', '--port', str(port), '--no-access-log'],
+                [sys.executable, '-m', 'uvicorn', 'config.asgi:application', '--host', '127.0.0.1', '--port', str(port), '--no-access-log', '--proxy-headers', '--forwarded-allow-ips', '127.0.0.1,::1'],
                 [sys.executable, 'manage.py', 'sync_upstream'],
                 [sys.executable, 'manage.py', 'send_notifications'],
             ])
     except RuntimeInUse as error:
         print(str(error), file=sys.stderr)
         result = 1
-    sys.exit(result)
+    return result
+
+
+if __name__ == '__main__':
+    sys.exit(main(int(sys.argv[1]) if len(sys.argv) > 1 else 8765))

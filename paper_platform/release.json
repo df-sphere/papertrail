@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "version": "0.27.0",
+  "upgrade_from": {"min": "0.27.0", "max_exclusive": "0.28.0"},
+  "python": {"min": "3.11", "max_exclusive": "3.14"},
+  "postgresql": {"min": 15, "max_exclusive": 20},
+  "platform": "linux-x86_64",
+  "storage_format": 1
+}

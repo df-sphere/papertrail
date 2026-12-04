@@ -1,9 +1,13 @@
 """Supervisor lifecycle checks without starting a real service or worker."""
 import signal
+import json
+import os
+from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
-from serve import supervise
+from serve import main, supervise
 
 
 class SupervisorTests(unittest.TestCase):
@@ -48,6 +52,22 @@ class SupervisorTests(unittest.TestCase):
         with patch('serve.subprocess.Popen', side_effect=[self.web, self.worker]), patch('serve.os.killpg') as kill, patch('serve.signal.signal'):
             self.assertEqual(supervise([['web'], ['worker']]), 1)
             kill.assert_any_call(102, signal.SIGKILL)
+
+    def test_private_config_selects_runtime_before_locks_and_child_start(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config = root / 'config.json'
+            runtime = root / 'data'
+            config.write_text(json.dumps({'PAPER_RUNTIME': str(runtime)}))
+            config.chmod(0o600)
+            with patch.dict(os.environ, {'PAPER_CONFIG_FILE': str(config), 'PAPER_RUNTIME': '/wrong'}), \
+                 patch('serve.os.chdir'), patch('serve.check_available') as check, \
+                 patch('serve.RuntimeLock') as lock, patch('serve.supervise', return_value=0) as children:
+                self.assertEqual(main(8765), 0)
+                check.assert_called_once_with(runtime)
+                lock.assert_called_once_with(runtime / 'service.lock', port=8765)
+                self.assertEqual(os.environ['PAPER_RUNTIME'], str(runtime))
+                self.assertIn('--forwarded-allow-ips', children.call_args.args[0][0])
 
 
 if __name__ == '__main__':

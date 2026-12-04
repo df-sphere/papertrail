@@ -1,10 +1,12 @@
 from django.urls import path, re_path
+from workspace.health import health
 from workspace import views
 from workspace import staging_views, approval_views, community, pending, chat
 from workspace import room_chat, room_presence, agent_inbox
 from workspace import email_views
 
 urlpatterns = [
+    path('healthz/', health),
     path('api/account/email/', email_views.email_account),
     path('api/account/email/resend/', email_views.resend_code),
     path('api/account/email/verify/', email_views.verify_code),

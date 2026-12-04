@@ -1,3 +1,32 @@
+CURRENT — 2026-12-03: security/deployment0.27.0 implemented, packaged; NOT activated on preview.
+User approved native Linux/Caddy/PostgreSQL and version-aware patches/upgrades.
+See paper_platform/DEPLOYMENT.md, SECURITY.md, release.json and deploy.sh. User requested
+source checkpoint: Harden authentication and add version-aware deployment. No push or
+activation requested. Preserve user AGENTS.md/pending_paper.txt/run-meeting.sh; never read/run/stage
+credential scripts token.sh,zagent.sh,ztoken.sh. Existing live owner gnr-2:8766/0.26.2;
+do not run the root installer on PACE or point it at the shared preview runtime.
+New managed deployments start empty; no hard-coded root password or demo data. Private
+config authoritative; supervisor loads it BEFORE runtime locks. Source/dependencies and
+compiler cache become root-owned; compile lock/data remain service-writable. Fixed local
+PG database/role; ambient PG settings scrubbed for admin/backup; excess privileges fail.
+Manifest IDs/checksums/version ranges prevent downgrades, conflicting same-version builds,
+modified old migrations and unsupported jumps. operation.json records recovery phase;
+failed migrations stay stopped and exact resume reuses original backup. Never delete
+journal to bypass recovery or switch old code onto a newer database. Restore code+data.
+Migration0026 adds login expiry index, not applied live. Package built at
+paper_platform/.runtime/releases/papertrail-0.27.0.tar.gz; ID in test-results/deployment-
+package-final.json. Repackaged final reviewed source after an earlier uninstalled test build.
+34 operational unit,52 SQLite(1 PG-only skip),47 PostgreSQL,27 email,2 real native HTTPS/
+PG scenarios,23 frontend files/build pass. Fresh dependencies tested in /tmp/papertrail-
+fresh-venv. PostgreSQL17.7 built from verified official source, isolated Unix-only test
+cluster stopped after tests. Caddy2.11.9 official SHA-512 verified; local CA not installed
+in system trust; all test web processes stopped. No real emails/model calls/live writes.
+Destination Ubuntu/Debian systemd activation/public certificate remains untested here;
+local systemd verification reports missing installed executable/PostgreSQL service paths.
+Actual service ExecStartPre checks configuration/schema/isolated REVTeX; no sandbox bypass.
+Old SQLite preview migration is separate. Review targeted tests/logs before any future
+activation. No subagents unless explicitly authorized.
+
 CHECKPOINT — 2026-12-03: user-requested source commit0.26.2.
 Commit title: Add email notifications and tabbed account settings (after bf572ba).
 Includes completed email, account tabs, launcher ownership and sign-in work. User

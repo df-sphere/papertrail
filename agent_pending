@@ -1,3 +1,17 @@
+Implemented/package tested, 2026-12-03 — R01 security and portable installation (0.27.0):
+- User approved native Linux/Caddy/PostgreSQL and compatible version/patch upgrades.
+- Production configuration/password/login/root recovery strengthened; SSH preview retained.
+- deploy.sh builds portable releases; installer manages dedicated service/users, HTTPS,
+  private config, version/migration checksums, stopped backups and matching code/data restore.
+- Refuse downgrades, incompatible jumps and same-version/different-content replacements;
+  interrupted upgrades retain journal/original backup and resume the exact release.
+- Real PostgreSQL migration/restore, local HTTPS/auth/MCP and fresh dependencies validated;
+  see PLAN.md and paper_platform/DEPLOYMENT.md for evidence and commands.
+- Destination systemd/public DNS/certificate validation still required. Current preview
+  has not been converted; existing SQLite data transfer is a separate task. User requested
+  source checkpoint: Harden authentication and add version-aware deployment.
+- Earlier deployment deferrals below are historical and superseded by this approval.
+
 Implemented and live, 2026-12-03 — Compact account settings (0.26.2):
 - Email save/removal requires no password entry; verification and signed-in human
   protections retained. Profile/password confirmation remains separate.

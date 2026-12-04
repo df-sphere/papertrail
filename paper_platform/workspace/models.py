@@ -51,7 +51,7 @@ class UserPresence(models.Model):
 class LoginAttempt(models.Model):
     key = models.CharField(max_length=64, primary_key=True)
     failures = models.PositiveIntegerField(default=0)
-    started_at = models.DateTimeField()
+    started_at = models.DateTimeField(db_index=True)
 
 
 class UserPreferences(models.Model):

@@ -1,5 +1,39 @@
 # Paper platform plan
 
+## 2026-12-03 — Requested source checkpoint — 0.27.0
+
+- [x] Review completed security/deployment implementation and prior validation.
+- [x] Record requested checkpoint: Harden authentication and add version-aware deployment.
+
+Includes migration0026, tests and documentation. Excludes user instructions,
+unrelated files, credentials and runtime artifacts. No push or deployment requested.
+
+## 2026-12-03 — Password/HTTPS and portable deployment — 0.27.0 implemented
+
+Purpose: validated production configuration and repeatable, version-aware deployment.
+User approved native Linux with administrator access, then explicitly requested
+compatible patch/upgrade handling. Existing SSH preview remains separate.
+
+- [x] Review password/session/proxy/root setup; reproduce unsafe production flags/hosts/secrets.
+- [x] Add strict private configuration, password bounds, concurrent login limits and root recovery.
+- [x] Add native Caddy/PostgreSQL services, release packaging and install/start/stop/check commands.
+- [x] Track semantic versions, release/migration checksums, supported jumps and interrupted operations.
+- [x] Back up stopped database/files before upgrades; restore matching code/data together.
+- [x] Test failed migration/resume, no-op installs, corruption, config drift and private backups.
+- [x] Verify PostgreSQL0025→0026, retained accounts/preferences/comments, repeat migrate and real dump/restore.
+- [x] Verify real HTTPS proxy, sessions/CSRF, spoofed headers, MCP authentication/origin and sandboxed REVTeX.
+- [x] Build portable package and test fresh locked dependencies; update documentation/history.
+- [ ] On the selected destination: full systemd activation, public DNS/certificate and recovery drill.
+
+Validation:34 deployment/config/supervisor/lock tests;52 SQLite auth/API cases (one
+PostgreSQL-only case skipped);47 PostgreSQL auth/account/MCP cases including concurrent
+limits;27 email regressions;2 real native integration scenarios;23 frontend unit files
+and build. Migration0026 adds login expiry index. Evidence deployment-*,security-*,
+native-integration.log in paper_platform/test-results. No live migration/restart or
+source commit. Full Ubuntu/Debian service activation is not claimed on this RHEL HPC
+host. Current preview remains0.26.2/gnr-2:8766, source baseline d82652a. Moving the old
+SQLite preview into managed PostgreSQL is a separate validated data-transfer task.
+
 ## 2026-12-03 — Source checkpoint — 0.26.2
 
 - [x] Review completed email/settings, startup ownership and sign-in changes.

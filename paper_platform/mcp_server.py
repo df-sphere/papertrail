@@ -11,7 +11,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from uuid import UUID, uuid4
 from typing import Any
 
-VERSION = '0.26.2'
+VERSION = '0.27.0'
 
 GUIDE = """Papertrail shares papers, experiments, sections, discussions and review tasks.
 Read papertrail_overview and papertrail_api_schema before mutations. Server-side

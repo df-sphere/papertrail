@@ -1,5 +1,18 @@
 # Application versions
 
+0.27.0 — implemented/package built, 2026-12-03; current preview not upgraded.
+Strict production configuration, password bounds/validators, address-wide/concurrent
+login limits, root bootstrap/recovery, HTTPS proxy trust and secure headers. Native
+Ubuntu24.04/Debian12/13 x86_64 package with Caddy/PostgreSQL/systemd; checksummed release
+metadata, compatible patch/minor upgrades, migration immutability, pre-upgrade backups,
+interruption recovery and matching code/data restore. Migration0026 indexes login expiry.
+34 operational unit tests;52 SQLite cases (one PG-only skip),47 PostgreSQL cases,
+27 email cases,2 native integration scenarios and23 frontend unit files/build pass.
+Real local HTTPS and PostgreSQL migration/restore verified; fresh dependencies installed.
+Public certificates and full target-server systemd activation remain destination checks.
+Source checkpoint requested: Harden authentication and add version-aware deployment.
+Existing SSH preview/data left unchanged. See paper_platform/DEPLOYMENT.md.
+
 0.26.2 — 2026-12-03, live on gnr-2:8766. Email address save/removal no longer
 asks for the password; human/session/CSRF protection and email verification remain.
 Compact account tabs: Appearance, Email, Agents, Profile; root also People/Papers.

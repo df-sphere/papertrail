@@ -1,4 +1,8 @@
-# Papertrail — local paper collaboration, 0.26.0
+Deployment: see [DEPLOYMENT.md](DEPLOYMENT.md) for native Linux installation,
+version-aware upgrades and backups, and [SECURITY.md](SECURITY.md) for the password,
+HTTPS and proxy model. The existing SSH preview still uses `./run.sh`.
+
+# Papertrail — paper collaboration, 0.27.0
 
 Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
 share a saved Staging review, resolve conflicts one at a time, preview the combined
@@ -1840,13 +1844,13 @@ locks, atomic hard links and directory synchronization. Multi-host/network-volum
 deployment needs its own crash and locking validation. SQLite is for this preview;
 PostgreSQL configuration exists but was not exercised here.
 
-Production is not deployed. `PAPER_PRODUCTION=1` requires `PAPER_SECRET_KEY` and
-PostgreSQL (`PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGHOST`, `PGPORT`), forces HTTPS
-redirects and secure cookies. `PAPER_HOSTS` and `PAPER_RUNTIME` configure hosts and
-storage. Production administrator bootstrap/recovery, a production application server, TLS
-termination, backup scheduling, approved storage and access policy remain to be
-configured and tested before real manuscripts are used. Django's development
-server and fixture credentials are not a production deployment.
+A production installer is available in0.27.0; see [DEPLOYMENT.md](DEPLOYMENT.md).
+It requires a separate supported Linux server, PostgreSQL, a DNS name and HTTPS.
+`PAPER_PRODUCTION=1` (or `true`) enables strict configuration checks and secure
+cookies. Private root bootstrap/recovery, Caddy/systemd units and versioned release
+upgrades are included. The existing login-node preview is not converted or exposed.
+Actual DNS, certificates, firewall and systemd sandbox policy must pass checks on
+the destination; schedule and retain off-host backups according to your needs.
 
 ## Next stages
 
