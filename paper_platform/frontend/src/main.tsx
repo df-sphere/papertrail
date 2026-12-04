@@ -43,6 +43,9 @@ import { paperPdfName } from "./paperFile";
 import type { Anchor, AnchorInput, Placement } from "./anchors";
 import { commentPageGroup } from "./paperReading";
 import { Pending, type PendingItem } from "./Pending";
+import { SettingsTabs } from "./SettingsTabs";
+import { EmailSettings } from "./EmailSettings";
+import { readPendingLink, clearPendingLocation } from "./pendingLinks";
 import { General, type RoomDestination } from "./General";
 import { Chat } from "./Chat";
 import {
@@ -846,6 +849,33 @@ function App() {
     record,
   };
   const initialConflictLink = useRef(window.location.search);
+  const initialPendingLink = useRef(window.location.search);
+  const [pendingDestination, setPendingDestination] = useState<{
+    paper: string;
+    focus: string;
+  }>();
+  useEffect(() => {
+    if (
+      !session?.user ||
+      papersAccount !== session.user.username ||
+      !initialPendingLink.current
+    )
+      return;
+    const link = readPendingLink(initialPendingLink.current);
+    initialPendingLink.current = "";
+    if (!link) return;
+    if (!papers.some((paper) => paper.id === link.paper)) {
+      setError(
+        "This notification's paper is no longer available to your account.",
+      );
+      return;
+    }
+    setPaperId(link.paper);
+    setBranch("master");
+    setSelected("");
+    navigateTab("Pending");
+    setPendingDestination(link);
+  }, [papersAccount, session?.user?.username]);
   function selectConflict(id: string) {
     setActiveConflict(id);
     window.history.replaceState(
@@ -1381,6 +1411,12 @@ function App() {
     setModal("");
   }
   function navigateTab(next: string) {
+    setPendingDestination(undefined);
+    window.history.replaceState(
+      null,
+      "",
+      clearPendingLocation(window.location.href),
+    );
     setFocusedDiscussion(undefined);
     setRoomDestination(undefined);
     setPaperNavigation(undefined);
@@ -2408,6 +2444,11 @@ function App() {
               <>
                 <Pending
                   key={paperId + session.user.username}
+                  focus={
+                    pendingDestination?.paper === paperId
+                      ? pendingDestination.focus
+                      : ""
+                  }
                   paperId={paperId}
                   request={api}
                   onCount={setPendingCount}
@@ -2631,10 +2672,16 @@ function App() {
                 generation.current++;
                 accountRef.current = undefined;
                 initialConflictLink.current = "";
+                initialPendingLink.current = "";
                 setReviewDestination(null);
                 setPapersAccount("");
                 setConflictLinkError("");
                 selectConflict("");
+                // A fresh session starts at Paper, without replaying an earlier
+                // merge request when StagingTools mounts again.
+                navigateTab("Paper");
+                setMergeRequested(0);
+                setLegacyDestination(undefined);
                 setBusy(false);
                 setPaperId("");
                 setBranch("master");
@@ -2922,7 +2969,7 @@ function Account({
   return (
     <div className="account-settings">
       <section
-        className="card account-identity"
+        className="account-identity"
         aria-labelledby="account-identity-heading"
       >
         <h3 id="account-identity-heading">Account</h3>
@@ -2938,309 +2985,390 @@ function Account({
             : "You can create and manage your own agents. Root manages accounts, collaborators, adding papers from Git and repository SSH keys."}
         </p>
       </section>
-      <section
-        className="appearance-preferences"
-        aria-labelledby="preferences-heading"
-      >
-        <h3 id="preferences-heading">Preferences</h3>
-        <div className="account-zoom">
-          <strong>PDF zoom</strong>
-          <ZoomControl
-            value={preferences.values.pdfZoom}
-            change={(value) => void preferences.update("pdfZoom", value)}
-            disabled={preferences.saving || !preferences.ready}
-            label="PDF zoom preference"
-          />
-          <small>
-            Shared by paper, editor, draft and diff views. Enter 25–300% or use
-            − / +.
-          </small>
-        </div>
-        <label>
-          Theme
-          <select
-            aria-label="Theme"
-            value={preferences.values.darkMode ? "dark" : "light"}
-            disabled={preferences.saving}
-            onChange={(e) =>
-              void preferences.update("darkMode", e.target.value === "dark")
-            }
-          >
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
-        {(
-          [
-            ["showPaperComments", "Show paper comments"],
-            ["showExperimentComments", "Show experiment comments"],
-            ["showResolvedPaperComments", "Show resolved paper comments"],
-            [
-              "showResolvedExperimentComments",
-              "Show resolved experiment comments",
-            ],
-            ["hideResolvedGeneralConversations", "Hide resolved Chat requests"],
-            ["autoCompile", "Continuous LaTeX preview"],
-            ["originalPaperColors", "Original paper colors"],
-          ] as const
-        ).map(([name, label]) => (
-          <label key={name} className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={preferences.values[name]}
-              disabled={preferences.saving}
-              onChange={(e) => void preferences.update(name, e.target.checked)}
-            />
-            {label}
-          </label>
-        ))}
-        <p>
-          Saved to your account and restored when you sign in on any device.
-        </p>
-        {preferences.saving && <small role="status">Saving preferences…</small>}
-        <small>
-          Paper comments and experiment comments can be shown independently.
-          Continuous preview compiles after 3 seconds idle in the editor.
-        </small>
-        <small>
-          Dark mode uses soft white text on gray paper. Select Original page
-          colors in the reader when you need to inspect a figure's colors.
-        </small>
-        {preferences.error && <p role="alert">{preferences.error}</p>}
-      </section>
-      {root && (
-        <>
-          <CreateUserForm
-            request={api}
-            onCreated={(name) => {
-              setCreatedUser(name);
-              setAccountsRevision((value) => value + 1);
-            }}
-          />
-          <UserAccounts
-            request={api}
-            revision={accountsRevision}
-            removed={async () => {
-              setCreatedUser("");
-              setAccountsRevision((value) => value + 1);
-              if (paperId) await onMembersChanged();
-            }}
-          />
-          {paperId && (
-            <Collaborators
-              key={paperId}
-              paperId={paperId}
-              paperName={
-                papers.find((p) => p.id === paperId)?.title ||
-                "the selected paper"
-              }
-              createdUser={createdUser}
-              revision={accountsRevision}
-              request={api}
-              changed={onMembersChanged}
-            />
-          )}
-          <PaperManagement
-            papers={papers}
-            api={api}
-            add={addPaper}
-            removed={removedPaper}
-          />
-        </>
-      )}
-      <h3>Your agents</h3>
-      <section className="card" aria-label="Remote MCP connection">
-        <h4>Connect an agent by URL</h4>
-        <p>
-          Use Model Context Protocol (MCP) over Streamable HTTP. The agent can
-          discover the paper tools and instructions without a local Papertrail
-          adapter.
-        </p>
-        <label>
-          MCP endpoint
-          <input readOnly value={`${window.location.origin}/mcp`} />
-        </label>
-        <button
-          onClick={() =>
-            void act(async () => {
-              await navigator.clipboard.writeText(
-                `${window.location.origin}/mcp`,
-              );
-              setMessage("MCP endpoint copied.");
-            })
-          }
-        >
-          Copy MCP URL
-        </button>
-        <p className="muted">
-          Configure the client to send Authorization: Bearer &lt;agent-token&gt;
-          with every request. Use a token below and start with
-          papertrail_overview. Its saved permissions and human review rules
-          still apply. Website chat also needs the local chat worker running.
-        </p>
-      </section>
-      <p>
-        Create agents for your account and choose when their tokens expire. Each
-        agent acts within your access to its assigned papers.
-      </p>
-      {agents.map((a) => (
-        <div className="agent-row" key={a.id}>
-          <Bot size={19} />
-          <div>
-            <strong>{a.name}</strong>
-            <small>
-              {a.active
-                ? a.expires_at === null
-                  ? "Never expires"
-                  : (new Date(a.expires_at).getTime() <= Date.now()
-                      ? "Expired "
-                      : "Expires ") + when(a.expires_at)
-                : a.revoked_at
-                  ? "Revoked " + when(a.revoked_at)
-                  : "Revoked · date not recorded"}
-            </small>
-          </div>
-          {a.active && (
-            <>
-              <AgentReplyPreferences id={a.id} request={api} />
-              <AgentPermissions id={a.id} request={api} />
-            </>
-          )}
-          {a.active && (
-            <button
-              onClick={() =>
-                void act(async () => {
-                  await api(`agents/${a.id}/revoke/`, "POST", {});
-                  await refresh();
-                })
-              }
-            >
-              Revoke
-            </button>
-          )}
-        </div>
-      ))}
-      {agents.some((a) => !a.active) && (
-        <p className="muted">
-          Showing up to three most recently revoked tokens. Older records are
-          retained.
-        </p>
-      )}
-      {paperId && (
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (creatingAgentRef.current) return;
-            const f = new FormData(e.currentTarget);
-            creatingAgentRef.current = true;
-            setCreatingAgent(true);
-            setToken("");
-            setMessage("");
-            try {
-              const a = await api<{ token: string }>("agents/", "POST", {
-                name: f.get("name"),
-                paper_ids: [paperId],
-                never_expires: f.get("expiration") === "never",
-              });
-              setToken(a.token);
-              await refresh();
-            } catch (problem) {
-              setMessage((problem as Error).message);
-            } finally {
-              creatingAgentRef.current = false;
-              setCreatingAgent(false);
-            }
-          }}
-        >
-          <label>
-            New agent for the selected paper
-            <input
-              name="name"
-              placeholder="ResearchAgent"
-              disabled={creatingAgent}
-              required
-              maxLength={80}
-            />
-          </label>
-          <label>
-            Token expiration
-            <select
-              name="expiration"
-              aria-label="Token expiration"
-              defaultValue="30"
-              disabled={creatingAgent}
-            >
-              <option value="30">30 days</option>
-              <option value="never">Never expires</option>
-            </select>
-          </label>
-          <button disabled={creatingAgent}>
-            {creatingAgent ? "Creating token…" : "Create scoped token"}
-          </button>
-        </form>
-      )}
-      {token && (
-        <div className="token">
-          <strong>Copy this token now. It is shown only once.</strong>
-          <textarea readOnly aria-label="New agent token" value={token} />
-        </div>
-      )}
-      <h3>Profile & password</h3>
-      <p>
-        Editing your profile: <strong>@{username}</strong>
-      </p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = new FormData(e.currentTarget);
-          const data = {
-            ...(profileName !== displayName ? { name: profileName } : {}),
-            current_password: f.get("profile_current_password"),
-            ...(f.get("profile_new_password")
-              ? { password: f.get("profile_new_password") }
-              : {}),
-          };
-          void act(async () => {
-            await api("account/", "PATCH", data);
-            await onUpdated();
-            if (data.password) setToken("");
-            await refresh();
-            setMessage(
-              "Account updated. Password changes revoke your agent tokens.",
-            );
-          });
-        }}
-      >
-        <label>
-          Display name
-          <input
-            name="profile_name"
-            autoComplete="off"
-            maxLength={80}
-            value={profileName}
-            onChange={(event) => setProfileName(event.target.value)}
-          />
-        </label>
-        <label>
-          Current password
-          <input
-            name="profile_current_password"
-            type="password"
-            autoComplete="section-profile current-password"
-            required
-          />
-        </label>
-        <label>
-          New password (optional)
-          <input
-            name="profile_new_password"
-            type="password"
-            autoComplete="section-profile new-password"
-            minLength={12}
-          />
-        </label>
-        <button>Update account</button>
-      </form>
+      <SettingsTabs
+        sections={[
+          {
+            id: "appearance",
+            label: "Appearance",
+            content: (
+              <>
+                <section
+                  className="appearance-preferences"
+                  aria-labelledby="preferences-heading"
+                >
+                  <h3 id="preferences-heading">Preferences</h3>
+                  <div className="account-zoom">
+                    <strong>PDF zoom</strong>
+                    <ZoomControl
+                      value={preferences.values.pdfZoom}
+                      change={(value) =>
+                        void preferences.update("pdfZoom", value)
+                      }
+                      disabled={preferences.saving || !preferences.ready}
+                      label="PDF zoom preference"
+                    />
+                    <small>
+                      Shared by paper, editor, draft and diff views. Enter
+                      25–300% or use − / +.
+                    </small>
+                  </div>
+                  <label>
+                    Theme
+                    <select
+                      aria-label="Theme"
+                      value={preferences.values.darkMode ? "dark" : "light"}
+                      disabled={preferences.saving}
+                      onChange={(e) =>
+                        void preferences.update(
+                          "darkMode",
+                          e.target.value === "dark",
+                        )
+                      }
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </label>
+                  {(
+                    [
+                      ["showPaperComments", "Show paper comments"],
+                      ["showExperimentComments", "Show experiment comments"],
+                      [
+                        "showResolvedPaperComments",
+                        "Show resolved paper comments",
+                      ],
+                      [
+                        "showResolvedExperimentComments",
+                        "Show resolved experiment comments",
+                      ],
+                      [
+                        "hideResolvedGeneralConversations",
+                        "Hide resolved Chat requests",
+                      ],
+                      ["autoCompile", "Continuous LaTeX preview"],
+                      ["originalPaperColors", "Original paper colors"],
+                    ] as const
+                  ).map(([name, label]) => (
+                    <label key={name} className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={preferences.values[name]}
+                        disabled={preferences.saving}
+                        onChange={(e) =>
+                          void preferences.update(name, e.target.checked)
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                  <p>
+                    Saved to your account and restored when you sign in on any
+                    device.
+                  </p>
+                  {preferences.saving && (
+                    <small role="status">Saving preferences…</small>
+                  )}
+                  <small>
+                    Paper comments and experiment comments can be shown
+                    independently. Continuous preview compiles after 3 seconds
+                    idle in the editor.
+                  </small>
+                  <small>
+                    Dark mode uses soft white text on gray paper. Select
+                    Original page colors in the reader when you need to inspect
+                    a figure's colors.
+                  </small>
+                  {preferences.error && <p role="alert">{preferences.error}</p>}
+                </section>
+              </>
+            ),
+          },
+          {
+            id: "email",
+            label: "Email",
+            content: <EmailSettings request={api} preferences={preferences} />,
+          },
+          {
+            id: "agents",
+            label: "Agents",
+            content: (
+              <>
+                <h3>Your agents</h3>
+                <section className="card" aria-label="Remote MCP connection">
+                  <h4>Connect an agent by URL</h4>
+                  <p>
+                    Use Model Context Protocol (MCP) over Streamable HTTP. The
+                    agent can discover the paper tools and instructions without
+                    a local Papertrail adapter.
+                  </p>
+                  <label>
+                    MCP endpoint
+                    <input readOnly value={`${window.location.origin}/mcp`} />
+                  </label>
+                  <button
+                    onClick={() =>
+                      void act(async () => {
+                        await navigator.clipboard.writeText(
+                          `${window.location.origin}/mcp`,
+                        );
+                        setMessage("MCP endpoint copied.");
+                      })
+                    }
+                  >
+                    Copy MCP URL
+                  </button>
+                  <p className="muted">
+                    Configure the client to send Authorization: Bearer
+                    &lt;agent-token&gt; with every request. Use a token below
+                    and start with papertrail_overview. Its saved permissions
+                    and human review rules still apply. Website chat also needs
+                    the local chat worker running.
+                  </p>
+                </section>
+                <p>
+                  Create agents for your account and choose when their tokens
+                  expire. Each agent acts within your access to its assigned
+                  papers.
+                </p>
+                {agents.map((a) => (
+                  <div className="agent-row" key={a.id}>
+                    <Bot size={19} />
+                    <div>
+                      <strong>{a.name}</strong>
+                      <small>
+                        {a.active
+                          ? a.expires_at === null
+                            ? "Never expires"
+                            : (new Date(a.expires_at).getTime() <= Date.now()
+                                ? "Expired "
+                                : "Expires ") + when(a.expires_at)
+                          : a.revoked_at
+                            ? "Revoked " + when(a.revoked_at)
+                            : "Revoked · date not recorded"}
+                      </small>
+                    </div>
+                    {a.active && (
+                      <>
+                        <AgentReplyPreferences id={a.id} request={api} />
+                        <AgentPermissions id={a.id} request={api} />
+                      </>
+                    )}
+                    {a.active && (
+                      <button
+                        onClick={() =>
+                          void act(async () => {
+                            await api(`agents/${a.id}/revoke/`, "POST", {});
+                            await refresh();
+                          })
+                        }
+                      >
+                        Revoke
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {agents.some((a) => !a.active) && (
+                  <p className="muted">
+                    Showing up to three most recently revoked tokens. Older
+                    records are retained.
+                  </p>
+                )}
+                {paperId && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (creatingAgentRef.current) return;
+                      const f = new FormData(e.currentTarget);
+                      creatingAgentRef.current = true;
+                      setCreatingAgent(true);
+                      setToken("");
+                      setMessage("");
+                      try {
+                        const a = await api<{ token: string }>(
+                          "agents/",
+                          "POST",
+                          {
+                            name: f.get("name"),
+                            paper_ids: [paperId],
+                            never_expires: f.get("expiration") === "never",
+                          },
+                        );
+                        setToken(a.token);
+                        await refresh();
+                      } catch (problem) {
+                        setMessage((problem as Error).message);
+                      } finally {
+                        creatingAgentRef.current = false;
+                        setCreatingAgent(false);
+                      }
+                    }}
+                  >
+                    <label>
+                      New agent for the selected paper
+                      <input
+                        name="name"
+                        placeholder="ResearchAgent"
+                        disabled={creatingAgent}
+                        required
+                        maxLength={80}
+                      />
+                    </label>
+                    <label>
+                      Token expiration
+                      <select
+                        name="expiration"
+                        aria-label="Token expiration"
+                        defaultValue="30"
+                        disabled={creatingAgent}
+                      >
+                        <option value="30">30 days</option>
+                        <option value="never">Never expires</option>
+                      </select>
+                    </label>
+                    <button disabled={creatingAgent}>
+                      {creatingAgent
+                        ? "Creating token…"
+                        : "Create scoped token"}
+                    </button>
+                  </form>
+                )}
+                {token && (
+                  <div className="token">
+                    <strong>Copy this token now. It is shown only once.</strong>
+                    <textarea
+                      readOnly
+                      aria-label="New agent token"
+                      value={token}
+                    />
+                  </div>
+                )}
+              </>
+            ),
+          },
+          ...(root
+            ? [
+                {
+                  id: "people",
+                  label: "People",
+                  content: (
+                    <>
+                      <CreateUserForm
+                        request={api}
+                        onCreated={(name) => {
+                          setCreatedUser(name);
+                          setAccountsRevision((value) => value + 1);
+                        }}
+                      />
+                      <UserAccounts
+                        request={api}
+                        revision={accountsRevision}
+                        removed={async () => {
+                          setCreatedUser("");
+                          setAccountsRevision((value) => value + 1);
+                          if (paperId) await onMembersChanged();
+                        }}
+                      />
+                      {paperId && (
+                        <Collaborators
+                          key={paperId}
+                          paperId={paperId}
+                          paperName={
+                            papers.find((p) => p.id === paperId)?.title ||
+                            "the selected paper"
+                          }
+                          createdUser={createdUser}
+                          revision={accountsRevision}
+                          request={api}
+                          changed={onMembersChanged}
+                        />
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  id: "papers",
+                  label: "Papers",
+                  content: (
+                    <>
+                      <PaperManagement
+                        papers={papers}
+                        api={api}
+                        add={addPaper}
+                        removed={removedPaper}
+                      />
+                    </>
+                  ),
+                },
+              ]
+            : []),
+          {
+            id: "profile",
+            label: "Profile",
+            content: (
+              <>
+                <h3>Profile &amp; password</h3>
+                <p>
+                  Editing your profile: <strong>@{username}</strong>
+                </p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    const data = {
+                      ...(profileName !== displayName
+                        ? { name: profileName }
+                        : {}),
+                      current_password: f.get("profile_current_password"),
+                      ...(f.get("profile_new_password")
+                        ? { password: f.get("profile_new_password") }
+                        : {}),
+                    };
+                    void act(async () => {
+                      await api("account/", "PATCH", data);
+                      await onUpdated();
+                      if (data.password) setToken("");
+                      await refresh();
+                      setMessage(
+                        "Account updated. Password changes revoke your agent tokens.",
+                      );
+                    });
+                  }}
+                >
+                  <label>
+                    Display name
+                    <input
+                      name="profile_name"
+                      autoComplete="off"
+                      maxLength={80}
+                      value={profileName}
+                      onChange={(event) => setProfileName(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Current password
+                    <input
+                      name="profile_current_password"
+                      type="password"
+                      autoComplete="section-profile current-password"
+                      required
+                    />
+                  </label>
+                  <label>
+                    New password (optional)
+                    <input
+                      name="profile_new_password"
+                      type="password"
+                      autoComplete="section-profile new-password"
+                      minLength={12}
+                    />
+                  </label>
+                  <button>Update account</button>
+                </form>
+              </>
+            ),
+          },
+        ]}
+      />
       {message && <p role="status">{message}</p>}
       <button className="logout" onClick={() => void act(onLogout)}>
         <LogOut size={17} /> Sign out

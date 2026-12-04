@@ -1,3 +1,68 @@
+CHECKPOINT — 2026-12-03: user-requested source commit0.26.2.
+Commit title: Add email notifications and tabbed account settings (after bf572ba).
+Includes completed email, account tabs, launcher ownership and sign-in work. User
+AGENTS.md edit and unrelated local files remain outside this checkpoint. No push,
+new service restart or additional test runs; prior recorded validation applies.
+Current live owner remains gnr-2:8766; sender setup/delivery validation separate.
+
+CURRENT — 2026-12-03: account tabs/email password removal0.26.2 COMPLETE/LIVE.
+Current service and shell now gnr-2, verified ownership and restarted there. gnr-1
+has no managed session; do not follow older host notes without checking locks.
+EmailSettings/password check removed; human-only API+CSRF+verification retained.
+SettingsTabs keeps panels mounted/hidden to preserve unfinished forms; keyboard tests
+and root/nonroot separation pass.46 backend,23 unit files,19 browser workflows pass.
+Staged .runtime/settings-dist, live JS index-C1mlWk-s.js/CSS index-BpzyAkcR.css.
+Evidence settings-* reports, email-browser-summary/accounts-browser-summary.json.
+Source still uncommitted, including earlier email/launcher/sign-in changes. No new
+migration or live content write; no real email validation. No remaining task work.
+
+CURRENT — 2026-12-03: cross-host startup fix0.26.1 launcher patch COMPLETE.
+User tried stop/start on gnr-2; gnr-1 was still healthy and held shared worker lock.
+New runtime_lock.py plus serve.py holds service.lock across all child lifetimes;
+email-worker.lock also records hostname/PID. run.sh detects foreign ownership before
+spawn/log truncation, waits shutdown and supports --start/--stop aliases.23 unit cases
+and isolated worker smoke pass. Restarted existing gnr-1 only; HTTP200 and owner locks
+verified. Actual gnr-2 start/stop refuse with gnr-1 address, no local session/log loss.
+Reports test-results/runtime-owner-* and runtime-email-smoke.json. No schema/frontend
+changes; API/frontend0.26.0. No commit requested. Email sender setup remains separate.
+Current terminal gnr-2; use SSH gnr-1 for managing this shared runtime. Do not move the
+service or remove lock files to bypass ownership. Unlocked stale metadata is harmless.
+
+CURRENT — 2026-12-03: Resend feature0.26.0 COMPLETE/LIVE; sender setup pending.
+User approved Resend implementation. AccountEmail, EmailDelivery and migration0025;
+verified email/private human endpoints, DB prefs master off/default General off;
+transactional comment/chat enqueue + Pending task scanner (merge drafts included).
+Email worker under serve supervisor; setup: .venv/bin/python manage.py configure_email
+--from '<verified address>' --url '<website URL>' prompts key, saves0600 runtime JSON.
+No key/domain/URL supplied; no email sent. Use same running host gnr-1 for restart;
+current terminal gnr-2. No duplicate site against shared DB. Root/Alice email records
+remain absent. Backend/API/frontend0.26.0; source baseline bf572ba, prior0.25.4 sign-in
+fix uncommitted and preserved.87 distinct backend cases,23 UI test files,8 browser flows,
+14 launcher/supervisor checks pass. Reports test-results/email-*. Migration retained45
+old tables/820 rows; backup .runtime/preview/accounts-pre-email-20261203T191447Z.sqlite3.
+Exact assets verified; index backup .runtime/email-index-before-20261203T191447Z.html.
+Next: user chooses sender/address/URL and privately configures API key; real delivery
+still untested. No source commit requested. Preserve user files and credential scripts.
+
+DISCUSSION — 2026-12-03: email notifications, not implemented/approved yet.
+Recommend Resend HTTPS API after reviewing official pricing/domain/API docs. Existing
+preferences and Pending support recipient rules; no email delivery currently configured.
+Questions pending: follow Pending vs every new paper comment; domain vs institutional
+sender. Proposed verified account email, per-category DB preferences/master switch,
+durable deduplicated queue/retries and configured links (SSH access still required).
+No provider account/token/sending/runtime changes. Frontend0.25.4 fix remains complete.
+
+CURRENT — 2026-12-03: sign-in landing fix COMPLETE, frontend0.25.4 live.
+Baseline bf572ba. Logout now navigateTab(Paper), setMergeRequested(0), clear legacy
+destination. Prevents prior Pending tab/merge request reopening after authentication;
+explicit review links through login continue to work. New signin-browser.mjs has five
+passing flows, unchanged paper heads and no JS errors. All22 frontend test files,
+build/typecheck/diff checks pass. Assets .runtime/signin-dist activated on gnr-1:8766;
+exact index/JS/CSS verified via SSH from gnr-2. Reports test-results/signin-*;
+backup .runtime/signin-index-before-20261203T184559Z.html. Backend/API0.25.0 unchanged,
+no restart/migration/live data/model operations. No required work remains or commit
+requested. Preserve user files/credential scripts; no push.
+
 CURRENT — 2026-12-03: compact anchor controls COMPLETE, frontend0.25.3 live.
 User requested commit: Compact paper comment navigation controls, based on1525516.
 See git log for milestone hash; only11 related source/test/doc files included.

@@ -66,6 +66,50 @@ class UserPreferences(models.Model):
     show_resolved_experiment_comments = models.BooleanField(null=True, default=None)
     hide_resolved_general_conversations = models.BooleanField(null=True, default=None)
     pdf_zoom = models.PositiveSmallIntegerField(null=True, default=None)
+    email_notifications = models.BooleanField(null=True, default=None)
+    email_comments = models.BooleanField(null=True, default=None)
+    email_chat_mentions = models.BooleanField(null=True, default=None)
+    email_tasks = models.BooleanField(null=True, default=None)
+    email_general_comments = models.BooleanField(null=True, default=None)
+    email_enabled_at = models.DateTimeField(null=True, default=None)
+
+
+class AccountEmail(models.Model):
+    """Private verified delivery address, separate from collaborator identities."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, primary_key=True, on_delete=models.CASCADE)
+    address = models.EmailField(max_length=254, blank=True, default='')
+    version = models.UUIDField(default=uuid.uuid4)
+    verified_at = models.DateTimeField(null=True, default=None)
+    code_hash = models.CharField(max_length=64, blank=True, default='')
+    expires_at = models.DateTimeField(null=True, default=None)
+    requested_at = models.DateTimeField(null=True, default=None)
+    failed_attempts = models.PositiveSmallIntegerField(default=0)
+
+
+class EmailDelivery(models.Model):
+    """Durable outbox. Freeze provider payload before the first network attempt."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    email_version = models.UUIDField()
+    recipient = models.EmailField(max_length=254)
+    paper_id = models.UUIDField(null=True, default=None)
+    category = models.CharField(max_length=16)
+    event_key = models.CharField(max_length=240)
+    reference = models.JSONField(default=dict)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(max_length=16, default='pending', db_index=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    lease = models.UUIDField(null=True, default=None)
+    leased_until = models.DateTimeField(null=True, default=None)
+    first_attempt_at = models.DateTimeField(null=True, default=None)
+    sent_at = models.DateTimeField(null=True, default=None)
+    provider_id = models.CharField(max_length=100, blank=True, default='')
+    error = models.CharField(max_length=240, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'event_key'], name='email_event_user_unique')]
 
 
 class RepositorySSHKey(models.Model):

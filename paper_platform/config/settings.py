@@ -40,3 +40,12 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 16 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = DATA_UPLOAD_MAX_MEMORY_SIZE
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 USE_TZ = True
+
+# One server-side sender for all users. The optional private file survives tmux
+# restarts without relying on the tmux server's inherited environment.
+from .email_settings import load_email_settings
+_email_settings = load_email_settings(RUNTIME)
+RESEND_API_KEY = _email_settings['RESEND_API_KEY']
+PAPER_EMAIL_FROM = _email_settings['PAPER_EMAIL_FROM']
+PAPER_PUBLIC_URL = _email_settings['PAPER_PUBLIC_URL'].rstrip('/')
+PAPER_EMAIL_INTERVAL = max(10, int(os.environ.get('PAPER_EMAIL_INTERVAL', '30')))

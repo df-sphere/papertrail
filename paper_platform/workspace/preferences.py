@@ -1,5 +1,7 @@
 """Private account preferences, independent of paper commits and permissions."""
 from django.db.models import Case, F, Value, When
+from django.db import transaction
+from django.utils import timezone
 
 from .archive import ArchiveError
 from .models import UserPreferences
@@ -15,6 +17,11 @@ FIELDS = {
     'showResolvedExperimentComments': ('show_resolved_experiment_comments', False),
     'hideResolvedGeneralConversations': ('hide_resolved_general_conversations', False),
     'pdfZoom': ('pdf_zoom', 100),
+    'emailNotifications': ('email_notifications', False),
+    'emailComments': ('email_comments', True),
+    'emailChatMentions': ('email_chat_mentions', True),
+    'emailTasks': ('email_tasks', True),
+    'emailGeneralComments': ('email_general_comments', False),
 }
 
 
@@ -24,6 +31,7 @@ def read_preferences(user):
             else getattr(saved, field) for name, (field, default) in FIELDS.items()}
 
 
+@transaction.atomic
 def save_preferences(user, values, import_only=False):
     if not isinstance(values, dict) or not values or set(values) - FIELDS.keys():
         raise ArchiveError('Provide only supported preference names.')
@@ -41,4 +49,18 @@ def save_preferences(user, values, import_only=False):
     # One SQL UPDATE touches only supplied fields. Concurrent edits to unrelated
     # settings are retained; an import can never overwrite an explicit choice.
     UserPreferences.objects.filter(user=user).update(**updates)
-    return read_preferences(user)
+    if values.get('emailNotifications'):
+        UserPreferences.objects.filter(user=user, email_notifications=True, email_enabled_at=None).update(
+            email_enabled_at=timezone.now())
+    elif values.get('emailNotifications') is False:
+        UserPreferences.objects.filter(user=user, email_notifications=False).update(email_enabled_at=None)
+    saved = read_preferences(user)
+    if any(name.startswith('email') for name in values):
+        from .models import EmailDelivery
+        categories = {'emailComments': 'comment', 'emailChatMentions': 'chat',
+                      'emailTasks': 'task', 'emailGeneralComments': 'general'}
+        disabled = list(categories.values()) if not saved['emailNotifications'] else [
+            category for name, category in categories.items() if not saved[name]]
+        EmailDelivery.objects.filter(user=user, status='pending', category__in=disabled).update(
+            status='cancelled', payload={}, error='')
+    return saved

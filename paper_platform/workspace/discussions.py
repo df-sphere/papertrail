@@ -256,6 +256,8 @@ def write(archive, branch, commit, command, actor, request_id, *, authorize=None
         if kind == 'comment':
             from .agent_inbox import enqueue_comment
             enqueue_comment(archive.paper_id, thread, thread['comments'][-1])
+            from .email_notifications import enqueue_comment as email_comment
+            email_comment(archive.paper_id, thread, thread['comments'][-1])
         if on_accept is not None: on_accept(accepted)
         # Database save and outgoing notification are one transaction.
         PaperUpstream.objects.filter(paper_id=archive.paper_id, removed_at=None).exclude(git_url='').update(

@@ -36,6 +36,11 @@ def participant_actor(user, membership, registration):
 
 @api_view(['GET'])
 def inbox(request, paper_id):
+    return response(inbox_data(request, paper_id))
+
+
+def inbox_data(request, paper_id, *, paginate=True):
+    """Same permission-filtered action list for the website and email worker."""
     archive = access(request, paper_id)
     comments_enabled = level(request, 'comments') != 'disabled'
     user = selected_user(request, paper_id)
@@ -161,8 +166,14 @@ def inbox(request, paper_id):
         raise ArchiveError('Invalid action-list offset.')
     root = request.user.username == 'root' and request.user.is_superuser
     can_choose = root and (not isinstance(request.auth, Agent) or level(request, 'users') != 'disabled')
-    return response({'paper_id': str(paper_id), 'viewer_id': str(request.user.pk),
+    focus = request.query_params.get('focus', '')
+    if focus:
+        index = next((i for i, item in enumerate(items) if focus in
+            (item['id'], item.get('comment_id'), item.get('thread_id'))), None)
+        if index is not None:
+            offset = index // 50 * 50
+    return {'paper_id': str(paper_id), 'viewer_id': str(request.user.pk),
         'user': {'id': str(user.pk), 'username': user.username}, 'can_choose_user': can_choose,
         'users': [{'id': str(row.user_id), 'username': row.user.username} for row in members] if can_choose else [],
-        'items': items[offset:offset + 50], 'total': len(items), 'next_offset': offset + 50 if len(items) > offset + 50 else None,
-        'counts': counts, 'pending_count': pending_count})
+        'items': items[offset:offset + 50] if paginate else items, 'total': len(items), 'next_offset': offset + 50 if len(items) > offset + 50 else None,
+        'counts': counts, 'pending_count': pending_count}

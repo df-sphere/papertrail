@@ -19,6 +19,9 @@ class LauncherTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         shutil.copy2(LAUNCHER, self.root / "run.sh")
+        guard = self.root / 'paper_platform/runtime_lock.py'
+        guard.parent.mkdir(parents=True)
+        shutil.copy2(LAUNCHER.parent / 'paper_platform/runtime_lock.py', guard)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.python = self.root / "paper_platform/.venv/bin/python"
@@ -58,6 +61,13 @@ elif name == "curl":
     ready = state["polls"] >= state["ready_after"] if "ready_after" in state else state["ready"]
     print("200" if ready else "503", end="")
 elif name == "python":
+    if args and args[0].endswith("runtime_lock.py"):
+        assert args[1] in ("check", "wait")
+        state.setdefault("guard_checks", []).append(args[1])
+        state_path.write_text(json.dumps(state))
+        if state.get("remote_owner"):
+            sys.exit("Papertrail is already running on " + state["remote_owner"] + ". Run ./run.sh on that host. No other service was stopped.")
+        sys.exit(0)
     assert args == ["-", "8766"]
     if state["occupied"]:
         sys.exit("Cannot use 127.0.0.1:8766: address already in use")
@@ -168,6 +178,29 @@ elif name == "hostname":
         self.assertEqual(help_result.returncode, 0)
         self.assertIn("-start | -stop", help_result.stdout)
         self.assertEqual((self.get_state()["starts"], self.get_state()["stops"]), (0, 0))
+
+    def test_remote_owner_is_named_before_start_and_live_log_is_preserved(self):
+        self.set_state(remote_owner='login-test-1.example.test')
+        log = self.root / 'paper_platform/.runtime/launcher/preview.log'
+        log.parent.mkdir(parents=True); log.write_text('Live server log retained')
+        result = self.run_launcher('--start')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('login-test-1.example.test', result.stderr)
+        self.assertEqual(log.read_text(), 'Live server log retained')
+        self.assertEqual((self.get_state()['starts'], self.get_state()['stops']), (0, 0))
+
+    def test_stop_on_wrong_host_reports_owner_without_stopping_it(self):
+        self.set_state(remote_owner='login-test-1.example.test')
+        result = self.run_launcher('--stop')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('login-test-1.example.test', result.stderr)
+        self.assertEqual(self.get_state()['stops'], 0)
+
+    def test_double_dash_aliases_start_and_wait_for_shutdown(self):
+        self.assertEqual(self.run_launcher('--start').returncode, 0)
+        stopped = self.run_launcher('--stop')
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertIn('wait', self.get_state()['guard_checks'])
 
 
 if __name__ == "__main__":

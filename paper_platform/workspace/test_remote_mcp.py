@@ -101,7 +101,7 @@ class RemoteMCPTests(RuntimeMixin, TransactionTestCase):
         guide = self.rpc('resources/read', {'uri':'papertrail://guide/experiments'})[2]
         self.assertIn('reproduction', json.dumps(guide))
         catalog = self.tool('papertrail_api_schema', catalog=True)['data']
-        self.assertEqual(catalog['count'], 118)
+        self.assertEqual(catalog['count'], 123)
         self.assertIn('papertrail_inbox',names)
         self.assertTrue(self.tool('papertrail_inbox')['ok'])
         self.assertTrue(self.tool('papertrail_help',topic='inbox')['ok'])

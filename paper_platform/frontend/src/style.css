@@ -3352,3 +3352,29 @@ a.reproduction-file {
 .agent-request-status.failed { border-left:3px solid #bc594d; }
 .agent-reply-preferences { border:1px solid var(--border,#aaa5); border-radius:8px; padding:12px; margin:12px 0; display:grid; gap:10px; }
 .agent-reply-preferences .checkbox-label { display:flex; align-items:flex-start; gap:8px; }
+
+.email-settings form { margin: 1rem 0; }
+.email-settings label:not(.checkbox-label) { display: grid; gap: .35rem; margin-bottom: .75rem; }
+.email-settings fieldset { margin: 1rem 0; border: 1px solid var(--border, #cad6d6); border-radius: .6rem; padding: .8rem; }
+.email-settings .checkbox-label { display: flex; gap: .5rem; align-items: center; margin: .6rem 0; }
+.email-settings small { display: block; margin: .6rem 0; }
+.email-notification-focus { outline: 2px solid var(--accent, #267567); outline-offset: 3px; }
+
+.account-settings .account-identity { padding: 0 0 16px; }
+.account-settings .account-identity h3 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 500; }
+.account-settings .account-identity p { margin: 8px 0 0; line-height: 1.6; }
+.account-identity strong { font-size: 17px; color: var(--accent, #205f50); margin-right: 8px; }
+.settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border: 1px solid var(--border, #dce3e1); background: var(--surface-soft, #f3f6f5); border-radius: 10px; }
+.account-settings .settings-tabs button[role="tab"] { flex: 1 0 auto; padding: 9px 12px; min-height: 36px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; box-shadow: none; }
+.account-settings .settings-tabs button[aria-selected="true"] { background: var(--surface, #fff); border-color: var(--border, #dce3e1); color: var(--accent, #205f50); box-shadow: 0 1px 3px #0000000a; }
+.account-settings .settings-tabs button:hover { color: var(--accent, #205f50); }
+.account-settings .settings-tabs button:focus-visible, .settings-panel:focus-visible { outline: 2px solid var(--accent, #205f50); outline-offset: 2px; }
+.settings-panel { min-width: 0; padding: 22px 0 12px; }
+.settings-panel[hidden] { display: none; }
+.account-settings .settings-panel > h3, .account-settings .settings-panel > section > h3 { margin-top: 0; }
+.settings-panel .appearance-preferences { border: 0; padding-bottom: 0; }
+.settings-panel .email-settings { border: 0; padding: 0; box-shadow: none; background: transparent; }
+.settings-panel .appearance-preferences label { max-width: none; }
+.settings-panel .appearance-preferences > label:not(.checkbox-label) { max-width: 280px; }
+.settings-panel .appearance-preferences .checkbox-label { padding: 10px 0; margin: 0; border-bottom: 1px solid var(--border, #e9efeb); }
+.account-settings > .logout { margin-top: 18px; }

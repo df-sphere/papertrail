@@ -4,6 +4,7 @@ set -euo pipefail
 
 usage() {
   echo 'Usage: ./run.sh -start | -stop'
+  echo 'Also accepts --start and --stop. Run on the host that owns the service.'
 }
 
 if [[ $# != 1 ]]; then
@@ -11,7 +12,8 @@ if [[ $# != 1 ]]; then
   exit 2
 fi
 case "$1" in
-  -start|-stop) ;;
+  -start|--start) action=start ;;
+  -stop|--stop) action=stop ;;
   -h|--help) usage; exit 0 ;;
   *) usage >&2; exit 2 ;;
 esac
@@ -24,6 +26,9 @@ url="http://127.0.0.1:$port/"
 log_dir="$repo_dir/paper_platform/.runtime/launcher"
 log_file="$log_dir/preview.log"
 server_host="$(hostname -f 2>/dev/null || hostname)"
+python="$repo_dir/paper_platform/.venv/bin/python"
+runtime_dir="${PAPER_RUNTIME:-$repo_dir/paper_platform/.runtime/preview}"
+runtime_guard="$repo_dir/paper_platform/runtime_lock.py"
 
 echo "Host: $server_host"
 
@@ -31,11 +36,17 @@ fail() { echo "Error: $*" >&2; exit 1; }
 command -v tmux >/dev/null || fail 'tmux is required to manage the background preview.'
 running() { tmux has-session -t "$target" 2>/dev/null; }
 
-if [[ "$1" == -stop ]]; then
+if [[ "$action" == stop ]]; then
   if running; then
     tmux kill-session -t "$target"
+    if [[ -x "$python" && -f "$runtime_guard" ]]; then
+      "$python" "$runtime_guard" wait "$runtime_dir" || exit 1
+    fi
     echo 'Papertrail stopped. Saved papers and accounts are retained.'
   else
+    if [[ -x "$python" && -f "$runtime_guard" ]]; then
+      "$python" "$runtime_guard" check "$runtime_dir" || exit 1
+    fi
     echo 'Papertrail is already stopped (no managed session on this host).'
   fi
   exit 0
@@ -63,10 +74,12 @@ if running; then
   exit 0
 fi
 
-python="$repo_dir/paper_platform/.venv/bin/python"
 [[ -x "$python" ]] || fail 'Missing Python environment. Run: bash paper_platform/dev.sh install'
 [[ -f "$repo_dir/paper_platform/frontend/dist/index.html" ]] || \
   fail 'Missing frontend build. Run: bash paper_platform/dev.sh build'
+
+# Check the shared runtime before spawning children or truncating the live log.
+"$python" "$runtime_guard" check "$runtime_dir" || exit 1
 
 # Check the actual listening address, including non-HTTP services. Never kill a
 # process just because it occupies our port; tmux owns the process we may stop.

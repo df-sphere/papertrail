@@ -8,6 +8,7 @@ import {
   type Recipient,
 } from "./comments";
 import { stagingRead, stagingRequest } from "./stagingRequests";
+import { matchesPendingFocus } from "./pendingLinks";
 import { requestLabels, type RequestTags } from "./conversationRequests";
 
 export type PendingItem = Partial<RequestTags> & {
@@ -84,12 +85,14 @@ export function Pending({
   onCount,
   openComment,
   openLegacy,
+  focus = "",
 }: {
   paperId: string;
   request: Request;
   onCount: (count: number) => void;
   openComment: (item: PendingItem) => void;
   openLegacy: (item: PendingItem) => void;
+  focus?: string;
 }) {
   const [data, setData] = useState<Inbox | null>(null),
     [user, setUser] = useState(""),
@@ -105,7 +108,16 @@ export function Pending({
     retry = useRef<{ signature: string; key: string } | null>(null);
   const countRef = useRef(onCount);
   countRef.current = onCount;
-  const query = `papers/${paperId}/pending/?user_id=${encodeURIComponent(user)}&kind=${kind}&include_done=${done ? 1 : 0}`;
+  const focusedCard = useRef<HTMLElement>(null),
+    focusedOnce = useRef("");
+  useEffect(() => {
+    if (focus && focusedCard.current && focusedOnce.current !== focus) {
+      focusedOnce.current = focus;
+      focusedCard.current.scrollIntoView({ block: "center" });
+      focusedCard.current.focus({ preventScroll: true });
+    }
+  }, [data, focus]);
+  const query = `papers/${paperId}/pending/?user_id=${encodeURIComponent(user)}&kind=${kind}&include_done=${done ? 1 : 0}&focus=${encodeURIComponent(focus)}`;
   // An omitted user is the signed-in account, resolved only by the server.
   const endpoint = user ? query : query.replace("user_id=&", "");
   useEffect(() => {
@@ -286,8 +298,21 @@ export function Pending({
                 : "No pending actions in this view."}
             </p>
           )}
+          {focus &&
+            !loading &&
+            !data.items.some((item) => matchesPendingFocus(item, focus)) && (
+              <p role="status">
+                This notification is no longer pending in this view. It may have
+                been resolved, or your access may have changed.
+              </p>
+            )}
           {data.items.map((item) => (
-            <article className="card action-item" key={item.id}>
+            <article
+              className={`card action-item${matchesPendingFocus(item, focus) ? " email-notification-focus" : ""}`}
+              key={item.id}
+              ref={matchesPendingFocus(item, focus) ? focusedCard : undefined}
+              tabIndex={-1}
+            >
               <div className="section-heading">
                 <span className="eyebrow">
                   {item.kind === "comment"

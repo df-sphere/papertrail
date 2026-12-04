@@ -1,3 +1,30 @@
+Implemented and live, 2026-12-03 — Compact account settings (0.26.2):
+- Email save/removal requires no password entry; verification and signed-in human
+  protections retained. Profile/password confirmation remains separate.
+- One tab visible: Appearance, Email, Agents, Profile, plus root-only People/Papers.
+  Switching preserves forms; keyboard navigation and light/dark/mobile styling.
+- 46 backend checks,23 frontend unit files,19 browser flows and live verification
+  pass. Existing service now on gnr-2:8766. No migration or source commit.
+
+Implemented and live, 2026-12-03 — Runtime owner detection (0.26.1 launcher):
+- Startup/shutdown on another host names the active owner and preserves its service/log.
+- Service locks prevent duplicate runtimes before child processes start; worker locks
+  also record hostname/PID. Wait for shutdown; accept --start and --stop aliases.
+- 23 unit checks and real cross-host verification pass. Website remains gnr-1:8766.
+
+Implemented and live, 2026-12-03 — Resend notifications (0.26.0):
+- Account email verification and DB master/category preferences; General alerts opt in.
+- Comments, Chat mentions and Pending review/merge/tasks notify relevant humans and
+  owners of addressed agents. Private access checked again before delivery.
+- Supervised outbox worker, duplicate protection, bounded retries and focused links.
+- Private configure_email command; sender/domain, key and website URL still needed.
+  No real email sent.87 backend cases,23 frontend test files,8 browser flows pass.
+
+Implemented and live, 2026-12-03 — Paper after sign-in (frontend0.25.4):
+- Sign-out clears prior tab/merge requests; next session opens the paper main page.
+- Explicit saved-review links through login still work. Five browser workflows and
+ 22 frontend test files pass; no backend/data changes. Reports signin-*.
+
 Implemented and live, 2026-12-03 — Compact paper-comment controls (frontend0.25.3):
 - One inline control combines the comment number, Page N and Show on paper; clicking
   any part opens the same highlighted location. Number identifies the comment marker.

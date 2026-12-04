@@ -1,3 +1,115 @@
+2026-12-03 — Requested source checkpoint — 0.26.2
+User requested commit. Read instructions/history and reviewed the completed changes
+since bf572ba: Resend notification delivery/verification, compact account tabs without
+email password confirmation, shared-runtime ownership/launcher fix, and Paper landing
+after sign-in. This checkpoint includes implementation, migration0025, tests and docs.
+Prior validation retained:46 latest backend checks,23 frontend unit files,19 account/
+email browser workflows; earlier23 launcher checks and5 sign-in browser workflows.
+Checked whitespace and application files for accidentally embedded private keys or
+Resend credentials; no findings. Tests already passed; no application changes or test
+reruns for this commit request. Preserve user AGENTS.md edit and unrelated local files;
+credential scripts and runtime data excluded. Commit title: Add email notifications
+and tabbed account settings. No push or service restart requested. Live site remains
+on gnr-2:8766. Sender configuration/real delivery validation remains separate.
+
+2026-12-03 — Compact account tabs and passwordless email settings — 0.26.2 live
+Read repository instructions/history. User explicitly requested removing the email
+password field and reorganizing settings into professional compact tabs. Removed
+email PATCH/DELETE password requirement and input; signed-in human/session/CSRF
+checks, verification, address isolation and queued-delivery invalidation remain.
+Profile/password-change confirmation remains. Added Appearance, Email, Agents and
+Profile tabs, plus root-only People/Papers. One visible panel, keyboard navigation,
+light/dark/mobile styling and mounted forms preserving unsaved input across tabs.
+Updated API/OpenAPI/MCP version and README.46 backend checks (36 email/preferences,
+10 MCP),23 frontend unit files and19 isolated browser workflows (9 email/tabs,
+10 account/permissions) pass; build/typecheck/diff checks pass. Screenshots inspected;
+no test emails, model calls or live content writes. Existing service was found to have
+moved to gnr-2; ownership guard prevented starting another instance on gnr-1. Restarted
+only existing gnr-2:8766 and verified exact served assets and HTTP200. No migration
+or source commit. Evidence paper_platform/test-results/settings-* plus email-browser-
+summary.json and accounts-browser-summary.json. Index backup settings-index-before-
+20261204T004108Z.html. Earlier user/source changes retained. Task complete; sender
+configuration is a separate existing follow-up, not tested with real delivery here.
+
+2026-12-03 — Cross-host startup ownership — 0.26.1 launcher patch, live
+Read instructions/history. User attempted stop/start on gnr-2 while gnr-1 still served
+HTTP200 and held shared email-worker lock. Previous launcher checked only local tmux;
+second supervisor started children, email worker exited, then supervisor aborted.
+Added shared service lock before spawning children and hostname/PID metadata for both
+service and email worker. Launcher checks shared ownership before startup/log truncation,
+reports correct host for foreign start/stop, waits for shutdown and accepts --start/
+--stop aliases. Stale unlocked metadata does not block startup; lock inodes retained.
+23 distinct ownership/launcher/supervisor tests pass; isolated email worker smoke test,
+Python compile/Bash syntax/diff checks pass. Restarted only existing gnr-1 service;
+verified HTTP200 and both owner locks. Actual gnr-2 --start/--stop now return the gnr-1
+owner without spawning/stopping processes or truncating its log. Evidence
+paper_platform/test-results/runtime-owner-* and runtime-email-smoke.json. No database
+migration, frontend/API version change, test email, data modification or source commit.
+Website/API remain0.26.0. Sender setup remains the prior separate follow-up. No required
+startup-fix work remains. Use run.sh on gnr-1, or explicitly stop there before relocating.
+
+2026-12-03 — Resend email notifications — 0.26.0 implemented and live; sender setup pending
+User approved Resend and proposed scope. Read instructions/history. Added private
+AccountEmail verification (password-confirmed changes, single-use six-digit code,
+30min expiry, five guesses, five sends/hour,60s cooldown), DB master/category switches
+and EmailDelivery outbox. Human-only address controls; account delegation cannot read
+or redirect email. Comments/Chat mentions enqueue transactionally; Pending discovers
+new review/merge/task requests, including owned-agent requests and merge drafts that
+need conflict resolution. General comments separately opt in; own human actions skip.
+Worker rechecks access/resolution/preferences/address versions, leases claims, freezes
+payloads, retries with Resend idempotency keys and stops uncertain retries before24h.
+Disabling categories cancels pending mail. Brief notices link to highlighted Pending
+items or saved review; no private message bodies/attachments sent. supervise includes
+email worker; configure_email prompts privately and writes owner-only sender JSON,
+with environment overrides. API/MCP metadata updated (123 operations); agent guides
+state verification is human-only. Migration0025 adds email tables/preferences.
+Validation:86 combined backend cases plus new merge-notification case pass (87 distinct),
+23 frontend test files,8 browser workflows,13 existing launcher/supervisor checks plus
+new three-process supervisor case pass. Build/typecheck/schema/migration/diff checks
+pass. Corrected old discussion test fixture to grant publication explicitly and updated
+MCP catalog count; application permissions unchanged. Dark/mobile UI inspected.
+Rehearsal and live migration preserved45 old tables/820 rows, including old system
+rows while adding expected auth metadata. Backup accounts-pre-email-20261203T191447Z.sqlite3;
+old index email-index-before-20261203T191447Z.html. Restarted only gnr-1:8766 and verified
+exact served assets. Reports paper_platform/test-results/email-*. No real emails/model
+calls, external service account creation, live content changes or source commit.
+Sender remains unconfigured: user must supply verified domain/address, API key privately,
+and website URL, then restart. No live delivery claimed; mocked transport only. Existing
+0.25.4 sign-in fix and user files retained. Next: sender setup and real delivery check
+when user provides configuration. README/PLAN/VERSIONS/notes/pending updated.
+
+2026-12-03 — Email notifications/provider discussion — proposal only
+Read instructions/history and inspected account/preferences, discussion events and
+Pending recipient rules. No email-sending integration currently found. Recommend
+Resend HTTPS API for first version; verified official pricing/domain/API docs and
+Postmark/Amazon SES alternatives. Resend free3,000/month with100/day cap, Pro20USD/
+50,000 per month at review time. Requires verified sending domain; recipients add
+and verify account email. Proposed DB preferences/master switch/category toggles,
+Pending-aligned recipients, optional General alerts, durable deduplicated send queue,
+retry handling and authenticated destination links. Asked user about notification
+scope and available domain/institutional sender. These are not approved implementation
+decisions yet. Current frontend0.25.4/API0.25.0 unchanged; no emails, external accounts,
+credentials, runtime writes, tests or commit. Next: agree scope/sender before coding.
+Sources: https://resend.com/pricing.md ; https://resend.com/docs/dashboard/domains/introduction ;
+https://resend.com/docs/api-reference/emails/send-email ; https://postmarkapp.com/pricing ;
+https://aws.amazon.com/ses/pricing/ ; https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html
+
+2026-12-03 — Paper main page after signing back in — frontend 0.25.4, live
+Read instructions/history. User reports Pending/merge returning after sign-out/in.
+Sign-out retained tab and mergeRequested; remounted StagingTools replayed the prior
+merge trigger. Reset navigation to Paper, clear merge trigger and legacy review
+destination during existing logout cleanup. Preserve deliberately opened review
+links through authentication and saved drafts/reviews. No backend/data changes.
+Added five isolated browser workflows covering Pending, same-account merge return,
+account switching, fresh merge controls and explicit saved merge links through login.
+All five pass, paper heads unchanged, no JS errors; all22 frontend test files and
+build/typecheck/diff checks pass. Corrected test fixture to create a source branch
+and use its post-creation head. Activated frontend only on gnr-1:8766; exact served
+index/JS/CSS verified over SSH. API0.25.0, no restart/migration/live data/model calls.
+Evidence paper_platform/test-results/signin-*; backup signin-index-before-
+20261203T184559Z.html. PLAN/VERSIONS/notes/pending/README updated. Baseline bf572ba;
+no commit requested or made. No required work remains; refresh browser to load fix.
+
 2026-12-03 — User-requested source milestone — compact comment controls0.25.3
 User requests commit. Read instructions/history and reviewed11 related files since
 1525516. Title: Compact paper comment navigation controls. Includes component/styles,

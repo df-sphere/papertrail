@@ -119,6 +119,16 @@ try {
       })
       .click();
     await account.waitFor();
+    await account
+      .getByRole("tab", {
+        name: (await account
+          .getByText("Root administrator", { exact: true })
+          .count())
+          ? "People"
+          : "Agents",
+        exact: true,
+      })
+      .click();
   }
   async function login(username, password) {
     await page.getByLabel("Username", { exact: true }).fill(username);
@@ -244,6 +254,7 @@ try {
             .getByLabel("New agent token", { exact: true })
             .inputValue();
         await row.getByRole("button", { name: "Revoke", exact: true }).click();
+        await account.getByRole("tab", { name: "Agents", exact: true }).click();
         await row.getByText(/^Revoked /).waitFor();
       }
       assert.equal(
@@ -461,7 +472,11 @@ try {
       await collaborators.screenshot({
         path: resolve(output, "collaborators-added.png"),
       });
+      await account
+        .getByRole("tab", { name: "Appearance", exact: true })
+        .click();
       await account.getByLabel("Theme", { exact: true }).selectOption("dark");
+      await account.getByRole("tab", { name: "People", exact: true }).click();
       await until(async () => (await api("account/preferences/")).darkMode);
       await page.setViewportSize({ width: 390, height: 844 });
       assert.ok(
@@ -782,6 +797,7 @@ try {
       const credential = await account
         .getByLabel("New agent token", { exact: true })
         .inputValue();
+      await account.getByRole("tab", { name: "Profile", exact: true }).click();
       await account
         .getByLabel("Current password", { exact: true })
         .fill(newPassword);
@@ -796,6 +812,7 @@ try {
         .getByRole("status")
         .filter({ hasText: "Account updated" })
         .waitFor();
+      await account.getByRole("tab", { name: "Agents", exact: true }).click();
       await row.getByText(/^Revoked /).waitFor();
       assert.equal(
         await account.getByLabel("New agent token", { exact: true }).count(),

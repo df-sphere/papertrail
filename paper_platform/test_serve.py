@@ -34,6 +34,14 @@ class SupervisorTests(unittest.TestCase):
             with self.assertRaises(OSError): supervise([['web'], ['worker']])
             kill.assert_called_once_with(101, signal.SIGTERM)
 
+    def test_email_worker_failure_stops_all_three_process_groups(self):
+        email = Mock(pid=103)
+        email.poll.return_value = 2
+        with patch('serve.subprocess.Popen', side_effect=[self.web, self.worker, email]), patch('serve.os.killpg') as kill, patch('serve.signal.signal'):
+            self.assertEqual(supervise([['web'], ['git'], ['email']]), 2)
+            self.assertEqual(kill.call_count, 3)
+            email.wait.assert_called_once()
+
     def test_unresponsive_process_is_killed_after_shutdown_deadline(self):
         self.web.poll.return_value = 1
         self.worker.wait.side_effect = [subprocess.TimeoutExpired('worker', 5), 0]

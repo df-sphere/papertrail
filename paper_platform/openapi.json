@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.25.0",
+    "version": "0.26.2",
     "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and paper Chat rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically. Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. Only the owner and the selected account agent can read a conversation; root has no override. Each claimed request has a 90-second renewable lease and a short-lived paper/draft/proposal-scoped token. Agent content publication requires human review by default; the owner may explicitly allow commits in per-agent preferences. Draft-only requests cannot publish even with that grant; review-first requests cannot approve themselves. Native command approvals never grant paper publication rights. Chat room directories and access requests are paper-visible; room messages and files require explicit membership even for root. Mentions create per-recipient Pending requests. Private Agent chat remains a separate service."
   },
   "servers": [
@@ -1280,6 +1280,26 @@
       "Preferences": {
         "type": "object",
         "properties": {
+          "emailNotifications": {
+            "type": "boolean",
+            "default": false
+          },
+          "emailComments": {
+            "type": "boolean",
+            "default": true
+          },
+          "emailChatMentions": {
+            "type": "boolean",
+            "default": true
+          },
+          "emailTasks": {
+            "type": "boolean",
+            "default": true
+          },
+          "emailGeneralComments": {
+            "type": "boolean",
+            "default": false
+          },
           "darkMode": {
             "type": "boolean",
             "default": false
@@ -1321,6 +1341,11 @@
           }
         },
         "required": [
+          "emailNotifications",
+          "emailComments",
+          "emailChatMentions",
+          "emailTasks",
+          "emailGeneralComments",
           "darkMode",
           "originalPaperColors",
           "autoCompile",
@@ -2516,6 +2541,21 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "emailNotifications": {
+                    "type": "boolean"
+                  },
+                  "emailComments": {
+                    "type": "boolean"
+                  },
+                  "emailChatMentions": {
+                    "type": "boolean"
+                  },
+                  "emailTasks": {
+                    "type": "boolean"
+                  },
+                  "emailGeneralComments": {
+                    "type": "boolean"
+                  },
                   "darkMode": {
                     "type": "boolean"
                   },
@@ -2603,6 +2643,21 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "emailNotifications": {
+                    "type": "boolean"
+                  },
+                  "emailComments": {
+                    "type": "boolean"
+                  },
+                  "emailChatMentions": {
+                    "type": "boolean"
+                  },
+                  "emailTasks": {
+                    "type": "boolean"
+                  },
+                  "emailGeneralComments": {
+                    "type": "boolean"
+                  },
                   "darkMode": {
                     "type": "boolean"
                   },
@@ -6952,7 +7007,17 @@
           "409": {
             "description": "Stale head or conflicting idempotency key"
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "focus",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Stable item/comment/thread identifier from an email. Selects the page containing this currently authorized pending item; does not mark it resolved."
+          }
+        ]
       },
       "parameters": [
         {
@@ -11133,6 +11198,368 @@
           }
         }
       ]
+    },
+    "/account/email/": {
+      "get": {
+        "summary": "Human reads only their private email address, verification/delivery status and configuration readiness. Never returns codes or credentials.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "delivery_status": {
+                      "type": "string"
+                    },
+                    "delivery_error": {
+                      "type": "string"
+                    },
+                    "missing_configuration": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "Signed-in human saves their own email without password confirmation. Invalidates old verification/queued delivery; queues a six-digit code if sending is configured. Codes expire after30min, five attempts and five requests/hour;60s resend cooldown.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "delivery_status": {
+                      "type": "string"
+                    },
+                    "delivery_error": {
+                      "type": "string"
+                    },
+                    "missing_configuration": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Signed-in human removes their receiving email without password confirmation. Cancels future queued delivery through version invalidation.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "delivery_status": {
+                      "type": "string"
+                    },
+                    "delivery_error": {
+                      "type": "string"
+                    },
+                    "missing_configuration": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/account/email/resend/": {
+      "post": {
+        "summary": "Human requests another code for their unverified address. Requires configured sender and rate limits.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "delivery_status": {
+                      "type": "string"
+                    },
+                    "delivery_error": {
+                      "type": "string"
+                    },
+                    "missing_configuration": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/account/email/verify/": {
+      "post": {
+        "summary": "Human verifies their own receiving address using the emailed code. Single use and bounded attempts; never accepts codes for another account.",
+        "responses": {
+          "200": {
+            "description": "Accepted result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    },
+                    "configured": {
+                      "type": "boolean"
+                    },
+                    "delivery_status": {
+                      "type": "string"
+                    },
+                    "delivery_error": {
+                      "type": "string"
+                    },
+                    "missing_configuration": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": []
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid data"
+          },
+          "401": {
+            "description": "Missing or revoked credential"
+          },
+          "403": {
+            "description": "Operation not permitted"
+          },
+          "404": {
+            "description": "Paper or record not accessible"
+          },
+          "409": {
+            "description": "Stale head or conflicting idempotency key"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
     }
   },
   "x-mcp": {

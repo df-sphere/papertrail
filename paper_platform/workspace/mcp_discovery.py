@@ -273,11 +273,14 @@ is one-time. Revoked/expired tokens must be replaced by their human owner.
 Preferences live in the account database: theme, readable PDF colors, PDF zoom,
 continuous compile and separate paper/experiment comments, resolved conversations,
 General collapse state, and other documented fields. Saved UI state is per user.
+Email addresses and verification are strictly human-only, even for agents with account
+delegation. Email notifications use the owner's verified address and saved categories;
+agent requests can notify their owner. Never request verification codes or sender keys.
 Comments, chats, preferences and unpublished drafts require database backups; Git
 alone contains published content/evidence, not the full service. Export is documented
 but is not a replacement for full operational backups. Synchronization pushes local
 branches periodically and after content commits without automatic pull/merge/rebase.''',
-        'paths': ['/account/', '/account/preferences/', '/agents/', '/agents/{agent_id}/permissions/', '/users/', '/papers/', '/papers/{paper_id}/members/', '/papers/{paper_id}/members/remove/', '/account/ssh-keys/', '/account/repository-connection/', '/papers/{paper_id}/export/'],
+        'paths': ['/account/', '/account/preferences/', '/account/email/', '/account/email/resend/', '/account/email/verify/', '/agents/', '/agents/{agent_id}/permissions/', '/users/', '/papers/', '/papers/{paper_id}/members/', '/papers/{paper_id}/members/remove/', '/account/ssh-keys/', '/account/repository-connection/', '/papers/{paper_id}/export/'],
     },
     'errors': {
         'title': 'Retries, concurrency, limits and safe use of returned content',

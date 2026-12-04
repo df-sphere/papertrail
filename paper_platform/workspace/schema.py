@@ -62,7 +62,7 @@ paths['/session/']={'get':{**operation('Get current identity and CSRF token; exp
 paths['/login/']={'post':{**operation('Human login; obtain CSRF token from session first',obj({'username':S,'password':S},['username','password'])),'security':[]}}
 paths['/logout/']={'post':operation('Sign out of the current human session',obj({}))}
 paths['/account/']={'patch':operation('Update human profile or password; password change revokes owned agent tokens',obj({'current_password':S,'password':S,'name':S},['current_password']))}
-preference_defaults = {'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False, 'showResolvedPaperComments': False, 'showResolvedExperimentComments': False, 'hideResolvedGeneralConversations': False, 'pdfZoom': 100}
+preference_defaults = {'emailNotifications': False, 'emailComments': True, 'emailChatMentions': True, 'emailTasks': True, 'emailGeneralComments': False, 'darkMode': False, 'originalPaperColors': False, 'autoCompile': False, 'showPaperComments': True, 'showExperimentComments': False, 'showResolvedPaperComments': False, 'showResolvedExperimentComments': False, 'hideResolvedGeneralConversations': False, 'pdfZoom': 100}
 preference_properties = {name: {'type': 'boolean', 'default': default} for name, default in preference_defaults.items()}
 preference_properties['pdfZoom'] = {'type': 'integer', 'default': 100, 'minimum': 25, 'maximum': 300, 'description': 'Shared PDF zoom percentage for paper, editor, draft and comparison viewers.'}
 SCHEMA['components']['schemas']['Preferences'] = {**obj(preference_properties, preference_defaults), 'additionalProperties': False}
@@ -469,3 +469,20 @@ for _path, _entry in paths.items():
     for _name in _schema_re.findall(r'{(.*?)}',_path):
         _existing.setdefault(_name,{'in':'path','name':_name,'required':True,'schema':UUID})
     if _existing: _entry['parameters']=list(_existing.values())
+
+# Private notification settings and verification are strictly human-only.
+SCHEMA['info']['version'] = '0.26.2'
+email_state = obj({'address': S, 'verified': {'type': 'boolean'}, 'configured': {'type': 'boolean'},
+    'delivery_status': S, 'delivery_error': S, 'missing_configuration': {'type': 'array', 'items': S}})
+paths['/account/email/'] = {
+    'get': operation('Human reads only their private email address, verification/delivery status and configuration readiness. Never returns codes or credentials.', result=email_state),
+    'patch': operation('Signed-in human saves their own email without password confirmation. Invalidates old verification/queued delivery; queues a six-digit code if sending is configured. Codes expire after30min, five attempts and five requests/hour;60s resend cooldown.', obj({'email': S}, ['email']), email_state),
+    'delete': operation('Signed-in human removes their receiving email without password confirmation. Cancels future queued delivery through version invalidation.', obj({}), email_state),
+}
+paths['/account/email/resend/'] = {'post': operation('Human requests another code for their unverified address. Requires configured sender and rate limits.', obj({}), email_state)}
+paths['/account/email/verify/'] = {'post': operation('Human verifies their own receiving address using the emailed code. Single use and bounded attempts; never accepts codes for another account.', obj({'code': {'type': 'string', 'pattern': '^[0-9]{6}$'}}, ['code']), email_state)}
+for _path in ('/account/email/', '/account/email/resend/', '/account/email/verify/'):
+    for _operation in paths[_path].values():
+        _operation['security'] = [{'sessionCookie': []}]
+paths['/papers/{paper_id}/pending/']['get'].setdefault('parameters', []).append(
+    {'in': 'query', 'name': 'focus', 'schema': S, 'description': 'Stable item/comment/thread identifier from an email. Selects the page containing this currently authorized pending item; does not mark it resolved.'})

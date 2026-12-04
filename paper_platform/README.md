@@ -1,9 +1,98 @@
-# Papertrail — local paper collaboration, 0.22.11
+# Papertrail — local paper collaboration, 0.26.0
 
 Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
 share a saved Staging review, resolve conflicts one at a time, preview the combined
 results and publish with the destination owner’s approval. Authenticated agent tools
 and unpublished paper/experiment staging remain available.
+
+Signing out clears the current tab and earlier merge-opening requests. Signing back
+in starts on the paper main page. Saved drafts and merge reviews remain available;
+an explicitly opened review link still takes you to that review after login.
+
+### Starting from different login hosts
+
+`./run.sh -start` and `./run.sh -stop` (also `--start`/`--stop`) manage processes on
+the host where the command runs. A shared directory does not share running processes
+between login hosts. The launcher checks the shared runtime lock first and names the
+active host if another host owns it; it preserves the active service and its log.
+Run the command on that named host. To relocate, stop on the old host and wait for
+shutdown before starting on the new host, then update your SSH tunnel destination.
+A stale unlocked lock file is harmless; do not delete lock files to bypass ownership.
+
+### Account settings (0.26.2)
+
+Compact tabs show one section at a time: Appearance, Email, Agents and Profile.
+Root also has People and Papers for administration. Switching tabs preserves
+unfinished forms while the dialog remains open. Arrow keys, Home and End navigate
+the tabs. Appearance and notification preferences save to the account database.
+Profile/password changes retain their existing current-password confirmation.
+
+### Email notifications (0.26.2)
+
+**Account & agents → Email** stores each user's receiving address,
+verification and preferences in the account database. Email is off by default.
+After verifying an address, enable the master switch and choose addressed comments,
+Chat mentions, reviews/merges/tasks, and optional General paper/experiment comments.
+Owned-agent requests notify the human owner. Self-authored human messages do not send
+self-alerts. Room membership and paper access are checked again before delivery.
+Changing/removing an address invalidates old queued mail; disabling a category cancels
+its unsent queued notifications. Emails contain a brief notice and an authenticated
+link, with no comment bodies or attachments. Pending links highlight the requested
+item; saved review links open the review. Resolved requests do not generate new mail.
+
+An administrator configures one **Resend** sender for the installation. Verify a
+sending domain in Resend, create a sending API key, and run on the server:
+
+```bash
+cd paper_platform
+.venv/bin/python manage.py configure_email \
+  --from 'Papertrail <notifications@your-domain.org>' \
+  --url 'http://127.0.0.1:8766'
+```
+
+The command prompts privately for the key, sends no email, and atomically writes
+`.runtime/preview/email-sender.json` with owner-only permissions (0600). It is ignored
+by Git. This configuration survives launcher/tmux restarts. Replace the example
+sender with an address on your verified domain. For hosted installations use the
+actual HTTPS website URL; local HTTP is accepted only for a loopback preview.
+With SSH forwarding, recipients need their own tunnel open to follow notification
+links. After configuration, restart on the **same host currently running Papertrail**:
+
+```bash
+cd ..
+./run.sh -stop
+./run.sh -start
+```
+
+`RESEND_API_KEY`, `PAPER_EMAIL_FROM` and `PAPER_PUBLIC_URL` environment variables
+also work and override file values. With an existing tmux server, shell environment
+changes may not propagate to a new session; the setup command avoids that ambiguity.
+`PAPER_EMAIL_CONFIG` optionally selects another private sender file. Never put the
+key in chat, command arguments, source control or a client-side build.
+
+Signed-in users save their address without entering their password, then enter the emailed
+six-digit code. Codes expire after 30 minutes, permit five guesses, and are limited
+to five sends per hour with a 60-second resend cooldown. If Resend is not configured,
+users can still save their address/preferences; verification waits for configuration.
+Email address changes and verification are strictly human-only, including for agents
+with account-management permission. Public collaborator/MCP identity lists omit emails.
+
+The launcher supervises a separate `send_notifications` worker alongside the website
+and Git worker. It runs without a browser or agent connection, reconciles newly
+requested tasks every 30 seconds, and sends from a durable database queue. Operators
+using another process manager must run `.venv/bin/python manage.py send_notifications`
+as a separate process; `--once` processes one bounded batch. Only one worker may own
+a shared runtime. Network calls never block a comment or task save. Unique event keys,
+leased claims, frozen requests and Resend idempotency keys protect retries. An uncertain
+request is not replayed after 23 hours because the provider retains keys for 24 hours.
+Permanent failures and uncertain deliveries are retained for inspection; status in
+Account shows the most recent delivery error. A sent record means Resend accepted it,
+not confirmed inbox delivery; this version does not receive delivery webhooks.
+
+Keep the account database and private sender configuration in operational backups.
+Email settings and outbox records are not part of paper Git history/exports. Validation
+uses synthetic addresses and mocked provider responses; browser tests run without a
+sending worker. See `frontend/email-browser.mjs` and `workspace/test_email_notifications.py`.
 
 ### PDF zoom and paper names
 

@@ -1,4 +1,9 @@
 type BooleanPreferenceName =
+  | "emailNotifications"
+  | "emailComments"
+  | "emailChatMentions"
+  | "emailTasks"
+  | "emailGeneralComments"
   | "hideResolvedGeneralConversations"
   | "showPaperComments"
   | "showExperimentComments"
@@ -14,6 +19,11 @@ export type PreferenceName = keyof Preferences;
 type Storage = Pick<globalThis.Storage, "getItem" | "removeItem">;
 
 export const defaultPreferences: Preferences = {
+  emailNotifications: false,
+  emailComments: true,
+  emailChatMentions: true,
+  emailTasks: true,
+  emailGeneralComments: false,
   pdfZoom: 100,
   hideResolvedGeneralConversations: false,
   showPaperComments: true,

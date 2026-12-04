@@ -314,6 +314,8 @@ def messages(request,paper_id,room_id):
         RoomAttachment.objects.filter(pk__in=[a.pk for a in attachments]).update(message=row)
         from .agent_inbox import enqueue_room
         enqueue_room(row,tags)
+        from .email_notifications import enqueue_chat
+        enqueue_chat(row, tags)
         return message_data(message_query(room).get(pk=row.pk),request.user)
     return response(mutate(request,archive,'chat_message:'+str(room.pk),send),201)
 

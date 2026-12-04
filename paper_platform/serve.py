@@ -1,10 +1,11 @@
-"""Run the preview and durable Git worker together; stop both if either exits."""
+"""Run the preview, Git and email workers; stop all if any process exits."""
 import os
 from pathlib import Path
 import signal
 import subprocess
 import sys
 import time
+from runtime_lock import RuntimeInUse, RuntimeLock, check_available
 
 
 def supervise(commands):
@@ -49,7 +50,18 @@ def supervise(commands):
 if __name__ == '__main__':
     os.chdir(Path(__file__).resolve().parent)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    sys.exit(supervise([
-        [sys.executable, '-m', 'uvicorn', 'config.asgi:application', '--host', '127.0.0.1', '--port', str(port), '--no-access-log'],
-        [sys.executable, 'manage.py', 'sync_upstream'],
-    ]))
+    runtime = Path(os.environ.get('PAPER_RUNTIME', Path.cwd() / '.runtime/preview'))
+    try:
+        # Check legacy/standalone workers before taking the service lock. The lock
+        # itself arbitrates simultaneous starts before any web/Git child is spawned.
+        check_available(runtime)
+        with RuntimeLock(runtime / 'service.lock', port=port):
+            result = supervise([
+                [sys.executable, '-m', 'uvicorn', 'config.asgi:application', '--host', '127.0.0.1', '--port', str(port), '--no-access-log'],
+                [sys.executable, 'manage.py', 'sync_upstream'],
+                [sys.executable, 'manage.py', 'send_notifications'],
+            ])
+    except RuntimeInUse as error:
+        print(str(error), file=sys.stderr)
+        result = 1
+    sys.exit(result)

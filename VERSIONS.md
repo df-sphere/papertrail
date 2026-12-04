@@ -1,5 +1,33 @@
 # Application versions
 
+0.26.2 — 2026-12-03, live on gnr-2:8766. Email address save/removal no longer
+asks for the password; human/session/CSRF protection and email verification remain.
+Compact account tabs: Appearance, Email, Agents, Profile; root also People/Papers.
+One visible panel, keyboard navigation and unsaved-form preservation; light/dark/mobile.
+46 backend checks,23 frontend unit files,19 browser workflows and live asset checks pass.
+No migration, test email, content change or source commit; previous work preserved.
+
+0.26.1 launcher patch — 2026-12-03. Shared service ownership before children
+start; hostname/PID metadata, foreign-host startup/shutdown explanations, shutdown
+wait and --start/--stop aliases.23 unit checks, isolated email worker smoke test and
+actual gnr-2 refusal/gnr-1 health checks pass. Site remains on gnr-1:8766; frontend/API
+remain0.26.0. No migration, test email, data changes or source commit.
+
+0.26.0 — 2026-12-03, live on gnr-1:8766. Verified private account email,
+DB notification switches, Resend outbox/worker, Pending-aligned task recipients,
+transactional comment/Chat alerts, access checks, deduplication and bounded retries.
+Email links focus Pending items; private sender setup survives tmux restarts.
+Migration0025 preserves45 tables/820 existing rows.87 distinct backend cases,23 frontend
+test files,8 browser workflows,14 launcher/supervisor checks and live asset verification
+pass. Sender remains unconfigured; no real email sent or live delivery validated.
+No source commit. Backup accounts-pre-email-20261203T191447Z.sqlite3.
+
+0.25.4 frontend patch — 2026-12-03, live on gnr-1:8766. Sign-out resets the
+selected tab, prior merge trigger and legacy review destination so the next session
+opens Paper. Explicit review links still survive login; saved reviews retained.
+Five browser workflows,22 frontend test files, build/typecheck and exact live asset
+verification pass. Backend/API0.25.0; no restart/migration/live data changes/commit.
+
 0.25.3 frontend patch — 2026-12-03, live on gnr-1:8766. Combine duplicated
 paper-comment navigation into one inline number/Page N/Show on paper control.
 Compact area-note spacing; relocated status with tooltip; location-repair actions

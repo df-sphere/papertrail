@@ -1,5 +1,73 @@
 # Paper platform plan
 
+## 2026-12-03 — Source checkpoint — 0.26.2
+
+- [x] Review completed email/settings, startup ownership and sign-in changes.
+- [x] Record the user-requested checkpoint: Add email notifications and tabbed account settings.
+
+Includes validated implementation/tests/docs; excludes user instruction edits,
+credentials, unrelated files and runtime data. No push or new deployment.
+
+## 2026-12-03 — Compact account settings — 0.26.2 complete/live
+
+Purpose: remove email password confirmation and show one settings section at a time.
+
+- [x] Remove email-only password input/API requirement, preserve verification and human/session controls.
+- [x] Add compact accessible tabs, preserve unfinished forms, keep People/Papers root-only.
+- [x] Update schema/docs and test passwordless writes, CSRF and agent/anonymous rejection.
+- [x] Check 19 browser workflows and light/dark/mobile layout; activate on current owner gnr-2.
+
+46 backend checks,23 frontend unit files, build/typecheck and exact live asset checks
+pass. Existing service had moved from gnr-1 to gnr-2; ownership checks detected this.
+No migration, test email, live content write or commit. Evidence settings-* reports.
+
+## 2026-12-03 — Cross-host startup ownership — 0.26.1 launcher patch completed
+
+Purpose: explain and prevent duplicate startup against the shared runtime.
+
+- [x] Confirm gnr-1 is healthy while the user's shell is on gnr-2.
+- [x] Add service/worker ownership metadata and launcher checks before spawning/log writes.
+- [x] Wait for shutdown, accept double-dash aliases and test stale/held/failing locks.
+- [x] Restart existing gnr-1 service and verify real cross-host refusal and health.
+
+23 distinct unit checks and isolated worker smoke test pass. Actual gnr-2 start/stop
+name gnr-1 and preserve its log. Website/API0.26.0 unchanged; no DB migration or commit.
+Evidence paper_platform/test-results/runtime-owner-*; existing sender setup still pending.
+
+## 2026-12-03 — Email notifications — 0.26.0 implemented and live
+
+Purpose: verified account email and optional comments, Chat tags and task alerts.
+
+- [x] Inspect existing account/preferences/Pending and research delivery providers.
+- [x] User approved Resend and proposed scope; request sender domain/URL.
+- [x] Add private verified emails, DB preference switches and durable outbox.
+- [x] Integrate comments/Chat and Pending tasks, including merge drafts and access rechecks.
+- [x] Add supervised delivery, bounded retries, private sender setup and focused links.
+- [x] Test verification/permissions/duplicates/retries/UI and document configuration.
+- [x] Back up/migrate/activate on gnr-1; verify retained state and exact served assets.
+- [ ] Configure verified sender/domain, key and URL; verify real delivery when supplied.
+
+87 distinct backend cases,23 frontend test files,8 browser workflows and14 distinct
+launcher/supervisor checks pass across focused runs. Migration0025 retained45 tables/
+820 existing rows; email tables empty. Sender inactive; no real email sent. Configuration
+via manage.py configure_email or RESEND_API_KEY/PAPER_EMAIL_FROM/PAPER_PUBLIC_URL.
+Evidence paper_platform/test-results/email-*. Preserve uncommitted0.25.4 sign-in fix;
+no source commit requested. Actual provider delivery remains unverified pending setup.
+
+## 2026-12-03 — Open Paper after sign-out/sign-in — 0.25.4 frontend completed, live
+
+Purpose: start the next signed-in session on the paper main page.
+
+- [x] Find retained tab and merge-request state across sign-out.
+- [x] Reset navigation and merge trigger when signing out.
+- [x] Verify same-user and account-switch sign-in, merge reopening and shared links.
+- [x] Build, activate frontend assets and record verification.
+
+Focused user-requested fix from bf572ba; no backend changes or commit requested.
+Five isolated browser workflows and22 frontend test files pass; paper heads unchanged,
+no JS errors. Build/typecheck and exact live asset checks pass. Frontend activated on
+gnr-1:8766 without restart/migration. Reports paper_platform/test-results/signin-*.
+
 ## 2026-12-03 — Compact paper-comment location controls — 0.25.3 frontend completed, live
 
 Purpose: remove duplicate navigation actions and reduce the area-comment card height.

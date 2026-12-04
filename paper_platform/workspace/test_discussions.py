@@ -117,6 +117,10 @@ class DiscussionTests(RuntimeMixin, TestCase):
         self.assertFalse(DiscussionEvent.objects.exists())
 
     def test_agent_owned_branch_accepts_every_participant_comment_before_agent_save(self):
+        # This scenario explicitly permits publication; ordinary agents stage
+        # changes for review under the current default policy.
+        self.agent.permissions = {'publish': 'allowed'}
+        self.agent.save(update_fields=['permissions'])
         fork=self.agent_client.post(self.url+'branches/',{'name':'agent/work','from_branch':'master',
             'base_commit':self.first['id'],'expected_head':self.first['id'],'note':'Agent work'},format='json',HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(fork.status_code,201,fork.content)
