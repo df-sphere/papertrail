@@ -1,5 +1,61 @@
 # Install and update Papertrail
 
+## Two-command installation from a clone (0.28.0)
+
+Run as your regular operating-system user:
+
+```bash
+./install.sh
+./run.sh
+```
+
+The installer offers local/SSH (loopback HTTP, SQLite, tmux) or managed public
+HTTPS (PostgreSQL, Caddy, systemd). It installs locked dependencies, builds the
+frontend, configures the compiler/cache, migrates the database and privately asks
+for a website `root` password. It does not run the developer demo-seeding commands.
+Use `--mode local` or `--mode https --domain papers.example.org` to choose explicitly.
+Public HTTPS prerequisites are the same as those below: supported Linux, administrator
+access, a working public DNS name, available ports and permitted user namespaces.
+System prerequisites are installed via apt on Ubuntu/Debian; other Linux systems
+must provide the listed prerequisites. A compatible private Node is downloaded if
+needed. Existing websites, DNS and firewall rules are not changed.
+
+`./run.sh` starts the saved installation. It also accepts `--start`, `--stop`,
+`--restart`, `--status` and the older single-dash action aliases. Both scripts
+work from another current directory when invoked by their path. `--help` needs
+no Python/Node dependencies and documents every flag, default and storage path.
+
+An interactive start offers optional email setup when unconfigured. Enter skips;
+`--configure-email` configures explicitly and `--skip-email` suppresses the dialog.
+The sender and website URL can be supplied with `--email-from` and `--email-url`.
+API keys are hidden prompts or private pipes (`--email-key-stdin`); never arguments.
+Successful changes restart this installation to activate its private sender file.
+No test message is sent. Receiving-address verification and per-user notification
+preferences remain in Account & agents. Noninteractive starts do not prompt.
+
+Local installation data remains under `paper_platform/.runtime/preview`. A private
+`launcher/local.json` contains a random application secret and disables demo login;
+`launcher/installation.json` records version, source identity, migrations and port.
+Before replacing local source, stop it. After obtaining a compatible release, rerun
+the two commands. Installation refuses active runtimes, downgrades, incompatible
+jumps, changed existing migrations and changed source at the same version.
+Full local runtime/config backups are retained under `.runtime/backups`; managed
+local upgrades include the previous application release package and source archive. The first adoption
+of an older development preview has only a data/config backup. A failed install
+retains `launcher/installing.json`; resume the exact source instead of deleting it.
+
+Local recovery is an operator procedure while stopped: preserve the failed state,
+restore the matching trusted runtime/config and previous checkout/release plus
+dependencies (./install.sh --repair), and verify migrations before starting. Do not restore data alone
+under newer code. Managed HTTPS uses the tested package backup/restore commands
+below. Switching modes does not convert or transfer a database. Use a separate
+clone for a separate installation and plan any SQLite-to-PostgreSQL transfer.
+
+The package-based instructions below remain available for build machines and
+administrators who want separate release building and server provisioning.
+
+## Package-based deployment
+
 This package installs one dedicated website on **Ubuntu 24.04 or Debian 12/13,
 Linux x86_64**, with administrator (`sudo`) access. It uses PostgreSQL, Caddy for
 HTTPS, and systemd to restart the application after reboot. The existing
@@ -19,7 +75,7 @@ On a build machine with Python 3.11–3.13 and Node 22.12+:
 ```
 
 This installs the locked frontend dependencies, builds the website and produces
-`paper_platform/.runtime/releases/papertrail-0.27.1.tar.gz`. It includes the
+`paper_platform/.runtime/releases/papertrail-0.28.0.tar.gz`. It includes the
 application, compiled frontend, installer, dependency lock, release manifest and
 checksums. It excludes runtime data, local credentials, `.git`, and Node modules.
 The output file is never silently overwritten. The destination needs no Node.
@@ -29,7 +85,7 @@ into a new empty directory; use only a package built from source you trust:
 
 ```bash
 mkdir papertrail-release
-tar -xzf papertrail-0.27.1.tar.gz -C papertrail-release
+tar -xzf papertrail-0.28.0.tar.gz -C papertrail-release
 ```
 
 Checksums detect corruption and conflicting releases; they are not publisher
@@ -77,9 +133,9 @@ installation or backups. An external database needs a separately managed setup.
 
 ```bash
 sudo python3 papertrail-release/deploy/manage.py plan \
-  --bundle papertrail-0.27.1.tar.gz
+  --bundle papertrail-0.28.0.tar.gz
 sudo python3 papertrail-release/deploy/manage.py install \
-  --bundle papertrail-0.27.1.tar.gz --domain papers.example.org
+  --bundle papertrail-0.28.0.tar.gz --domain papers.example.org
 sudo papertrail check --public
 ```
 

@@ -1,0 +1,78 @@
+Papertrail installation
+
+Usage: ./install.sh [OPTIONS]
+
+After cloning, run these two commands from the repository:
+  ./install.sh
+  ./run.sh
+
+Without options, setup asks for local/SSH or public HTTPS installation.
+It installs dependencies, builds the website, prepares the database and isolated
+LaTeX compiler, then prompts privately for the WEBSITE root password twice.
+There is no default password, demo account or sample paper. Choose at least
+12 characters; common, numeric-only and username-similar passwords are rejected.
+The password is hashed in the database, never stored in this checkout's config.
+Existing root passwords, collaborators, papers and preferences are preserved.
+
+Options:
+  --mode local             Bind to 127.0.0.1; access locally or through SSH.
+  --mode https             Dedicated public server with PostgreSQL and Caddy.
+  --domain HOSTNAME        HTTPS hostname; prompted if omitted on first install.
+  --port NUMBER            Local port, 1024–65535 (default: 8766).
+  --no-system-packages     Check prerequisites without invoking apt or sudo to
+                           install packages. Missing prerequisites cause an error.
+  --root-password-stdin    Local-only automation: read one password line from a
+                           private pipe. Never pass a password as an argument.
+  --repair                 Local-only: rebuild dependencies/compiler for the same
+                           installed source version, preserving accounts/data.
+  -h, --help               Show this complete help without installing anything.
+
+Examples:
+  ./install.sh --mode local
+  ./install.sh --mode local --port 8770
+  ./install.sh --mode https --domain papers.example.org
+  ./install.sh --mode local --no-system-packages
+
+Requirements and downloads:
+  Linux x86_64, Python 3.11–3.13, network access for locked Python/npm packages,
+  a verified compiler download and its LaTeX package cache. Node 22.12+ is needed
+  to build; a private Node 22 is downloaded from nodejs.org if necessary and its
+  published SHA-256 checksum is verified. Existing system Node is unchanged.
+  Ubuntu 24.04 / Debian 12 / Debian 13 support automatic system dependencies via
+  apt and sudo. On other Linux/HPC systems, prerequisites must be available:
+  Python with venv/pip, git, OpenSSH client, curl, tar, sha256sum, tmux,
+  /usr/bin/bwrap and /usr/bin/prlimit. Required user namespaces must be permitted.
+  An unsupported/missing prerequisite is reported; the sandbox is never disabled.
+  Use a regular OS user. Setup invokes sudo only for system changes when needed.
+
+HTTPS mode:
+  Ubuntu 24.04 or Debian 12/13 with systemd, administrator access, a public DNS
+  hostname pointing here, and inbound ports 80/443. DNS/firewall setup is external.
+  Existing websites are not stopped or overwritten. Dedicated ports are required.
+  Caddy obtains/renews certificates. Installation performs readiness checks and
+  starts the service; ./run.sh offers email setup and ensures it is running.
+  Production data lives in PostgreSQL and /var/lib/papertrail; configuration is
+  private under /etc/papertrail; releases are under /opt/papertrail.
+
+Repeating / updating:
+  Repeat ./install.sh with the same version to verify it without resetting root.
+  Stop the site before replacing local source: ./run.sh --stop. After obtaining
+  compatible new source, run ./install.sh then ./run.sh. No git pull is automatic.
+  Versions, migration checksums and supported upgrade ranges are checked.
+  Changing installed source without increasing its version is refused.
+  Backups precede migrations. Failed installation blocks startup; retry the exact
+  source/package. Never delete installation journals to bypass recovery checks.
+  A local backup includes runtime/config and, for managed local installs, the
+  previous release package and source archive. Legacy local adoption has a
+  data-only first backup. --repair rebuilds a restored local checkout's tools.
+  Switching local/HTTPS does NOT convert a database; use a separate clone and an
+  explicitly planned data transfer. See paper_platform/DEPLOYMENT.md for recovery.
+
+Local storage and help:
+  paper_platform/.runtime/preview/          Accounts, papers and private data
+  paper_platform/.runtime/launcher/         Private config, state, startup log
+  paper_platform/.runtime/backups/          Private pre-install snapshots
+  paper_platform/.runtime/latex/            Compiler and cached packages
+  paper_platform/.venv/                     Isolated Python dependencies
+  ./run.sh --help                           Startup, SSH access and email options
+  Exit codes: 0 success/help; 1 setup error; 2 invalid options; 130 cancelled.

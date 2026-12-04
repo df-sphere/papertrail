@@ -1,0 +1,67 @@
+Papertrail service launcher
+
+Usage: ./run.sh [ACTION] [EMAIL OPTIONS]
+
+Run ./install.sh once after cloning, then ./run.sh. With no action, start is
+selected. The saved installation mode determines local/SSH or public HTTPS.
+
+Actions (choose at most one):
+  --start,   -start         Start in background; an existing healthy service is kept.
+  --stop,    -stop          Stop the managed service, retaining all accounts/data.
+  --restart, -restart       Stop, wait for shutdown, then start again.
+  --status,  -status        Report service state without changing it.
+  -h, --help               Show this complete help; no setup or service changes.
+
+Optional email (Resend):
+  Interactive start/restart offers email setup only when it is unconfigured.
+  Press Enter at the yes/no question to skip and continue starting the website.
+  You can also leave the sender or hidden API key blank to skip without changing
+  saved settings. Noninteractive starts skip the optional question automatically.
+
+  --configure-email        Open email setup even if already configured.
+  --skip-email             Suppress email setup for this invocation. This does NOT
+                           disable already-configured email or user preferences.
+  --email-from ADDRESS     Sender on a verified Resend domain; implies setup.
+                           Supports 'Papertrail <notify@example.org>'.
+  --email-url URL          Public website URL used in notification links; implies
+                           setup. Defaults to this installation's website URL.
+                           HTTPS mode requires its installed hostname/URL.
+  --email-key-stdin        Read the key from a private pipe; requires --email-from.
+                           The API key must never be a command-line argument.
+
+Email setup asks for sender, website URL and a hidden Resend API key. It saves an
+owner-only configuration file (0600); it does not send a test email. If settings
+change, this managed service is restarted to activate them. Email flags apply
+only to start/restart; --skip-email cannot be combined with configuration flags.
+Users still add/verify their own receiving address and choose notifications under
+Account & agents. Provider account/domain verification is done separately in Resend.
+Email failures do not erase settings. Invalid explicit input is reported as an
+error; correct it, or rerun with --skip-email to start without changing settings.
+
+Examples:
+  ./run.sh
+  ./run.sh --skip-email
+  ./run.sh --configure-email
+  ./run.sh --configure-email --email-from 'Papertrail <notify@example.org>'
+  ./run.sh --restart --skip-email
+  ./run.sh --status
+  ./run.sh --stop
+  # Automation: have your secret manager pipe the key into:
+  ./run.sh --email-from notify@example.org --email-key-stdin
+
+Access and process ownership:
+  Local mode binds ONLY to 127.0.0.1, default port 8766. It prints the actual host,
+  website URL and the exact SSH-forwarding command for your own computer. Keep
+  that tunnel open, then open the printed URL locally. tmux keeps the server and
+  Git/email workers running after the launching terminal closes. This does not
+  register an OS boot service; start it again after a reboot.
+  On shared storage, run start/stop on the host that owns the runtime. Starting on
+  another host reports its owner. No process is killed merely for occupying a port.
+  Log: paper_platform/.runtime/launcher/preview.log (private).
+  HTTPS mode uses the existing systemd services via sudo, survives logout/reboot,
+  and prints the HTTPS address. Logs: sudo journalctl -u papertrail -f.
+  A cloned checkout without installation reports ./install.sh as the next step.
+  Legacy local installations remain supported; new installations have version and
+  migration safeguards. Incomplete setup must be resumed before startup.
+
+Exit codes: 0 success/help; 1 service/setup error; 2 invalid options; 130 cancelled.

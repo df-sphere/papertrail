@@ -1,8 +1,11 @@
-Deployment: see [DEPLOYMENT.md](DEPLOYMENT.md) for native Linux installation,
-version-aware upgrades and backups, and [SECURITY.md](SECURITY.md) for the password,
-HTTPS and proxy model. The existing SSH preview still uses `./run.sh`.
+From the repository root, run `./install.sh` then `./run.sh`. Setup offers local/SSH
+or managed HTTPS, prompts for the website root password and creates no sample data.
+Startup offers optional Resend settings; Enter skips, `--configure-email` opens the
+dialog explicitly, and `--skip-email` starts without prompting. Both scripts have
+complete `--help`. See [DEPLOYMENT.md](DEPLOYMENT.md) for requirements, upgrades and
+backups, and [SECURITY.md](SECURITY.md) for the password, HTTPS and proxy model.
 
-# Papertrail — paper collaboration, 0.27.1
+# Papertrail — paper collaboration, 0.28.0
 
 ### Complete MCP context and monitoring (0.27.1)
 

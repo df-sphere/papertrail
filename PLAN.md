@@ -1,5 +1,27 @@
 # Paper platform plan
 
+## 2026-12-03 — Two-command installation and optional email setup — 0.28.0 complete
+
+Purpose: clone, ./install.sh, then ./run.sh; both local/SSH and public HTTPS approved.
+
+- [x] Audit and reuse root bootstrap, native deployment, runtime locks and Resend configuration.
+- [x] Install prerequisites/dependencies, build, migrate and validate isolated LaTeX; private root prompt, no demo data.
+- [x] Preserve accounts/data; enforce source/version/migration compatibility, private backups, interrupted resume and local repair.
+- [x] Bare start, stop/restart/status, legacy aliases, readiness and shared-host safeguards.
+- [x] Optional email prompts and configure/skip/sender/URL/key-pipe flags; private storage, managed restart, no test mail.
+- [x] Complete help and README/deployment instructions for fresh setup, recovery, prerequisites and update limitations.
+- [x] Verify real fresh install, interruption recovery, lifecycle, repeat install and compatible patch upgrade.
+- [x] Recover from terminal closure and restore existing website on original gnr-2 without changing its credentials/data.
+- [x] Review and record requested source checkpoint: Add two-command installation and optional email setup.
+
+77 operational tests pass;42 backend cases (one PostgreSQL-only skip), frontend builds,
+actual offline REVTeX, source/data backup and simulated0.28.0→0.28.1 checks pass. Final
+CLI-specific suite30/30 passes. Evidence paper_platform/test-results/setup-*. Native
+0.28.0 package built and verified against0.27.1; no new migration. Live gnr-2:8766
+health0.28.0,47 tables/831 rows retained. Actual apt/systemd/public certificate setup
+still needs a supported Ubuntu/Debian destination; no public deployment claimed.
+Source checkpoint requested. Existing user files and credential scripts untouched.
+
 ## 2026-12-03 — Complete MCP context and recurring request checks — 0.27.1
 
 Purpose: ensure terminal agents and dedicated workers discover every workflow and

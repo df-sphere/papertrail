@@ -544,6 +544,11 @@ def parser():
         commands.add_parser(name)
     check = commands.add_parser('check')
     check.add_argument('--public', action='store_true', help='Also verify the public HTTPS certificate and endpoint.')
+    commands.add_parser('email-status', help='Report email configuration without exposing credentials.')
+    email = commands.add_parser('configure-email', help='Save private Resend settings; restart the service to activate them.')
+    email.add_argument('--from', dest='sender', required=True)
+    email.add_argument('--url', required=True)
+    email.add_argument('--key-stdin', action='store_true', required=True, help='Read the key through a private pipe.')
     recover = commands.add_parser('restore', help='Restore a trusted completed backup including matching application code.')
     recover.add_argument('--backup', required=True)
     recover.add_argument('--confirm-restore', help='Exact backup ID to confirm replacing current data.')
@@ -589,7 +594,15 @@ def main(argv=None):
             return
         if journal: raise DeploymentError('An interrupted operation exists. Resume the exact install/upgrade or restore its completed backup.')
         release = verify_installed(installed)
-        if args.command == 'start':
+        if args.command == 'email-status':
+            print(manage(release, 'configure_email', '--status').stdout.strip())
+        elif args.command == 'configure-email':
+            if sys.stdin.isatty():
+                raise DeploymentError('--key-stdin requires a private pipe.')
+            key = sys.stdin.readline(1002).rstrip('\n')
+            print(manage(release, 'configure_email', '--from', args.sender, '--url', args.url,
+                         '--key-stdin', input=key + '\n').stdout.strip())
+        elif args.command == 'start':
             manage(release, 'check_installation', '--latex')
             service('start'); wait_ready(installed['domain'], installed['version'])
             service('start', 'papertrail-proxy')

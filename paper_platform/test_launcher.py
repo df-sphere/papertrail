@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 
-LAUNCHER = Path(__file__).resolve().parent.parent / "run.sh"
+LAUNCHER = Path(__file__).resolve().parent / "local-run.sh"
 
 
 class LauncherTests(unittest.TestCase):
@@ -18,10 +18,11 @@ class LauncherTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="papertrail launcher ")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        shutil.copy2(LAUNCHER, self.root / "run.sh")
+        (self.root / "paper_platform").mkdir()
+        shutil.copy2(LAUNCHER, self.root / "paper_platform/local-run.sh")
         guard = self.root / 'paper_platform/runtime_lock.py'
-        guard.parent.mkdir(parents=True)
-        shutil.copy2(LAUNCHER.parent / 'paper_platform/runtime_lock.py', guard)
+        guard.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(LAUNCHER.parent / 'runtime_lock.py', guard)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.python = self.root / "paper_platform/.venv/bin/python"
@@ -89,7 +90,7 @@ elif name == "hostname":
         return json.loads(self.state.read_text())
 
     def run_launcher(self, *args):
-        return subprocess.run(["bash", str(self.root / "run.sh"), *args],
+        return subprocess.run(["bash", str(self.root / "paper_platform/local-run.sh"), *args],
                               cwd="/tmp", env=self.env, capture_output=True,
                               text=True, timeout=45)
 
@@ -160,14 +161,14 @@ elif name == "hostname":
         self.python.unlink()
         result = self.run_launcher("-start")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("dev.sh install", result.stderr)
+        self.assertIn("./install.sh", result.stderr)
         self.assertEqual(self.get_state()["starts"], 0)
 
     def test_missing_frontend_explains_build(self):
         self.dist.unlink()
         result = self.run_launcher("-start")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("dev.sh build", result.stderr)
+        self.assertIn("./install.sh", result.stderr)
         self.assertEqual(self.get_state()["starts"], 0)
 
     def test_usage_does_not_launch_or_stop(self):
@@ -201,6 +202,13 @@ elif name == "hostname":
         stopped = self.run_launcher('--stop')
         self.assertEqual(stopped.returncode, 0, stopped.stderr)
         self.assertIn('wait', self.get_state()['guard_checks'])
+
+    def test_status_checks_readiness_without_starting_or_stopping(self):
+        self.set_state(active=True, ready=True)
+        self.assertIn('running and responding', self.run_launcher('--status').stdout)
+        self.set_state(ready=False)
+        self.assertNotEqual(self.run_launcher('--status').returncode, 0)
+        self.assertEqual((self.get_state()['starts'], self.get_state()['stops']), (0, 0))
 
 
 if __name__ == "__main__":

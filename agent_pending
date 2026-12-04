@@ -1,3 +1,15 @@
+Implemented/validated, 2026-12-03 — R01 two-command installation (0.28.0):
+- Clone, ./install.sh, ./run.sh; approved local/SSH and native public HTTPS paths.
+- Private root-password prompt, no demo/default login; complete help and prerequisites.
+- Optional startup Resend dialog, skip/configure flags, sender/URL and private-key pipe.
+- Accounts/data preserved; source/version/migration guards, backups, resume and repair.
+- 77 operational/41 backend cases pass (one PG-only skip); real install/lifecycle/email/
+  compatible-upgrade checks and native-package compatibility pass. No new migration.
+- Terminal interruption recovered; live gnr-2:8766 restored,47 tables/831 rows retained.
+- Public apt/systemd/certificate activation needs the selected supported destination.
+  No public deployment. Source checkpoint requested: Add two-command installation
+  and optional email setup. See README, PLAN and setup-* test evidence.
+
 Implemented/live, 2026-12-03 — R04 complete MCP context/monitoring (0.27.1):
 - Complete context checklist and all guides link to every documented operation/schema.
 - Overview pins request/task branch/commit; loads exact request/proposal context.

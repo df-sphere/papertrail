@@ -479,7 +479,7 @@ for _path, _entry in paths.items():
     if _existing: _entry['parameters']=list(_existing.values())
 
 # Private notification settings and verification are strictly human-only.
-SCHEMA['info']['version'] = '0.27.1'
+SCHEMA['info']['version'] = '0.28.0'
 email_state = obj({'address': S, 'verified': {'type': 'boolean'}, 'configured': {'type': 'boolean'},
     'delivery_status': S, 'delivery_error': S, 'missing_configuration': {'type': 'array', 'items': S}})
 paths['/account/email/'] = {

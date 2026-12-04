@@ -1,5 +1,15 @@
 # Application versions
 
+0.28.0 — 2026-12-03, two-command setup implemented; existing site restored on gnr-2:8766.
+./install.sh offers local/SSH or native HTTPS, locked dependencies/build/LaTeX/migrations
+and private website-root password creation without demo users. ./run.sh defaults to
+start with stop/restart/status, optional Resend setup and explicit configure/skip/input
+flags. Full help, private config, repeat-install preservation, version/migration guards,
+journals/backups/source recovery and --repair.77 operational tests and41 backend cases
+pass (one PostgreSQL-only skip); real install/resume/lifecycle/email/patch-upgrade,
+frontend build, offline REVTeX and native-package compatibility pass. No new migration.
+Actual apt/systemd/public HTTPS activation remains destination-specific validation.
+
 0.27.1 — 2026-12-03, implemented and live on gnr-2:8766.
 Complete MCP context/all-guide discovery,123-operation contract and monitoring policy.
 Overview pins chat/task branch+commit and returns request/proposal; no master fallback.

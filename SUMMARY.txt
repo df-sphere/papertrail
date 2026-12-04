@@ -1,3 +1,77 @@
+2026-12-03 — Requested source checkpoint — 0.28.0
+User requested commit of the completed two-command installation and optional email
+setup. Reviewed repository instructions, task references, change scope and validation:
+77 operational cases and41 backend cases pass, with one PostgreSQL-only skip. Real
+fresh/resumed setup, lifecycle, private email configuration and compatible upgrade
+preserve root password/settings and complete backups. Build, release compatibility,
+source integrity and whitespace checks pass. Commit title: Add two-command installation
+and optional email setup. Include implementation/tests/docs/work history; preserve
+user AGENTS.md, unrelated files and credential scripts. No further code change,
+test rerun, service restart, push or public deployment requested for this checkpoint.
+Native public HTTPS activation still requires its supported destination. Baseline c71038f.
+
+2026-12-03 — Two-command installation and optional startup email — 0.28.0 complete
+User approved local/SSH and public HTTPS. Added executable ./install.sh and rebuilt
+./run.sh entry points with dependency-free complete help. Setup installs locked
+Python/npm dependencies, builds frontend, bootstraps verified LaTeX/cache, applies
+migrations and privately prompts for website root (no demo/default credentials).
+Local mode saves private random-secret config; HTTPS reuses native PostgreSQL/Caddy/
+systemd provisioning, with apt prerequisites and safe fresh-Caddy service handling.
+Local installs journal failures, block incomplete startup, retain data/config/source
+backups, enforce versions/migration checksums, preserve passwords and support --repair.
+Bare run starts; start/stop/restart/status and old aliases retain host ownership and
+port safeguards. Optional Resend prompts can be skipped with Enter/--skip-email;
+--configure-email and sender/URL/private-key-pipe flags configure explicitly. No keys
+in arguments/logs, no test mail; existing receiving-address/preferences stay separate.
+Email changes restart only this installation. Managed URL must match its hostname.
+Validation: 77 distinct operational cases pass (76 suite + final additional CLI case);
+42 backend cases run,41 pass and1 PostgreSQL-only skip. Fresh install, interrupted
+resume, actual offline REVTeX, website startup/restart/status/stop, repeat install,
+private email flags and simulated local0.28.0→0.28.1 upgrade all pass. Root password,
+email and custom port retained; complete source/data backup verified. Builds/typecheck,
+OpenAPI export, no-new-migrations, shell syntax and whitespace checks pass. Final-source
+fresh DB run reused only previously validated dependency/compiler caches. No model
+calls, real email, new live users or credential-script reads. Evidence test-results/setup-*.
+Terminal closed mid-validation: session movedgnr-2→gnr-1, live/test processes stopped.
+Recovered test copy to .runtime/setup-validation; resumed without losing source/logs.
+Restored actual website on ORIGINALgnr-2:8766 with tested launcher --skip-email;
+final health0.28.0,47 application tables/831 rows retained. No live password/email
+changes or new migration. Test sites stopped; simulated0.28.1 is test-only.
+Built native .runtime/releases/papertrail-0.28.0.tar.gz,149files, release
+68dc6e685af2efc7c7628c07e73bafb17533fbfd89e46229c3c65da01db61556;
+integrity/source match and actual0.27.1→0.28.0 compatibility pass. Public HTTPS
+apt/systemd/certificate activation still requires a supported Ubuntu/Debian server;
+this RHEL HPC was not used for those system changes. Updated README, deployment/help,
+PLAN,VERSIONS,NOTES and agent_pending. No commit requested; baseline c71038f.
+
+2026-12-03 — Terminal closure recovery during 0.28.0 implementation — in progress
+User approved both installation modes and requested continuation after terminal closed.
+Session moved from gnr-2 to gnr-1. Checked original host via authenticated SSH: both
+live server and isolated setup test stopped. Shared source changes/logs retained;
+live SQLite read-only check confirms 47 application tables/831 rows unchanged.
+Isolated /tmp/papertrail-install-smoke-emfpd6q3 stopped during frontend build after
+locked Python/npm install; its journal survives, before root creation. Preserving
+copy under .runtime/setup-validation for resumable validation. No real credentials
+read or changed. Installer/launcher/email implementation exists, tests in progress;
+first operational run: one test expectation corrected, one mistyped suite name
+(test_supervisor should be test_serve). Remaining: full tests, setup recovery,
+startup/shutdown, docs/history and restoring the website with tested launcher.
+No source commit requested. See PLAN, setup-fresh-install.log and setup smoke paths.
+
+2026-12-03 — Two-command setup audit and proposed scope — after 0.27.1
+User requested ./install.sh then ./run.sh as the only setup/start commands after
+clone, interactive website root-password creation, complete help, optional email
+inputs at startup and an explicit email configuration flag. Read AGENTS/AGENT,
+history and task references. Audited run.sh, dev.sh, native deployment/versioning,
+root bootstrap, runtime ownership, LaTeX setup and Resend configuration. Existing
+launcher lacks bare-start/setup; developer setup seeds demos. Proposed clean setup,
+repeat-install preservation, existing upgrade safeguards, start/stop/restart/status,
+optional Resend sender/URL/hidden-key prompt and configure/skip flags, with tests.
+Requested local/SSH versus local+HTTPS scope approval as required by AGENTS.md.
+Implementation not started; no tests, installations, credential reads or live
+service changes. PLAN records outstanding steps. Current source checkpoint is
+c71038f (MCP context/monitoring); live remains 0.27.1. Resume after scope approval.
+
 2026-12-03 — Requested source checkpoint — 0.27.1
 User requested commit of the completed MCP context and recurring request monitoring.
 Reviewed repository instructions, task references, change scope and existing validation:

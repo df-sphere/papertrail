@@ -1,3 +1,26 @@
+CURRENT — 2026-12-03: Two-command install/run0.28.0 COMPLETE, source checkpoint requested.
+Checkpoint title: Add two-command installation and optional email setup.
+User approved BOTH modes. ./install.sh and ./run.sh implemented with full --help,
+private root prompt, optional Resend configure/skip/input flags, local version/source/
+migration guards, recoverable backups/journal/repair and native HTTPS reuse. No demos.
+77 operational cases pass;42 backend cases with1 PostgreSQL-only skip. Actual fresh
+install, interrupted resume, offline REVTeX, lifecycle/reinstall, email pipe and
+simulated patch upgrade retain root password/email/port and complete backup. Final
+CLI suite30/30. Evidence test-results/setup-*; source baseline c71038f.
+Terminal closure moved sessiongnr-2→gnr-1 and stopped live/test processes. Recovered
+initial test copy at .runtime/setup-validation. Final isolated path recorded in
+setup-final-path.txt (test-only0.28.1); both test sites stopped. Existing website
+RESTORED on ORIGINALgnr-2:8766, health0.28.0,47 live tables/831 rows retained. No live
+password/email edits, no migrations or real emails. Current terminal hostgnr-1;
+use authenticated SSH to original host for runtime operations; preserve host locks.
+Native package .runtime/releases/papertrail-0.28.0.tar.gz,149files, release
+68dc6e685af2efc7c7628c07e73bafb17533fbfd89e46229c3c65da01db61556 verified/source-matched,
+compatible with immutable0.27.1. Actual apt/systemd/public certificate checks require
+supported Ubuntu/Debian destination; do not try those on this RHEL HPC. Main runtime
+remains legacy/local; setup would require stopping its service and preserving data.
+Keep user AGENTS.md/pending_paper.txt/run-meeting.sh and credential scripts untouched;
+never read/run token.sh,zagent.sh,ztoken.sh. No further implementation work pending.
+
 CURRENT — 2026-12-03: MCP context/monitoring0.27.1 COMPLETE/LIVE, checkpoint requested.
 Checkpoint title: Complete MCP context and recurring agent request monitoring.
 User requested all MCP context/details and recurring chat/comment checks. Added context

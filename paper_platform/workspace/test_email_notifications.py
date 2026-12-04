@@ -325,6 +325,46 @@ class ResendTransportTests(SimpleTestCase):
 
 
 class EmailConfigurationTests(SimpleTestCase):
+    def test_status_and_private_pipe_never_expose_key(self):
+        import os
+        import json
+        import tempfile
+        from pathlib import Path
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        with tempfile.TemporaryDirectory() as directory, override_settings(RUNTIME=Path(directory)), patch.dict(os.environ, {}, clear=True):
+            output = io.StringIO()
+            with patch('sys.stdin', io.StringIO('isolated-pipe-test-key\n')), patch('getpass.getpass') as prompt:
+                call_command('configure_email', sender='notify@example.org', url='https://papers.example.org', key_stdin=True, stdout=output)
+                prompt.assert_not_called()
+            self.assertNotIn('isolated-pipe-test-key', output.getvalue())
+            path = Path(directory) / 'email-sender.json'
+            self.assertEqual(json.loads(path.read_text())['RESEND_API_KEY'], 'isolated-pipe-test-key')
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            output = io.StringIO()
+            call_command('configure_email', status=True, stdout=output)
+            self.assertEqual(set(json.loads(output.getvalue())), {'configured', 'missing'})
+            self.assertNotIn('isolated-pipe-test-key', output.getvalue())
+            before = path.read_bytes()
+            for value in ('', 'invalid key', 'x' * 1001):
+                with patch('sys.stdin', io.StringIO(value + '\n')), self.assertRaises(CommandError):
+                    call_command('configure_email', sender='notify@example.org', url='https://papers.example.org', key_stdin=True)
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_missing_terminal_does_not_echo_key_or_save_file(self):
+        import getpass
+        import tempfile
+        import warnings
+        from pathlib import Path
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        def unsafe(*args):
+            warnings.warn('terminal unavailable', getpass.GetPassWarning)
+        with tempfile.TemporaryDirectory() as directory, override_settings(RUNTIME=Path(directory)), patch('getpass.getpass', side_effect=unsafe):
+            with self.assertRaisesRegex(CommandError, 'private terminal'):
+                call_command('configure_email', sender='notify@example.org', url='https://papers.example.org')
+            self.assertFalse((Path(directory) / 'email-sender.json').exists())
+
     def test_private_configuration_and_environment_precedence(self):
         import os
         import json
