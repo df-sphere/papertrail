@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Papertrail API",
-    "version": "0.27.0",
+    "version": "0.27.1",
     "description": "Private Papertrail service. Humans use sessions with CSRF; agents use scoped revocable Bearer tokens. Working branches belong to their human creator and authorized agents; master belongs to root and authorized root agents. Per-agent Disabled/Requires approval/Allowed capabilities are stored in the database and bounded by the owner's current privileges. Staging retains unpublished paper, experiment, section and file changes and shared branch-merge reviews. Merge reviews pin both heads and their common ancestor, permit saved conflict choices through the conflicts grant, and publish one two-parent merge with the separate merges grant and destination ownership. Root reviews experiment deletion/restoration choices. Review tasks use restricted task credentials. Only the human owner approves mandatory review. Publication checks exact proposal revision, branch head, evidence and compilation, then creates one content commit and schedules upstream synchronization. Discussion and staging comments are independent database events. Uploaded scripts are retained, never executed. Compute runs are reported from external tools. Administrative approval binds an exact request, expires, and cannot be self-approved. No force push or automatic incoming merge. Imported attribution grants no local rights. Personal Pending and paper Chat rooms are scoped to one paper. Only root (or explicitly authorized root agents) manages collaborators; all members can manage their own agents. Reminders, rooms and messages are database records, not content commits. Root may inspect another paper participant\u2019s Pending list without gaining their reminder or approval authority. Passage/area comments retain original PDF identity and scale-independent coordinates. Reattachment is audited with optimistic thread version checks and never advances content heads. Existing discussion exports include these locations. Website relocation uses unique normalized quote plus context matches; it never resolves a comment automatically. Private chats, editor buffers, native session IDs and local approval decisions stay in the database, outside Git exports. Only the owner and the selected account agent can read a conversation; root has no override. Each claimed request has a 90-second renewable lease and a short-lived paper/draft/proposal-scoped token. Agent content publication requires human review by default; the owner may explicitly allow commits in per-agent preferences. Draft-only requests cannot publish even with that grant; review-first requests cannot approve themselves. Native command approvals never grant paper publication rights. Chat room directories and access requests are paper-visible; room messages and files require explicit membership even for root. Mentions create per-recipient Pending requests. Private Agent chat remains a separate service."
   },
   "servers": [
@@ -5166,7 +5166,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Empty lists workflow guides; otherwise returns the named guide."
+            "description": "Empty lists workflow guides; context gives the complete context/monitoring checklist; all returns every guide; otherwise returns the named guide."
           },
           {
             "in": "query",
@@ -10931,14 +10931,59 @@
     },
     "/agent-inbox/": {
       "get": {
-        "summary": "Account-level agent reads only its own eligible addressed requests; queued, working or failed. Does not mark messages read or requests resolved.",
+        "summary": "Account-level agent reads only its own eligible addressed requests; queued, working or failed. Check about every60 seconds during active terminal work. Follow next_offset, deduplicate request IDs across changing pages. Separate preferences gate automatic room/comment replies. Does not mark messages read or requests resolved.",
         "responses": {
           "200": {
             "description": "Accepted result",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "next_offset": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "poll_after_seconds": {
+                      "type": "integer",
+                      "const": 60
+                    },
+                    "reply_preferences": {
+                      "type": "object",
+                      "properties": {
+                        "rooms": {
+                          "type": "boolean"
+                        },
+                        "comments": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "rooms",
+                        "comments"
+                      ]
+                    },
+                    "guidance": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_offset",
+                    "poll_after_seconds",
+                    "reply_preferences",
+                    "guidance"
+                  ]
                 }
               }
             }
@@ -10958,10 +11003,31 @@
           "409": {
             "description": "Stale head or conflicting idempotency key"
           }
-        }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "paper_id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional paper filter; exact-agent scope always applies."
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0
+            }
+          }
+        ]
       },
       "post": {
-        "summary": "Shared worker/MCP queue. claim uses stable Idempotency-Key and returns request id, claim and source context. Renew with heartbeat every60s; expiry becomes failed, never silently replays. complete posts body once to original room/discussion, optionally with proposal_id. fail ends execution. No other agent or human may claim.",
+        "summary": "Shared worker/MCP queue. claim uses stable Idempotency-Key and returns request id, claim and source context. Renew with heartbeat every60s; expiry becomes failed, never silently replays. complete posts body once to original room/discussion, optionally with proposal_id. fail ends execution. No other agent or human may claim. Source context includes room description, source message attachment/reply metadata or discussion thread/anchor, plus conversation_history read_path/has_before/has_after/details_omitted for bounded history. Fetch omitted details before relying on them.",
         "responses": {
           "200": {
             "description": "Accepted result",

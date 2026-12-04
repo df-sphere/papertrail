@@ -1,3 +1,51 @@
+2026-12-03 — Requested source checkpoint — 0.27.1
+User requested commit of the completed MCP context and recurring request monitoring.
+Reviewed repository instructions, task references, change scope and existing validation:
+160 tests pass across MCP/worker, backend, HTTP, deployment and client-bundle suites;
+frontend build and live health/auth checks pass. No implementation changes or repeated
+tests needed for this checkpoint; git diff --check passes. Commit title: Complete MCP
+context and recurring agent request monitoring. Include implementation, tests and work
+history; preserve separate user instructions/files and credential scripts. No push or
+additional deployment requested. Terminal sessions should reconnect and local dedicated
+clients should restart after updating their files.
+
+2026-12-03 — Complete MCP context and recurring request monitoring — 0.27.1 live
+User requested complete MCP context for every feature and recurring chat/comment reads
+for ordinary terminal agents and dedicated workers. Read instructions/history/tasks;
+audited discovery, all123 API operations, scopes, queue and prompts. Existing worker
+already polled every2s idle, but overview discarded chat context/defaulted to master,
+instructions lacked active-work interval and source context omitted useful history/file
+metadata. Fixed overview to return exact request/proposal and pin branch/base with no
+fallback on unavailable context. Added complete context checklist, all-guide response,
+metadata links to full schemas/catalog and explicit monitoring defaults. Ordinary account
+overview reads its inbox; scoped jobs/proposals never poll broader account work.
+Worker preloads separately stored discussion state at the pinned paper revision for each
+request; source context retains room descriptions, reply/attachment metadata or thread
+location/anchor. Long histories/prompt limits carry omission flags and authenticated
+read paths. Inbox exposes paginated50-item results, preferences and60-second guidance.
+Dedicated poll interval1–60s configurable(default2); heartbeat5s and one active request.
+Choose oldest eligible private/inbox job to prevent starvation. Current membership/grants,
+auto-reply switches, claims/idempotence, review-first staging and no-auto-resolution remain.
+Terminal instructions recommend60-second safe boundaries during active work, startup,
+task boundaries, pre-publication and finish; explicitly cannot schedule an idle model.
+Validation:50 MCP/worker protocol tests,56 backend context/inbox/chat/discovery/health
+cases,11 real HTTP MCP cases,34 deployment tests,9 client-bundle checks and frontend
+build pass. Original restricted protocol run lacked local socket permission; interrupted
+and reran successfully with isolated local sockets. No real model calls or live tokens.
+OpenAPI/tool/release/frontend version0.27.1;13 workflow guides expose all123 operations.
+Built .runtime/releases/papertrail-0.27.1.tar.gz (149files), release
+567913e2bc8ac9bb35ab14ccd707cf92a40d73d2daf9a3511e18b27eab8825f7; actual0.27.0→0.27.1
+manifest compatibility passes and prior package preserved. Updated docs/client README/
+PLAN/VERSIONS/AGENTS_NOTES/agent_pending. No new MCP database migration.
+Activated existing gnr-2:8766 preview after private SQLite backup accounts-pre-mcp-context-
+20261204T022216Z.sqlite3 and previously pending0026 index migration. All47 existing tables/
+831 rows retained; live site200, health0.27.1, unauthenticated MCP/schema401 and matching
+frontend assets verified. Evidence paper_platform/test-results/mcp-context-*. No public
+production install, no source commit (baseline d6fa3e7), no credential-script changes.
+Users should reconnect existing MCP sessions and restart dedicated clients after updating
+local files. Those clients were not restarted or used for model calls here. Old SQLite
+production transfer and destination systemd/public certificates remain separate follow-ups.
+
 2026-12-03 — Requested source checkpoint — 0.27.0
 User requested commit of completed password/HTTPS hardening and portable, version-aware
 deployment. Read AGENTS/AGENT/history/tasks and reviewed changes against d82652a.

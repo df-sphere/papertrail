@@ -302,6 +302,23 @@ class RemoteMCPTests(RuntimeMixin, TransactionTestCase):
 
 
 class DiscoveryContractTests(SimpleTestCase):
+    def test_all_guides_catalog_and_monitoring_are_discoverable_from_metadata(self):
+        from .mcp_discovery import GUIDES, describe
+        metadata = describe({'mcp': '1'}, 'https://paper.example')
+        complete = describe({'topic': 'all'}, 'https://paper.example')
+        self.assertEqual(set(complete['guides']), set(GUIDES))
+        self.assertEqual(metadata['all_guides']['arguments'], {'topic': 'all'})
+        self.assertEqual(metadata['context_guide']['arguments'], {'topic': 'context'})
+        self.assertEqual(metadata['operation_count'], describe({'catalog': '1'}, '')['count'])
+        self.assertEqual(metadata['monitoring']['worker_idle_poll_seconds'], 2)
+        self.assertEqual(metadata['monitoring']['worker_heartbeat_seconds'], 5)
+        self.assertFalse(metadata['monitoring']['idle_model_is_scheduled_by_mcp'])
+        for detail in ('discussions/', 'staging/', 'papertrail_editor_draft', 'next_offset', 'review', 'every60 seconds'):
+            self.assertIn(detail, GUIDES['context']['instructions'])
+        # The complete guide response is independent, not a mutable global view.
+        complete['guides']['context']['paths'].clear()
+        self.assertTrue(GUIDES['context']['paths'])
+
     def test_every_api_route_and_method_is_discoverable_with_valid_guides_and_refs(self):
         from config.urls import urlpatterns
         from .schema import SCHEMA

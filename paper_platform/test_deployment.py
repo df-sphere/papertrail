@@ -21,6 +21,7 @@ class BundleFixture(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.app = self.root / 'app'; self.app.mkdir()
         metadata = json.loads((Path(__file__).parent / 'release.json').read_text())
+        metadata['version'] = '0.27.0'  # Fixed source release for patch/minor upgrade fixtures.
         (self.app / 'release.json').write_text(json.dumps(metadata))
         for name in ('manage.py', 'serve.py', 'runtime_lock.py', 'mcp_server.py', 'requirements.lock.txt',
                      'requirements.txt', 'latex-setup.sh', 'latex-bootstrap.tex', 'latex-bootstrap-revtex.tex',

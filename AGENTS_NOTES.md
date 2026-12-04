@@ -1,3 +1,28 @@
+CURRENT — 2026-12-03: MCP context/monitoring0.27.1 COMPLETE/LIVE, checkpoint requested.
+Checkpoint title: Complete MCP context and recurring agent request monitoring.
+User requested all MCP context/details and recurring chat/comment checks. Added context
+checklist/all guides, metadata discovery across123 operations, pinned chat/task overview
+with request/proposal details (no master fallback), fresh discussions on worker requests,
+room/thread/reply/attachment metadata and explicit history/prompt omissions. Inbox pages
+via next_offset; owner preferences/current grants retained, no auto-resolution. Worker
+poll interval configurable1–60s(default2),5s heartbeat; oldest eligible private/inbox
+work selected to prevent starvation. Active terminal guidance60s+task boundaries;
+MCP cannot wake idle models. Reconnect terminal MCP sessions and restart updated worker
+files; do not read/run credential scripts or automatically restart user model services.
+50 protocol/worker,56 backend,11 HTTP MCP,34 deployment,9 client-bundle tests and build
+pass. Restricted socket tests interrupted then passed with allowed local sockets; no
+real model calls. Source baseline d6fa3e7; user subsequently requested this checkpoint.
+Live preview remains same host gnr-2:8766, now health0.27.1; unauthenticated MCP/schema401,
+frontend assets exactly match staged build. No new UI changes. Before restart, backed up
+SQLite to .runtime/preview/accounts-pre-mcp-context-20261204T022216Z.sqlite3 (0600), applied
+previously pending0026 login-index migration, and verified47 tables/831 rows unchanged.
+No new schema for MCP features. Source package .runtime/releases/papertrail-0.27.1.tar.gz,
+release567913e2bc8ac9bb35ab14ccd707cf92a40d73d2daf9a3511e18b27eab8825f7; verified compatible
+with immutable0.27.0 package. Evidence mcp-context-* in test-results. Public destination
+systemd/certification and SQLite-to-production transfer still separate from local preview.
+Preserve user AGENTS.md/unrelated files, never inspect credential scripts, do not commit
+unless requested. Required implementation complete; no model/user content was fabricated.
+
 CURRENT — 2026-12-03: security/deployment0.27.0 implemented, packaged; NOT activated on preview.
 User approved native Linux/Caddy/PostgreSQL and version-aware patches/upgrades.
 See paper_platform/DEPLOYMENT.md, SECURITY.md, release.json and deploy.sh. User requested

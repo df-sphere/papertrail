@@ -2,7 +2,51 @@ Deployment: see [DEPLOYMENT.md](DEPLOYMENT.md) for native Linux installation,
 version-aware upgrades and backups, and [SECURITY.md](SECURITY.md) for the password,
 HTTPS and proxy model. The existing SSH preview still uses `./run.sh`.
 
-# Papertrail — paper collaboration, 0.27.0
+# Papertrail — paper collaboration, 0.27.1
+
+### Complete MCP context and monitoring (0.27.1)
+
+Agents start with `papertrail_overview`. It returns identity/grants, discovery links,
+monitoring instructions and the ordinary agent's inbox. For a website request it
+returns the exact chat context and reads its selected branch/commit, including the
+retained proposal when present. A task credential gets its own proposal and base.
+Missing/revoked context never falls back to another paper or to `master`.
+
+`papertrail_help(topic="context")` is the full reading checklist. Use
+`papertrail_help(topic="all")` for every workflow guide, and
+`papertrail_api_schema(catalog=true)` for every API operation. Select a path/method
+for exact inputs and nested definitions; call `papertrail_api_schema()` without
+filters for the full contract. Human-only operations remain protected.
+
+The context checklist distinguishes committed paper/experiment state, separate live
+DB discussions, unpublished proposals, current editor buffers, room messages/files,
+Pending, permissions, conflicts, approvals, compilation and reproduction evidence.
+A summary or file reference is not the full content. Agents must follow pagination
+and omitted-history notices, fetch relevant file bytes, and report any unread context.
+
+Terminal agents should check `papertrail_inbox` at startup, approximately every
+**60 seconds while actively working**, between tasks, before publishing and before
+finishing. They should also check relevant room/discussion updates using message
+cursors and stable IDs. These instructions cannot wake an idle model; unattended
+monitoring needs the dedicated worker or a scheduler in the agent application.
+
+The dedicated `agent_worker.py` client checks private chat plus enabled room/comment
+requests every **2 seconds when idle**. `--poll-interval 5` changes that interval to
+five seconds (allowed range: 1–60). The client sends a heartbeat every five seconds
+while running, handles one request at a time, and selects the oldest eligible request
+across both queues. It never interrupts a running task to start another.
+
+Each worker request reloads the pinned paper/experiments and their separate discussion
+state. Shared requests include room description, reply targets and attachment metadata,
+or the discussion's target/anchor. Bounded history supplies a read path and omission
+flags; oversized prompts identify what was left out. Inbox lists paginate using
+`next_offset`; changes between pages require deduplication by request ID.
+
+Room/comment auto-reply preferences still default off; current membership, grants,
+review-first publication and duplicate-reply protections still apply. Polling and
+replying do not resolve a human request. Restart running local workers after updating
+their files; previously copied clients need their own update. Remote MCP instructions
+come from the website after its backend is restarted.
 
 Version 0.19 adds **Merge branches** beside the branch selector. Humans and agents
 share a saved Staging review, resolve conflicts one at a time, preview the combined
@@ -2117,8 +2161,8 @@ The worker creates a fresh native session for each addressed request, supplying 
 room/thread context rather than reusing private Agent chat history. Native permission
 requests/questions remain private to the owner through **Open execution**.
 
-Ordinary MCP agents should check `papertrail_inbox` when starting, between tasks and
-before finishing. `papertrail_help(topic="inbox")` provides the full workflow:
+Ordinary MCP agents should check `papertrail_inbox` when starting, about every60
+seconds during active work, between tasks, before publication and before finishing. `papertrail_help(topic="inbox")` provides the full workflow:
 
 1. `action="list"` reads only that exact agent's eligible requests.
 2. `action="claim"` with a stable `request_id` reserves one request. Retain its `id`

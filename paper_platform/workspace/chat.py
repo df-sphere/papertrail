@@ -552,9 +552,12 @@ def claim_view(request, service_id):
                 continue
             job = candidate
             break
-        if not job:
-            from .agent_inbox import worker_job
-            job = worker_job(request, service)
+        # Choose the oldest eligible request across both sources. A steady flow
+        # of private-chat work must not starve addressed room/comment requests.
+        from .agent_inbox import worker_job
+        addressed = worker_job(request, service, before=job.created_at if job else None)
+        if addressed:
+            job = addressed
         if not job:
             AgentService.objects.filter(pk=service.pk, active_job=marker).update(active_job=None)
             return Response({'job': None})

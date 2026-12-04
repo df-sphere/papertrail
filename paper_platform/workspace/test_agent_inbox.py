@@ -9,6 +9,88 @@ from .models import AgentInboxRequest, RoomMessage, RoomAgent, RoomMention, User
 
 
 class AgentInboxTests(StagingTestBase):
+    def test_worker_orders_private_chat_and_addressed_requests_without_starvation(self):
+        self.prefs(auto_reply_rooms=True)
+        self.message('Older addressed request')
+        service, instance = self.register()
+        self.send(self.base+'chat/', {'service_id': service, 'branch': 'master', 'title': 'New private work'}, self.other, 201)
+        job = self.send(f'/api/chat/services/{service}/claim/', {'instance': instance})['job']
+        self.assertEqual(job['kind'], 'inbox')
+        self.assertEqual(job['body'], 'Older addressed request')
+
+    def test_older_private_chat_initialization_keeps_its_place(self):
+        self.prefs(auto_reply_rooms=True)
+        service, instance = self.register()
+        self.send(self.base+'chat/', {'service_id': service, 'branch': 'master', 'title': 'Older private work'}, self.other, 201)
+        self.message('Newer addressed request')
+        job = self.send(f'/api/chat/services/{service}/claim/', {'instance': instance})['job']
+        self.assertEqual(job['kind'], 'initialize')
+        self.assertIsNotNone(self.claim())  # The other eligible request is still available.
+
+    def test_source_context_keeps_room_description_reply_and_attachment_metadata(self):
+        import base64
+        previous = self.send(self.path+'messages/', {'body': 'Earlier result'}, self.bob_client, 201)
+        uploaded = self.send(self.path+'attachments/', {'name': 'measurements.csv',
+            'content_base64': base64.b64encode(b'x,y\n1,2\n').decode()}, self.bob_client, 201)
+        self.prefs(auto_reply_rooms=True)
+        message = self.message('Inspect this table', reply_to=previous['id'], attachment_ids=[uploaded['id']])
+        self.send(self.path+'messages/', {'body': 'Later clarification'}, self.bob_client, 201)
+        context = self.claim()['context']
+        self.assertEqual(context['room']['description'], 'Discuss results')
+        self.assertEqual(context['source_message']['id'], message['id'])
+        self.assertEqual(context['source_message']['reply_to']['id'], previous['id'])
+        attachment = context['source_message']['attachments'][0]
+        self.assertEqual(attachment['name'], 'measurements.csv')
+        self.assertEqual(attachment['sha256'], uploaded['sha256'])
+        self.assertIn('/attachments/', attachment['url'])
+        self.assertNotIn('content_base64', attachment)
+        self.assertTrue(context['conversation_history']['has_after'])
+        self.assertTrue(context['conversation_history']['details_omitted'])
+        self.assertIn('around='+message['id'], context['conversation_history']['read_path'])
+
+    def test_long_room_history_is_explicitly_partial_with_cursors(self):
+        from .models import GeneralRoom
+        room = GeneralRoom.objects.get(pk=self.path.split('/')[-2])
+        RoomMessage.objects.bulk_create([RoomMessage(room=room, sequence=n, body='Context',
+            actor={'kind': 'human', 'id': 'human:'+str(self.bob.pk), 'owner_id': str(self.bob.pk), 'label': 'bob'})
+            for n in range(1, 36)])
+        self.prefs(auto_reply_rooms=True); self.message()
+        context = self.claim()['context']
+        self.assertEqual(len(context['conversation_messages']), 30)
+        self.assertTrue(context['conversation_history']['has_before'])
+        self.assertEqual(context['conversation_history']['last_sequence'], 36)
+
+    def test_inbox_pages_do_not_hide_eligible_requests_after_first_fifty(self):
+        self.prefs(auto_reply_rooms=True)
+        message = self.message()
+        original = AgentInboxRequest.objects.get()
+        AgentInboxRequest.objects.bulk_create([AgentInboxRequest(agent=self.agent, paper_id=self.pid,
+            room=original.room, message_id=message['id'], source_id='pagination-fixture:'+str(n),
+            source=original.source, status='queued') for n in range(51)])
+        page = self.bot.get('/api/agent-inbox/').json()
+        self.assertEqual(len(page['items']), 50); self.assertEqual(page['next_offset'], 50)
+        self.assertEqual(page['poll_after_seconds'], 60)
+        self.assertEqual(page['reply_preferences'], {'rooms': True, 'comments': False})
+        second = self.bot.get('/api/agent-inbox/?offset=50&paper_id='+self.pid).json()
+        self.assertEqual(len(second['items']), 2); self.assertIsNone(second['next_offset'])
+        self.assertTrue({x['id'] for x in page['items']}.isdisjoint(x['id'] for x in second['items']))
+        for value in ('bad', '-1', '100001'):
+            self.assertEqual(self.bot.get('/api/agent-inbox/?offset='+value).status_code, 400)
+
+    def test_worker_claims_enabled_comment_and_supplies_complete_thread_location(self):
+        self.prefs(auto_reply_comments=True)
+        self.send(self.base+'discussions/', {'branch': 'master', 'commit_id': self.first['id'], 'command': {
+            'type': 'comment', 'body': 'Review the source', 'target': {'kind': 'paper', 'id': 'paper'},
+            'recipient': {'kind': 'agent', 'id': 'agent:'+str(self.agent.pk)}}}, self.other)
+        service, instance = self.register()
+        job = self.send(f'/api/chat/services/{service}/claim/', {'instance': instance})['job']
+        self.assertEqual(job['kind'], 'inbox')
+        self.assertEqual(job['context']['thread']['target']['kind'], 'paper')
+        self.assertEqual(job['context']['thread']['target']['id'], 'paper')
+        self.assertIn('/discussions/?branch=master&commit=', job['context']['conversation_history']['read_path'])
+        self.assertFalse(job['context']['conversation_history']['details_omitted'])
+        self.assertIsNone(self.claim())  # The dedicated worker already owns this request.
+
     def setUp(self):
         super().setUp()
         self.agent,token=issue_agent(self.alice,'sqr_chat',[self.pid])

@@ -1,5 +1,28 @@
 # Paper platform plan
 
+## 2026-12-03 — Complete MCP context and recurring request checks — 0.27.1
+
+Purpose: ensure terminal agents and dedicated workers discover every workflow and
+read the correct current context while checking for new chat/comment requests.
+
+- [x] Audit all123 API operations, workflow guides, scoped context and worker polling.
+- [x] Return selected chat/proposal context in overview; pin branch/base instead of master fallback.
+- [x] Expose complete context checklist/all guides, exact schema discovery and monitoring defaults.
+- [x] Load live discussion state for each worker request; preserve room/thread/attachment metadata.
+- [x] Mark omitted context and add inbox pagination; keep permission/review and no-auto-resolution rules.
+- [x] Configurable2-second idle polling,5-second heartbeat and oldest-eligible queue selection.
+- [x] Verify MCP/runtime protocol, queue/context/privacy tests and API documentation coverage.
+- [x] Build compatible0.27.1 release; back up/migrate/restart current gnr-2 preview.
+- [x] Record final results and local-client restart instructions.
+- [x] Review and record requested source checkpoint: Complete MCP context and recurring agent request monitoring.
+
+50 protocol/worker checks,56 backend cases,11 HTTP MCP checks and34 deployment checks
+pass;9 client-bundle tests and frontend build pass. Live health0.27.1 and frontend
+assets verified, unauthenticated MCP/schema rejected. Existing47 tables/831 rows
+preserved through previously pending0026 migration. Backup accounts-pre-mcp-context-
+20261204T022216Z.sqlite3. Dedicated workers must restart to load updated files;
+idle terminal models still need their own scheduler. No real model calls. Source checkpoint requested.
+
 ## 2026-12-03 — Requested source checkpoint — 0.27.0
 
 - [x] Review completed security/deployment implementation and prior validation.

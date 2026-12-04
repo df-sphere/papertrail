@@ -12,7 +12,7 @@ import sys
 
 from worker_runtimes import CodexRuntime, ClaudeRuntime, PermissionBridge, runtime_environment, codex_decision, prompt_for, PAPERTRAIL_TOOLS
 from worker_permissions import request_decision, create_server
-from agent_worker import Journal, Worker, main, load_paper_context, APIError
+from agent_worker import Journal, Worker, main, load_paper_context, APIError, poll_interval
 
 PEER = r'''#!PYTHON
 import json,sys,os
@@ -168,19 +168,24 @@ class WorkerTests(unittest.TestCase):
                 'subsections': [{'tables': [{'rows': [['A', '0.1']]}]}]}},
         }}
         with patch('agent_worker.Client') as client:
-            client.return_value.call.return_value = record
+            discussion = {'paper_id': self.job['paper_id'], 'branch': 'alice/results', 'commit_id': 'abc',
+                          'revision': 7, 'threads': {'note': {'body': 'Fresh discussion'}}}
+            client.return_value.call.side_effect = [record, discussion]
             context = load_paper_context('http://localhost', self.job)
             client.assert_called_once_with('http://localhost', self.job['token'])
-            self.assertIn('branch=alice%2Fresults&commit=abc', client.return_value.call.call_args.args[0])
+            self.assertIn('branch=alice%2Fresults&commit=abc', client.return_value.call.call_args_list[0].args[0])
+            self.assertIn('/discussions/?branch=alice%2Fresults&commit=abc', client.return_value.call.call_args_list[1].args[0])
         self.assertEqual(context['experiments'], record['state']['experiments'])
         self.assertEqual(context['sections'], record['state']['tabs'])
         self.assertEqual(context['manuscript'], record['state']['manuscript'])
+        self.assertEqual(context['discussions'], discussion)
         self.job['paper_context'] = context
         for kind in ('initialize', 'message'):
             self.job['kind'] = kind
             prompt = prompt_for(self.job)
             self.assertIn('Full paper source', prompt)
             self.assertIn('Measured result', prompt)
+            self.assertIn('Fresh discussion', prompt)
             self.assertNotIn(self.job['token'], prompt)
         self.assertIn('Do not modify anything', prompt_for(self.job | {'kind': 'initialize'}))
 
@@ -189,6 +194,48 @@ class WorkerTests(unittest.TestCase):
             client.return_value.call.return_value = {'id': 'different'}
             with self.assertRaisesRegex(ValueError, 'does not match'):
                 load_paper_context('http://localhost', self.job)
+
+    def test_discussion_context_failure_or_wrong_branch_stops_context_loading(self):
+        with patch('agent_worker.Client') as client:
+            client.return_value.call.side_effect = [{'id': 'abc', 'state': {}},
+                {'paper_id': self.job['paper_id'], 'branch': 'master', 'commit_id': 'abc'}]
+            with self.assertRaisesRegex(ValueError, 'Discussion context'):
+                load_paper_context('http://localhost', self.job)
+
+    def test_idle_polling_checks_again_and_dispatches_both_chat_and_inbox_jobs(self):
+        journal = Journal(self.path/'poll-state')
+        self.addCleanup(journal.lock_file.close)
+        args = SimpleNamespace(agent='codex', executable='', mcp_python=sys.executable, cwd=str(self.path), poll_interval=3)
+        api = Mock(url='http://localhost', token='account-secret')
+        worker = Worker(api, journal, args)
+        worker.register = Mock(); worker.create_startup_chat = Mock(); worker.runtime_ready = True
+        worker.process = Mock()
+        results = iter([{'job': None}, {'job': self.job}, {'job': self.job | {'kind': 'inbox'}}, {'job': None}])
+        api.call.side_effect = lambda path, *args, **kwargs: next(results) if path.endswith('/claim/') else {}
+        waits = []
+        def wait(seconds):
+            waits.append(seconds)
+            if len(waits) == 2: worker.stop.set()
+        with patch('agent_worker.threading.Thread'), patch.object(worker.stop, 'wait', side_effect=wait), patch('builtins.print'):
+            worker.run()
+        self.assertEqual(waits, [3, 3])
+        self.assertEqual([call.args[0]['kind'] for call in worker.process.call_args_list], ['message', 'inbox'])
+        self.assertEqual(sum(call.args[0].endswith('/claim/') for call in api.call.call_args_list), 4)
+
+    def test_poll_interval_rejects_busy_loop_and_nonfinite_values(self):
+        import argparse
+        for value in ('0', '-1', 'nan', 'inf', '61', 'bad'):
+            with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError): poll_interval(value)
+        self.assertEqual(poll_interval('2'), 2)
+
+    def test_large_source_conversation_marks_omissions_and_keeps_read_path(self):
+        self.job['context']['conversation_messages'] = [{'body': 'x' * 32000}] * 30
+        self.job['context']['conversation_history'] = {'read_path': 'papers/p/rooms/r/messages/?around=m'}
+        prompt = prompt_for(self.job | {'kind': 'inbox'})
+        self.assertIn('details_omitted', prompt)
+        self.assertIn('papers/p/rooms/r/messages/?around=m', prompt)
+        self.assertIn('User request:\nFix the draft', prompt)
+        self.assertLess(len(prompt), 125000)
 
     def test_context_failure_does_not_start_a_model_turn(self):
         journal = Journal(self.path/'context-state')

@@ -1,5 +1,16 @@
 # Application versions
 
+0.27.1 — 2026-12-03, implemented and live on gnr-2:8766.
+Complete MCP context/all-guide discovery,123-operation contract and monitoring policy.
+Overview pins chat/task branch+commit and returns request/proposal; no master fallback.
+Worker preloads separate discussions, adds source/attachment/history metadata and
+explicit omission notices. Inbox pagination, configurable2-second idle polling,
+5-second heartbeat and oldest-eligible cross-queue selection preserve grants/review.
+50 protocol/worker,56 backend,11 HTTP MCP,34 deployment and9 client-bundle tests pass;
+frontend build and live health/auth/assets pass. No new migration; applied previously
+pending0026 after backup, preserving47 tables/831 rows. Compatible0.27.1 package built.
+Local workers require updated files/restart; ordinary MCP cannot schedule idle agents.
+
 0.27.0 — implemented/package built, 2026-12-03; current preview not upgraded.
 Strict production configuration, password bounds/validators, address-wide/concurrent
 login limits, root bootstrap/recovery, HTTPS proxy trust and secure headers. Native

@@ -116,6 +116,66 @@ class ConnectorTests(unittest.TestCase):
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
+    async def test_overview_returns_discovery_and_account_inbox_without_claiming_work(self):
+        service = Service('http://127.0.0.1:8766', 'private-fixture-token')
+        service.chat_bound = False
+        service.request = Mock(side_effect=lambda path: {'ok': True, 'status': 200, 'data': {'path': path}})
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_overview', {})
+        data = result.structured_content
+        self.assertEqual(data['documentation']['data']['path'], 'schema/?mcp=1')
+        self.assertEqual(data['inbox']['data']['path'], 'agent-inbox/')
+        self.assertEqual(data['monitoring']['terminal_check_seconds'], 60)
+        self.assertFalse(data['monitoring']['idle_model_is_scheduled_by_mcp'])
+        self.assertNotIn(service.token, str(data))
+        self.assertTrue(all(len(call.args) == 1 for call in service.request.call_args_list))
+
+    async def test_overview_pins_chat_branch_commit_and_returns_attached_editor_context(self):
+        service = Service('http://127.0.0.1:8766', 'scoped-fixture-token')
+        service.chat_bound = True
+        context = {'job': {'paper_id': str(uuid4()), 'context': {
+            'branch': 'alice/selected', 'base_commit': 'pinned', 'draft_id': str(uuid4()),
+            'draft_snapshot': {'document': {'body': 'Unsaved source'}}}}}
+        service.request = Mock(side_effect=lambda path: {'ok': True, 'status': 200,
+            'data': context if path == 'chat/context/' else {'path': path}})
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_overview', {})
+        self.assertEqual(result.structured_content['request_context']['data'], context)
+        self.assertIn('branch=alice%2Fselected&commit=pinned', result.structured_content['papers']['data']['path'])
+        self.assertIsNone(result.structured_content['inbox'])
+        self.assertNotIn(('papers/',), [call.args for call in service.request.call_args_list])
+        self.assertNotIn(('agent-inbox/',), [call.args for call in service.request.call_args_list])
+
+    async def test_missing_chat_context_does_not_fall_back_to_master_or_other_papers(self):
+        service = Service('http://127.0.0.1:8766', 'scoped-fixture-token'); service.chat_bound = True
+        service.request = Mock(return_value={'ok': False, 'status': 403, 'error': {'detail': 'Revoked'}})
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_overview', {})
+        self.assertFalse(result.structured_content['papers']['ok'])
+        self.assertFalse(any(call.args[0].startswith('papers/') for call in service.request.call_args_list))
+
+    async def test_task_overview_retains_proposed_state_and_uses_its_own_branch(self):
+        service = Service('http://127.0.0.1:8766', 'account-fixture-token'); service.chat_bound = False
+        service.task = {'paper': str(uuid4()), 'id': str(uuid4()), 'token': 'task-fixture-secret'}
+        proposal = {'branch': 'alice/review', 'base_commit': 'base', 'state': {'title': 'Unpublished'}}
+        service.request = Mock(side_effect=lambda path: {'ok': True, 'status': 200,
+            'data': proposal if '/staging/' in path else {'path': path}})
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_overview', {})
+        self.assertEqual(result.structured_content['proposal']['data'], proposal)
+        self.assertIn('branch=alice%2Freview&commit=base', result.structured_content['papers']['data']['path'])
+        self.assertNotIn('task-fixture-secret', str(result.structured_content))
+        self.assertIsNone(result.structured_content['inbox'])
+
+    async def test_inbox_pagination_and_paper_filter_are_discoverable_tool_arguments(self):
+        service = Service('http://127.0.0.1:8766', 'fixture-token')
+        service.request = Mock(return_value={'ok': True})
+        paper = str(uuid4())
+        async with Client(create_server(service), mode='legacy', read_timeout_seconds=15) as client:
+            result = await client.call_tool('papertrail_inbox', {'paper_id': paper, 'offset': 50})
+            self.assertFalse(result.is_error)
+            service.request.assert_called_with(f'agent-inbox/?paper_id={paper}&offset=50')
+
     async def test_inbox_claim_and_completion_preserve_request_identity(self):
         service=Service('http://127.0.0.1:8766','synthetic-test-token')
         service.request=Mock(return_value={'ok':True})

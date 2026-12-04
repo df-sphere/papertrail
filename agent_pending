@@ -1,3 +1,15 @@
+Implemented/live, 2026-12-03 — R04 complete MCP context/monitoring (0.27.1):
+- Complete context checklist and all guides link to every documented operation/schema.
+- Overview pins request/task branch/commit; loads exact request/proposal context.
+- Worker preloads current discussions separately from committed paper/experiments.
+- Inbox history preserves targets/attachments and marks omissions; lists paginate.
+- Terminal guidance: check roughly60s during active work plus startup/boundaries.
+- Dedicated worker:2s idle poll(configurable),5s heartbeat, oldest eligible chat/inbox
+  request; current grants, auto-reply preferences and human-review policies still apply.
+- Tests/build/live health/auth checks pass; reconnect MCP/restart updated client files.
+  Idle MCP models are not scheduled. Source checkpoint requested: Complete MCP context
+  and recurring agent request monitoring.
+
 Implemented/package tested, 2026-12-03 — R01 security and portable installation (0.27.0):
 - User approved native Linux/Caddy/PostgreSQL and compatible version/patch upgrades.
 - Production configuration/password/login/root recovery strengthened; SSH preview retained.

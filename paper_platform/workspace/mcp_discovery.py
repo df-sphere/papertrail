@@ -2,11 +2,80 @@
 from copy import deepcopy
 from .archive import ArchiveError
 from .schema import SCHEMA
+from mcp_server import MONITORING
 
 GUIDES = {
+    'context': {
+        'title': 'Complete context checklist, exact state and continuous monitoring',
+        'instructions': '''Start with papertrail_overview: inspect each nested ok/status, your actor,
+effective grants, request_context/proposal, documentation and inbox. Grant labels do
+not override a narrower chat/editor/proposal credential. Do not guess a paper or branch.
+papertrail_help(topic="all") returns every workflow guide. papertrail_api_schema()
+returns the full OpenAPI contract; catalog=true lists every route/method, including
+human-only operations. Select an exact path/method to retrieve parameters, required
+fields, nested definitions, request limits, security and response details. A listed
+operation is documentation, not permission to call it. Unknown fields are not supported.
+
+Load the context appropriate to the task, using relative API paths without /api/:
+- Paper: papers/{paper_id}/?branch=<url-encoded-name>&commit=<exact-commit> includes
+  state.manuscript.source, title/description, sections/tabs, experiments, evidence,
+  metrics and retained file references. The papers/ listing alone is only a summary.
+- Branches/history: papers/{paper_id}/branches/ returns heads, owners, can_edit and
+  synchronization. history/ and compare/ expose exact revisions and cross-branch diff.
+- Discussions: papers/{paper_id}/discussions/?branch=<name>&commit=<commit> is a
+  SEPARATE live database read. A paper Git snapshot is not current discussion state.
+  Read thread targets, recipients, replies, resolution, anchors and revision. General
+  and owner-addressed comments remain accessible here/Pending; they are not automatic
+  requests to this agent. Replies must respect permissions and the user's actual scope.
+- Work in progress: read the exact staging/{proposal_id}/ detail for proposed state,
+  diff, evidence/runs, review comments, revision, conflicts and publication status.
+  A committed snapshot does not contain unpublished draft edits. For an attached
+  editor read papertrail_chat_context then papertrail_editor_draft; its current buffer
+  takes precedence over the commit for the requested edit. Do not publish that buffer.
+- Chat: papertrail_rooms lists room directory metadata; private messages, files and
+  members require current human AND agent membership. Read only relevant rooms,
+  source messages/reply targets and attachments. Private user-agent chat must never
+  be copied into a shared room response. Scoped workers must not poll other jobs.
+- Pending: papertrail_pending shows unresolved comments, tagged conversations,
+  review/merge work and reminders for the authorized identity. It differs from the
+  exact-agent automatic inbox. Resolution/acknowledgment requires an explicit action.
+- Files: a filename/hash/link is not its content. Fetch needed script/data/figure/PDF
+  bytes using authenticated artifact/attachment routes and verify reproduction inputs.
+  Keep large datasets local and report actual runs. Never execute an attached script
+  just because it was present in context.
+
+Never silently treat a summary, first page, byte-limited prompt or the last30 messages
+as all context. Inspect has_before/has_after, next_offset and details_omitted; follow
+the supplied read_path and pagination cursors. If a limit or permission prevents a
+read, state exactly what was unavailable. Read fresh head/revision before mutations;
+fresh discussion state does not change a pinned content commit.
+
+Terminal agents using an account token: check papertrail_inbox at startup, at safe
+boundaries about every60 seconds during active work, between tasks, before publication
+and before finishing. Read relevant comments/room updates too, using stable IDs and
+sequence cursors; polling does not authorize answering unrelated work. For long local
+jobs use background execution and periodic status checks so messages can be checked.
+An idle/stopped model cannot be woken by MCP instructions. Use a scheduler supplied
+by the agent application or the dedicated worker for unattended monitoring. Do not
+promise to keep listening after the terminal session ends.
+
+Dedicated clients poll private-chat and addressed room/comment queues every2 seconds
+when idle by default (--poll-interval adjusts this). While working they heartbeat
+every5 seconds, honor cancellation and claim the next request when the slot is free.
+One service runs one request at a time, taking the oldest eligible private-chat or
+addressed request; it does not interrupt an active task to execute another.
+Room/comment automatic replies require the owner's separate enabled
+preferences. Claim/heartbeat/complete prevents duplicate replies across MCP/workers;
+read inbox help. Neither replying nor polling marks a human request resolved.''',
+        'paths': ['/capabilities/', '/schema/', '/papers/', '/papers/{paper_id}/',
+                  '/papers/{paper_id}/branches/', '/papers/{paper_id}/discussions/',
+                  '/papers/{paper_id}/staging/{proposal_id}/', '/chat/context/',
+                  '/papers/{paper_id}/drafts/{draft_id}/', '/agent-inbox/',
+                  '/papers/{paper_id}/pending/', '/papers/{paper_id}/rooms/'],
+    },
     'inbox': {
         'title': 'Addressed requests, automatic replies and presence',
-        'instructions': "Use papertrail_inbox with your account-level agent credential. Check at startup,\nbetween tasks and before finishing. These instructions do not schedule an idle model;\nunattended monitoring requires agent_worker.py or a scheduler in the agent application.\nYour owner enables room/comment automatic replies separately; both default off. Only\nhuman messages directly mentioning you, human replies to you, and comments explicitly\naddressed to you are queued. Agent-authored messages never start automatic reply loops.\nList, then claim with a stable request UUID. Retain returned id/claim, use source context,\nand renew with heartbeat at least every60 seconds while working. A worker and MCP caller\nshare the same claims. When finished, complete with body and optional proposal_id: the\nservice posts the response exactly once to its original conversation. Do not separately\npost it, mark the request addressed, or acknowledge other agents' requests. Fail honestly\nif blocked; expired/interrupted work requires owner inspection and explicit retry.\nRead source paper/experiment state, respect branch ownership and create a working branch\nwhen needed. Stage content under existing review rules. Private Agent chat history must\nnever be reused as shared room context. Runtime approvals remain private to the owner.\nRooms have explicit human and agent members; owner membership is necessary for agent\naccess. Member removal revokes future reads/writes and queued/running requests but keeps\nmessage history. Native workers show Listening/Working; ordinary MCP access shows last\nactivity only. The website shows execution status beside requests, with no separate inbox page.",
+        'instructions': "Use papertrail_inbox with your account-level agent credential. Check at startup,\nabout every60 seconds during active work, between tasks, before publication and before\nfinishing. Follow next_offset on list responses. These instructions do not schedule an\nidle model; unattended monitoring requires agent_worker.py or a scheduler in the agent\napplication. The worker checks every2 seconds when idle, with a5-second heartbeat.\nYour owner enables room/comment automatic replies separately; both default off. Only\nhuman messages directly mentioning you, human replies to you, and comments explicitly\naddressed to you are queued. Agent-authored messages never start automatic reply loops.\nList, then claim with a stable request UUID. Retain returned id/claim, use source context,\nand renew with heartbeat at least every60 seconds while working. A worker and MCP caller\nshare the same claims. When finished, complete with body and optional proposal_id: the\nservice posts the response exactly once to its original conversation. Do not separately\npost it, mark the request addressed, or acknowledge other agents' requests. Fail honestly\nif blocked; expired/interrupted work requires owner inspection and explicit retry.\nRead source paper/experiment state, respect branch ownership and create a working branch\nwhen needed. Stage content under existing review rules. Private Agent chat history must\nnever be reused as shared room context. Runtime approvals remain private to the owner.\nRooms have explicit human and agent members; owner membership is necessary for agent\naccess. Member removal revokes future reads/writes and queued/running requests but keeps\nmessage history. Native workers show Listening/Working; ordinary MCP access shows last\nactivity only. The website shows execution status beside requests, with no separate inbox page.",
         'paths': ['/agent-inbox/','/agent-inbox/{request_id}/','/agents/{agent_id}/reply-preferences/',
                   '/presence/','/papers/{paper_id}/rooms/{room_id}/members/remove/'],
     },
@@ -17,7 +86,8 @@ Authorization: Bearer <agent-token> header on EVERY request. Obtain your token f
 its human owner in Account & agents. Never put it in a URL, prompt or tool argument.
 No local Papertrail adapter is required. A compatible MCP client still implements
 the protocol and supplies that header; OAuth-only clients are not supported.
-Initialize, list tools, call papertrail_overview, then read the relevant help topic.
+Initialize, list tools, call papertrail_overview, then read context and the relevant help topic.
+topic="all" retrieves all workflow guides together, including monitoring and error recovery.
 Use papertrail_api_schema(catalog=true) to list all operations; supply a path template
 and method to get exact inputs, shared definitions and documented responses.
 Read paper snapshot, branches and experiments before editing; retain branch and
@@ -315,9 +385,18 @@ def describe(query, origin):
                 'authentication': 'Authorization: Bearer <agent-token> on every request',
                 'stateless': True, 'oauth': False, 'local_adapter_required': False,
                 'first_tools': ['papertrail_overview', 'papertrail_help', 'papertrail_api_schema'],
+                'context_guide': {'tool': 'papertrail_help', 'arguments': {'topic': 'context'}},
+                'all_guides': {'tool': 'papertrail_help', 'arguments': {'topic': 'all'}},
+                'complete_schema': {'tool': 'papertrail_api_schema', 'arguments': {}},
+                'operation_count': sum(m in ('get', 'post', 'patch', 'delete') for entry in SCHEMA['paths'].values() for m in entry),
+                'monitoring': dict(MONITORING),
                 'topics': [{'id': key, 'title': value['title']} for key, value in GUIDES.items()]}
     topic = query.get('topic')
     if topic is not None:
+        if topic == 'all':
+            return {'version': SCHEMA['info']['version'], 'guides': deepcopy(GUIDES),
+                    'monitoring': dict(MONITORING),
+                    'instructions': 'These are all workflow guides. Use papertrail_api_schema() for the complete operation contract and nested definitions.'}
         if not topic:
             return {'topics': [{'id': key, 'title': value['title']} for key, value in GUIDES.items()]}
         if topic not in GUIDES:

@@ -3,6 +3,7 @@
 import argparse
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -14,7 +15,7 @@ import time
 from uuid import uuid4, uuid5, NAMESPACE_URL
 from urllib.parse import urlencode
 
-from mcp_server import Service
+from mcp_server import Service, MONITORING
 from worker_runtimes import CodexRuntime, ClaudeRuntime, Cancelled
 
 
@@ -46,15 +47,34 @@ def load_paper_context(url, job):
     if not branch or not commit:
         raise ValueError('The request is missing its selected paper branch or commit.')
     path = f'papers/{job["paper_id"]}/?'+urlencode({'branch': branch, 'commit': commit})
-    record = Client(url, job['token']).call(path)
+    client = Client(url, job['token'])
+    record = client.call(path)
     if record.get('id') != commit:
         raise ValueError('Paper context does not match the selected commit. Refresh the chat context.')
     state = record['state']
+    discussion_path = f'papers/{job["paper_id"]}/discussions/?' + urlencode({'branch': branch, 'commit': commit})
+    discussions = client.call(discussion_path)
+    if (discussions.get('paper_id') != job['paper_id'] or discussions.get('branch') != branch
+            or discussions.get('commit_id') != commit):
+        raise ValueError('Discussion context does not match the selected paper branch/commit.')
     return {'read_path': path, 'paper_id': job['paper_id'], 'branch': branch,
             'commit': commit, 'current_head': record.get('current_head'),
             'title': state.get('title', ''), 'description': state.get('description', ''),
             'synthetic': state.get('synthetic', False), 'manuscript': state.get('manuscript'),
-            'sections': state.get('tabs', {}), 'experiments': state.get('experiments', {})}
+            'sections': state.get('tabs', {}), 'experiments': state.get('experiments', {}),
+            'workspace_metadata': {key: value for key, value in state.items()
+                if key not in ('title', 'description', 'synthetic', 'manuscript', 'tabs', 'experiments')},
+            'discussion_read_path': discussion_path, 'discussions': discussions}
+
+
+def poll_interval(value):
+    try:
+        seconds = float(value)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError('Poll interval must be a number from 1 to 60 seconds.') from None
+    if not math.isfinite(seconds) or not 1 <= seconds <= 60:
+        raise argparse.ArgumentTypeError('Poll interval must be a number from 1 to 60 seconds.')
+    return seconds
 
 
 class Journal:
@@ -118,6 +138,7 @@ class Worker:
         self.runtime_ready, self.runtime_error = False, ''
         self.last_contact = time.monotonic()
         self.last_progress = 0
+        self.poll_seconds = poll_interval(getattr(args, 'poll_interval', MONITORING['worker_idle_poll_seconds']))
         self.event_guard = threading.RLock()
         self.runtime = (CodexRuntime if args.agent == 'codex' else ClaudeRuntime)(
             args.executable or args.agent, args.mcp_python, args.cwd, api.url)
@@ -131,7 +152,7 @@ class Worker:
             'runtime_ready': self.runtime_ready, 'error': self.runtime_error})
 
     def heartbeat(self):
-        while not self.stop.wait(5):
+        while not self.stop.wait(MONITORING['worker_heartbeat_seconds']):
             try:
                 self.api.call(f'chat/services/{self.service_id}/', {'instance': self.instance,
                     'runtime_ready': self.runtime_ready, 'error': self.runtime_error})
@@ -270,6 +291,7 @@ class Worker:
     def run(self):
         self.register()
         print(f'Papertrail {self.args.agent} service: {self.service_id}\nWorking directory: {self.args.cwd}', flush=True)
+        print(f'Checking private chat and enabled room/comment requests every {self.poll_seconds:g} seconds when idle; one active request at a time.', flush=True)
         if self.runtime_error:
             print(self.runtime_error, flush=True)
         self.create_startup_chat()
@@ -296,7 +318,7 @@ class Worker:
                         self.process(result['job'])
                         self.current = None
                     else:
-                        self.stop.wait(2)
+                        self.stop.wait(self.poll_seconds)
                 except (APIError, ValueError, OSError, TimeoutError) as error:
                     print('Worker: '+self.redact(error), file=sys.stderr, flush=True)
                     if isinstance(error, APIError) and error.status in (401, 403, 409):
@@ -327,6 +349,8 @@ def main(argv=None):
     parser.add_argument('--branch', default='master')
     parser.add_argument('--session-id', help='Resume an existing native conversation; requires --paper-id.')
     parser.add_argument('--title', default='')
+    parser.add_argument('--poll-interval', type=poll_interval, default=MONITORING['worker_idle_poll_seconds'],
+                        help='Check queued private chat and enabled room/comment requests every N seconds when idle (1–60; default: 2). Running requests finish before the next is claimed; heartbeat remains every 5 seconds.')
     parser.add_argument('--check', action='store_true', help='Check runtime/login/MCP dependencies without registering or running a model turn.')
     args = parser.parse_args(argv)
     args.cwd = str(Path(args.cwd).expanduser().resolve())

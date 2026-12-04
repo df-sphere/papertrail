@@ -19,7 +19,7 @@ On a build machine with Python 3.11–3.13 and Node 22.12+:
 ```
 
 This installs the locked frontend dependencies, builds the website and produces
-`paper_platform/.runtime/releases/papertrail-0.27.0.tar.gz`. It includes the
+`paper_platform/.runtime/releases/papertrail-0.27.1.tar.gz`. It includes the
 application, compiled frontend, installer, dependency lock, release manifest and
 checksums. It excludes runtime data, local credentials, `.git`, and Node modules.
 The output file is never silently overwritten. The destination needs no Node.
@@ -29,7 +29,7 @@ into a new empty directory; use only a package built from source you trust:
 
 ```bash
 mkdir papertrail-release
-tar -xzf papertrail-0.27.0.tar.gz -C papertrail-release
+tar -xzf papertrail-0.27.1.tar.gz -C papertrail-release
 ```
 
 Checksums detect corruption and conflicting releases; they are not publisher
@@ -77,9 +77,9 @@ installation or backups. An external database needs a separately managed setup.
 
 ```bash
 sudo python3 papertrail-release/deploy/manage.py plan \
-  --bundle papertrail-0.27.0.tar.gz
+  --bundle papertrail-0.27.1.tar.gz
 sudo python3 papertrail-release/deploy/manage.py install \
-  --bundle papertrail-0.27.0.tar.gz --domain papers.example.org
+  --bundle papertrail-0.27.1.tar.gz --domain papers.example.org
 sudo papertrail check --public
 ```
 

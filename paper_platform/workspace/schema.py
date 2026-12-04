@@ -343,7 +343,7 @@ paths['/schema/']['get']['parameters'] = [
     {'in':'query','name':'search','schema':S,'description':'Filter catalog by path or summary.'},
     {'in':'query','name':'path','schema':S,'description':'Exact catalog path template; returns one operation and referenced definitions.'},
     {'in':'query','name':'method','schema':{'enum':['GET','POST','PATCH','DELETE']}},
-    {'in':'query','name':'topic','schema':S,'description':'Empty lists workflow guides; otherwise returns the named guide.'},
+    {'in':'query','name':'topic','schema':S,'description':'Empty lists workflow guides; context gives the complete context/monitoring checklist; all returns every guide; otherwise returns the named guide.'},
     {'in':'query','name':'mcp','schema':{'enum':['1']},'description':'Connection metadata for this website origin; never contains credentials.'},
 ]
 SCHEMA['x-mcp'] = {'path':'/mcp','transport':'streamable-http','authentication':'Bearer agent token',
@@ -456,12 +456,20 @@ paths.update({
  '/presence/':{'post':operation('Human-only website heartbeat. active=false marks away; contact expires after65 seconds. Visible only to fellow room members.',obj({'active':{'type':'boolean'}},['active']))},
  '/agents/{agent_id}/reply-preferences/':{'get':operation('Human owner reads per-agent automatic reply preferences; both default off.',result=reply_settings),
    'patch':operation('Human owner saves automatic replies. Enabling queues retained unhandled requests; disabling cancels running work and pauses queued requests. Existing grants and draft review still apply.',reply_settings,result=reply_settings)},
- '/agent-inbox/':{'get':operation('Account-level agent reads only its own eligible addressed requests; queued, working or failed. Does not mark messages read or requests resolved.'),
+ '/agent-inbox/':{'get':operation('Account-level agent reads only its own eligible addressed requests; queued, working or failed. Check about every60 seconds during active terminal work. Follow next_offset, deduplicate request IDs across changing pages. Separate preferences gate automatic room/comment replies. Does not mark messages read or requests resolved.',result=obj({
+      'items': {'type':'array','maxItems':50,'items':{'type':'object'}},
+      'next_offset': {'type':['integer','null'],'minimum':0}, 'poll_after_seconds':{'type':'integer','const':60},
+      'reply_preferences':obj({'rooms':{'type':'boolean'},'comments':{'type':'boolean'}},['rooms','comments']),
+      'guidance':S},['items','next_offset','poll_after_seconds','reply_preferences','guidance'])),
    'post':operation('Shared worker/MCP queue. claim uses stable Idempotency-Key and returns request id, claim and source context. Renew with heartbeat every60s; expiry becomes failed, never silently replays. complete posts body once to original room/discussion, optionally with proposal_id. fail ends execution. No other agent or human may claim.',
       obj({'action':{'enum':['claim','heartbeat','complete','fail']},'id':UUID,'claim':UUID,'body':{'type':'string','maxLength':32000},'proposal_id':UUID},['action']),write=True)},
  '/agent-inbox/{request_id}/':{'post':operation('Human agent owner stops or explicitly retries failed work after inspection. Does not resolve the source request.',obj({'action':{'enum':['cancel','retry']},'confirmed':{'const':True}},['action','confirmed']))},
  '/papers/{paper_id}/rooms/{room_id}/members/remove/':{'post':operation('Human room creator/manager or member root removes a person/agent. People may leave; agent owners may remove their agents. Keep at least one human member; creator departure transfers management to earliest remaining member. Removing a person removes their room agents and stops requests. Retain messages.',obj({'user_id':S,'agent_id':UUID,'confirmed':{'const':True}},['confirmed']),write=True)},
 })
+paths['/agent-inbox/']['get']['parameters']=[
+    {'in':'query','name':'paper_id','schema':UUID,'description':'Optional paper filter; exact-agent scope always applies.'},
+    {'in':'query','name':'offset','schema':{'type':'integer','minimum':0,'maximum':100000,'default':0}}]
+paths['/agent-inbox/']['post']['summary'] += ' Source context includes room description, source message attachment/reply metadata or discussion thread/anchor, plus conversation_history read_path/has_before/has_after/details_omitted for bounded history. Fetch omitted details before relying on them.'
 paths['/papers/{paper_id}/rooms/{room_id}/members/']['post']=operation('Any member adds one paper user or an authorized agent whose owner is already a room member. Explicit room agent membership is required.',obj({'user_id':S,'agent_id':UUID}),write=True)
 paths['/papers/{paper_id}/rooms/{room_id}/members/']['get']['summary']='Member-only username roster, removable human/agent entries, add candidates and private expiring presence. Worker listening differs from MCP last-active; no private machine paths exposed.'
 for _path, _entry in paths.items():
@@ -471,7 +479,7 @@ for _path, _entry in paths.items():
     if _existing: _entry['parameters']=list(_existing.values())
 
 # Private notification settings and verification are strictly human-only.
-SCHEMA['info']['version'] = '0.27.0'
+SCHEMA['info']['version'] = '0.27.1'
 email_state = obj({'address': S, 'verified': {'type': 'boolean'}, 'configured': {'type': 'boolean'},
     'delivery_status': S, 'delivery_error': S, 'missing_configuration': {'type': 'array', 'items': S}})
 paths['/account/email/'] = {
