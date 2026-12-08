@@ -33,6 +33,7 @@ def agent_permissions_view(request, agent_id):
 @api_view(['GET'])
 def capabilities_view(request):
     return Response({'actor': dict(attribution(request)),
+                     'agent_worker': {'protocols': [1]},
                      'permissions': effective(request.auth) if isinstance(request.auth, Agent) else
                          {key: 'allowed' for key in CAPABILITIES},
                      'capabilities': {key: label for key, (label, _) in CAPABILITIES.items()}},

@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 from uuid import uuid4
+from mcp_server import VERSION
 
 
 PAPERTRAIL_TOOLS = frozenset({
@@ -291,7 +292,7 @@ class CodexRuntime:
             return result['result']
 
         try:
-            rpc('initialize', {'clientInfo': {'name': 'papertrail', 'title': 'Papertrail', 'version': '0.22.11'},
+            rpc('initialize', {'clientInfo': {'name': 'papertrail', 'title': 'Papertrail', 'version': VERSION},
                                'capabilities': {'experimentalApi': True}})
             proc.send({'method': 'initialized'})
             identity = job.get('session_id') or job['context'].get('resume_session')

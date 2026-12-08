@@ -2194,3 +2194,10 @@ Migration `0024_agent_inbox_presence` adds these records and preferences. Back u
 whole database before upgrade; retained paper files and authored messages are unchanged.
 Restore the whole pre-upgrade database for rollback rather than dropping queue tables
 containing request/execution history. Tests use synthetic agents and never call a model.
+
+## Portable dedicated client (0.29)
+
+Use root `client_agent.sh` or a complete platform-specific client archive. It
+packages Python/MCP dependencies and provider downloads, keeps startup chat/session
+identity across restarts, and supports explicit `--new-session`/`--session-id`.
+See [client README](agent_client_README.md) and [release maintenance](../README.md#maintaining-compatible-releases).

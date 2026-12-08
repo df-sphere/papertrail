@@ -1,0 +1,68 @@
+usage: client_agent.sh [-h] --agent {codex,claude} [--api-url API_URL] [--token-file TOKEN_FILE] [--cwd CWD] [--state-dir STATE_DIR] [--mcp-python MCP_PYTHON] [--executable EXECUTABLE] [--label LABEL] [--paper-id PAPER_ID] [--branch BRANCH] [--session-id SESSION_ID |
+                       --new-session | --chat-id CHAT_ID] [--title TITLE] [--poll-interval POLL_INTERVAL] [--check] [--profile PROFILE] [--login] [--install-only] [--no-install] [--version]
+
+Portable dedicated worker: polls website chats and enabled mentions with your local agent login.
+
+options:
+  -h, --help            show this help message and exit
+  --agent {codex,claude}
+  --api-url API_URL
+  --token-file TOKEN_FILE
+                        Private file containing a Papertrail agent token; otherwise PAPER_WORKER_TOKEN/PAPER_API_TOKEN.
+  --cwd CWD
+  --state-dir STATE_DIR
+                        Private persistent worker identity/session journal. Use a different directory for each service.
+  --mcp-python MCP_PYTHON
+  --executable EXECUTABLE
+                        Path to the terminal-agent executable.
+  --label LABEL
+  --paper-id PAPER_ID   Create/open a chat for this paper; later starts reopen the saved selection.
+  --branch BRANCH
+  --session-id SESSION_ID
+                        Attach/resume an existing native conversation; requires --paper-id.
+  --new-session         Create a new chat and native session, retaining previous history.
+  --chat-id CHAT_ID     Select an existing website chat belonging to this service; requires --paper-id.
+  --title TITLE
+  --poll-interval POLL_INTERVAL
+                        Check queued private chat and enabled room/comment requests every N seconds when idle (1–60; default: 2). Running requests finish before the next is claimed; heartbeat remains every 5 seconds.
+  --check               Check runtime/login/MCP dependencies without registering or running a model turn.
+  --profile PROFILE     Named independent service profile (default: default). Stable state is outside the extracted bundle, separated by website, agent and provider.
+  --login               Open the selected provider login, then exit; no Papertrail token required. Never starts a model turn.
+  --install-only        Prepare Python/MCP and the provider executable, then exit without login, API access or model turns.
+  --no-install          Do not download a missing provider binary (Python/MCP bootstrap still runs).
+  --version             show program's version number and exit
+
+Examples:
+  PAPER_API_URL=https://papers.example.org PAPER_API_TOKEN="$TOKEN" ./client_agent.sh --agent codex --cwd /work/research --paper-id UUID
+  ./client_agent.sh --agent claude --login
+  ./client_agent.sh --agent codex --token-file /private/token --paper-id UUID --new-session
+  ./client_agent.sh --agent codex --token-file /private/token --paper-id UUID --session-id NATIVE_ID
+
+Restart the SAME command/profile to keep its service, chat and native resume ID.
+Without --paper-id, reopen the last selected startup chat; a fresh profile simply
+listens for chats created on the website. --new-session creates a new website chat
+and native conversation; it never deletes history. --session-id adopts an existing
+native conversation. --chat-id selects an existing website chat of this service.
+Distinct website chats and automatic inbox requests stay separate. Never run a
+native conversation in two terminals at once. Stop with Ctrl-C or SIGTERM; keep
+the terminal/process alive to receive requests. A reconnect does not replay
+uncertain model turns. Use the website to review interrupted requests.
+
+Environment: PAPER_API_URL (HTTPS origin or loopback HTTP), PAPER_WORKER_TOKEN
+(preferred), PAPER_API_TOKEN (fallback); --token-file overrides both. Tokens are
+not put in command-line arguments or journal files. PAPER_CLIENT_CACHE relocates
+private runtime downloads; XDG_CACHE_HOME is respected. --state-dir overrides
+the default ~/.local/state/papertrail/clients/<website+agent>/<provider>/<profile>.
+Keep this state directory AND your native Codex/Claude session storage to resume.
+Use the same --cwd on restart; select another profile for another working folder.
+
+Archives contain Python, offline wheels and optionally official provider binaries.
+The source checkout downloads missing dependencies; neither path needs sudo,
+system Python, Node or a website installation. OS prerequisites: Bash, tar, curl
+(for missing downloads), SHA-256 utility, a supported OS and CA certificates.
+Linux archives require glibc 2.34+; macOS archives require macOS 13+ on Apple Silicon (Intel is not packaged).
+Your own provider account/login and network access to Papertrail/provider are
+still required. Private website credentials are created in Account & agents.
+--check checks local runtime/login/MCP and, when a token is supplied, server
+compatibility; it never registers, creates chats or runs a model turn.
+Read README.md for copying, session recovery, supported versions and upgrades.

@@ -1,3 +1,16 @@
+Implemented/validated, 2026-12-08 — R01/R10 portable dedicated client (0.29.0):
+- client_agent.sh, full help/README, private Python/MCP/provider dependencies and
+  verified tar bundles for Linuxx86_64/ARM64 and Apple Silicon macOS.
+- Durable per-paper/chat native resume, explicit new-session/session-id/chat-id,
+  profiles, legacy ownership checks and idempotent uncertain-startup recovery.
+- Worker protocol negotiation supports0.28.x/protocol1; release README documents
+  compatible changes, immutable migrations, packaging, backup/upgrade/restore.
+-169 automated passes,1 PG-only skip; copied Linux archive and source installation
+  verified with no real model calls. ARM/macOS packages not natively executed;
+  Intel macOS omitted because a locked dependency no longer provides its wheel.
+- Source checkpoint requested: Add portable agent client with persistent sessions.
+  No live upgrade. Final bundles: paper_platform/.runtime/client-releases/0.29.0.
+
 Implemented/validated, 2026-12-03 — R01 two-command installation (0.28.0):
 - Clone, ./install.sh, ./run.sh; approved local/SSH and native public HTTPS paths.
 - Private root-password prompt, no demo/default login; complete help and prerequisites.

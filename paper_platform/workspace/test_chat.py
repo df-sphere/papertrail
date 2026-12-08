@@ -11,6 +11,21 @@ from .test_staging import StagingTestBase
 
 
 class ChatTests(StagingTestBase):
+    def test_worker_protocol_is_additive_and_legacy_registration_still_works(self):
+        response = self.bot.get('/api/capabilities/')
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data['agent_worker'], {'protocols': [1]})
+        self.assertEqual(data['actor']['id'], 'agent:'+str(self.agent.pk))
+        self.assertIn('permissions', data)
+        self.assertIn('capabilities', data)
+        # setUp registered using the unchanged 0.28 request, with no version field.
+        chat = self.new_chat()
+        job = self.claim()
+        self.assertEqual(job['chat_id'], chat['id'])
+        self.event(job, 'session', session_id='legacy-native-session')
+        self.event(job, 'complete', body='Legacy client remains compatible')
+
     def setUp(self):
         super().setUp()
         self.instance = str(uuid4())

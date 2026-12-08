@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 
 from mcp_server import Service, MONITORING
 from worker_runtimes import CodexRuntime, ClaudeRuntime, Cancelled
+from worker_sessions import open_startup_chat, chat_uuid
+from client_protocol import server_identity, bind_journal
 
 
 class APIError(Exception):
@@ -222,26 +224,7 @@ class Worker:
         raise Cancelled('Worker stopped while waiting for a decision.')
 
     def create_startup_chat(self):
-        if not self.args.paper_id:
-            return
-        base = f'papers/{self.args.paper_id}/chat/'
-        if self.args.session_id:
-            rows = self.api.call(base+'?archived=1')['items']
-            existing = next((r for r in rows if r['service_id'] == self.service_id and (
-                r['session_id'] == self.args.session_id or
-                (r.get('job') or {}).get('context', {}).get('resume_session') == self.args.session_id)), None)
-            if existing:
-                print(f'Existing chat {existing["id"]}; session {existing["session_id"]}. Resume it in the website if paused.', flush=True)
-                return
-        body = {'service_id': self.service_id, 'branch': self.args.branch,
-                'session_id': self.args.session_id or '', 'title': self.args.title or 'New conversation'}
-        pending = self.journal.state.get('pending_startup')
-        if not pending or pending['path'] != base or pending['body'] != body:
-            pending = {'path': base, 'body': body, 'identity': str(uuid4())}
-            self.journal.state['pending_startup'] = pending; self.journal.save()
-        created = self.api.call(base, body, identity=pending['identity'])
-        self.journal.state.pop('pending_startup', None); self.journal.save()
-        print(f'Created chat {created["id"]}; initializing agent session.', flush=True)
+        return open_startup_chat(self)
 
     def process(self, job):
         self.current = job
@@ -294,9 +277,9 @@ class Worker:
         print(f'Checking private chat and enabled room/comment requests every {self.poll_seconds:g} seconds when idle; one active request at a time.', flush=True)
         if self.runtime_error:
             print(self.runtime_error, flush=True)
-        self.create_startup_chat()
         heartbeat = threading.Thread(target=self.heartbeat, daemon=True); heartbeat.start()
         try:
+            self.create_startup_chat()
             while not self.stop.is_set():
                 try:
                     if self.journal.state.get('pending_result'):
@@ -335,7 +318,7 @@ class Worker:
                 pass
 
 
-def main(argv=None):
+def argument_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--agent', choices=('codex', 'claude'), required=True)
     parser.add_argument('--api-url', default=os.environ.get('PAPER_API_URL', 'http://127.0.0.1:8766'))
@@ -345,20 +328,28 @@ def main(argv=None):
     parser.add_argument('--mcp-python', default=sys.executable)
     parser.add_argument('--executable', help='Path to the terminal-agent executable.')
     parser.add_argument('--label', default='')
-    parser.add_argument('--paper-id', help='Also create/open a chat for this paper when the service starts.')
+    parser.add_argument('--paper-id', type=chat_uuid, help='Create/open a chat for this paper; later starts reopen the saved selection.')
     parser.add_argument('--branch', default='master')
-    parser.add_argument('--session-id', help='Resume an existing native conversation; requires --paper-id.')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--session-id', help='Attach/resume an existing native conversation; requires --paper-id.')
+    selection.add_argument('--new-session', action='store_true', help='Create a new chat and native session, retaining previous history.')
+    selection.add_argument('--chat-id', type=chat_uuid, help='Select an existing website chat belonging to this service; requires --paper-id.')
     parser.add_argument('--title', default='')
     parser.add_argument('--poll-interval', type=poll_interval, default=MONITORING['worker_idle_poll_seconds'],
                         help='Check queued private chat and enabled room/comment requests every N seconds when idle (1–60; default: 2). Running requests finish before the next is claimed; heartbeat remains every 5 seconds.')
     parser.add_argument('--check', action='store_true', help='Check runtime/login/MCP dependencies without registering or running a model turn.')
+    return parser
+
+
+def main(argv=None):
+    parser = argument_parser()
     args = parser.parse_args(argv)
     args.cwd = str(Path(args.cwd).expanduser().resolve())
     # Resolving a venv's Python symlink selects the base interpreter and loses
     # its installed MCP packages. Preserve the executable's venv path.
     args.mcp_python = os.path.abspath(os.path.expanduser(args.mcp_python))
-    if args.session_id and not args.paper_id:
-        parser.error('--session-id requires --paper-id.')
+    if (args.session_id or args.chat_id) and not args.paper_id:
+        parser.error('--session-id/--chat-id requires --paper-id.')
     if args.check:
         ready, problem = check_runtime(args.agent, args.executable or args.agent, args.mcp_python, args.cwd)
         print('Ready: runtime, login and MCP environment checked.' if ready else problem)
@@ -367,12 +358,17 @@ def main(argv=None):
         os.environ.get('PAPER_WORKER_TOKEN') or os.environ.get('PAPER_API_TOKEN', ''))
     Service(args.api_url, token)  # Validate origin and token before touching worker state.
     directory = args.state_dir or str(Path.home()/'.local'/'state'/'papertrail'/args.agent)
+    identity = server_identity(Client(args.api_url, token))
     journal = Journal(directory)
-    worker = Worker(Client(args.api_url, token), journal, args)
-    def stop(signum, frame):
-        worker.stop.set(); worker.cancelled.set()
-    signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop)
-    worker.run()
+    try:
+        bind_journal(journal, identity, args.agent, args.cwd, Client(args.api_url, token))
+        worker = Worker(Client(args.api_url, token), journal, args)
+        def stop(signum, frame):
+            worker.stop.set(); worker.cancelled.set()
+        signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop)
+        worker.run()
+    finally:
+        journal.lock_file.close()
     return 0
 
 

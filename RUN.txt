@@ -1,0 +1,83 @@
+PAPERTRAIL: WEBSITE AND AGENT CLIENT
+==================================
+
+Run these commands individually. Replace YOUR_AGENT_TOKEN, PAPER_UUID and
+/path/to/research with your own values.
+
+1. INSTALL AND RUN THE WEBSITE
+
+From the cloned repository:
+
+  ./install.sh
+  ./run.sh
+
+Installation asks for the setup mode and website root password. Startup prints
+the website URL and, for local/SSH mode, the SSH tunnel command. Run that printed
+tunnel command on your local computer to access the remote website.
+
+Stop the website:
+
+  ./run.sh --stop
+
+Full help:
+
+  ./install.sh --help
+  ./run.sh --help
+
+2. PREPARE THE CLIENT ON YOUR RESEARCH MACHINE
+
+Use the repository, or copy and extract the complete matching client archive.
+Example for Linux x86-64:
+
+  tar -xzf papertrail-client-0.29.0-linux-x86_64.tar.gz
+  cd papertrail-client-0.29.0-linux-x86_64
+
+Sign into your chosen provider if needed (choose one):
+
+  ./client_agent.sh --agent codex --login
+  ./client_agent.sh --agent claude --login
+
+Dependencies install automatically. --login signs into Codex or Claude; it does
+not connect to Papertrail and it exits without starting the worker. Skip it if
+already signed in. Currently it always invokes provider login, so repeating it
+may ask you to sign in again; it does not first check for an existing login.
+
+3. RUN THE CLIENT
+
+Create an agent token in the website under Account & agents, then run:
+
+  PAPER_API_URL=http://127.0.0.1:8766 \
+  PAPER_API_TOKEN='YOUR_AGENT_TOKEN' \
+  ./client_agent.sh --agent codex --cwd /path/to/research
+
+Replace codex with claude to use Claude. Use your HTTPS website URL when
+connecting remotely without an SSH tunnel. The loopback address above requires
+the website or a matching tunnel to be available on the client machine.
+
+--cwd means working directory: the local research folder where the agent runs
+commands and works with files. It also sets Codex's workspace write boundary.
+If omitted, it uses the directory from which you launch the command.
+
+The client stays running, fetches website chat requests, runs the local agent
+and sends responses/changes back. Select this service in the website chat.
+Keep the process running to receive requests; Ctrl-C stops it.
+
+4. RESTART OR CREATE A NEW CONVERSATION
+
+Restart with the same command and working directory to retain conversations.
+To select a paper and explicitly create a new conversation:
+
+  PAPER_API_URL=http://127.0.0.1:8766 \
+  PAPER_API_TOKEN='YOUR_AGENT_TOKEN' \
+  ./client_agent.sh --agent codex --cwd /path/to/research \
+    --paper-id PAPER_UUID --new-session
+
+Omit --new-session on subsequent restarts to resume that selected conversation.
+Separate chats created through the website keep separate native conversations.
+
+Full client help:
+
+  ./client_agent.sh --help
+
+More details: paper_platform/agent_client_README.md in the repository, or
+README.md in an extracted client archive. Release maintenance: root README.md.

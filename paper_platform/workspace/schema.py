@@ -479,7 +479,7 @@ for _path, _entry in paths.items():
     if _existing: _entry['parameters']=list(_existing.values())
 
 # Private notification settings and verification are strictly human-only.
-SCHEMA['info']['version'] = '0.28.0'
+SCHEMA['info']['version'] = '0.29.0'
 email_state = obj({'address': S, 'verified': {'type': 'boolean'}, 'configured': {'type': 'boolean'},
     'delivery_status': S, 'delivery_error': S, 'missing_configuration': {'type': 'array', 'items': S}})
 paths['/account/email/'] = {
@@ -494,3 +494,6 @@ for _path in ('/account/email/', '/account/email/resend/', '/account/email/verif
         _operation['security'] = [{'sessionCookie': []}]
 paths['/papers/{paper_id}/pending/']['get'].setdefault('parameters', []).append(
     {'in': 'query', 'name': 'focus', 'schema': S, 'description': 'Stable item/comment/thread identifier from an email. Selects the page containing this currently authorized pending item; does not mark it resolved.'})
+
+# Optional additive worker negotiation; 0.28 clients continue using existing fields.
+paths['/capabilities/']['get']['summary'] += ' Includes agent_worker.protocols (currently [1]) for dedicated-client compatibility negotiation.'

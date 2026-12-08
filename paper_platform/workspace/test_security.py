@@ -98,7 +98,7 @@ class SecurityTests(TestCase):
 
     def test_health_reports_version_only_and_redacts_database_errors(self):
         response = APIClient().get('/healthz/')
-        self.assertEqual(response.json(), {'ready': True, 'version': '0.28.0'})
+        self.assertEqual(response.json(), {'ready': True, 'version': '0.29.0'})
         with patch('workspace.health.connection.cursor', side_effect=RuntimeError('database-password-secret')):
             response = APIClient().get('/healthz/')
         self.assertEqual(response.status_code, 503)

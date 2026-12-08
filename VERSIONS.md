@@ -1,5 +1,17 @@
 # Application versions
 
+0.29.0 — 2026-12-08, portable client implemented/packaged; live site not upgraded.
+Root client_agent.sh and platform tar distributions include private pinned Python/MCP,
+provider bootstrap, full help/README, persistent per-paper/chat native resume selection,
+explicit new/session/chat flags, private profile bindings and lost-response recovery.
+Worker protocol1 advertised additively; new clients support0.28.x/protocol1, old0.28
+clients remain compatible. Root README documents tested compatibility and maintenance.
+169 checks pass,1 PG-only skip; final Linux copied archive offline/restart/relocation/
+new-session/resume smoke, source setup and real provider version checks pass. Linux
+ARM64/macOS Apple Silicon archives inspected only; Intel macOS dependency unavailable.
+Website0.29 package compatible from0.28, unchanged migrations; no live activation.
+Source checkpoint requested: Add portable agent client with persistent sessions.
+
 0.28.0 — 2026-12-03, two-command setup implemented; existing site restored on gnr-2:8766.
 ./install.sh offers local/SSH or native HTTPS, locked dependencies/build/LaTeX/migrations
 and private website-root password creation without demo users. ./run.sh defaults to

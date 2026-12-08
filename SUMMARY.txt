@@ -1,3 +1,102 @@
+2026-12-08 — Requested source checkpoint — 0.29.0
+User requested commit of the completed portable client and launch documentation.
+Reviewed repository instructions, completed scope and recorded validation:169 checks
+pass with1 PostgreSQL-only skip; fresh source setup and final copied-client offline/
+restart/new-session/resume smoke pass. Three client archives and website upgrade
+compatibility already verified; ARM targets remain unexecuted here and Intel macOS
+is excluded for missing locked wheels. No new implementation or redundant test run.
+Commit title: Add portable agent client with persistent sessions. Include client,
+build/verification tools, protocol metadata, tests, release/version docs, root README,
+RUN.txt and work history. Exclude user AGENTS.md, unrelated files, credential scripts,
+runtime data and generated archives. No push, service restart or deployment requested.
+Source baseline caa65d2. --login remains explicit provider login-and-exit as documented.
+
+2026-12-08 — Saved launch commands in RUN.txt — documentation only, 0.29.0
+User requested the previously supplied commands in root RUN.txt. Added website
+install/start/stop/help, client archive extraction/provider login, token/URL-based
+startup, cwd explanation, persistent restarts and explicit new-session example.
+Clarified that --login exits after provider login and does not precheck an existing
+sign-in; loopback requires a local website or SSH tunnel. Checked commands against
+the implemented launch flags and whitespace. No runtime/code change, test execution,
+service operation, credential read or commit; no unit tests needed for this guide.
+
+2026-12-08 — Clarified repeated client login behavior — 0.29.0 unchanged
+Reviewed client_launch login branch and local Codex/Claude login help only. --login
+currently delegates directly to provider login and exits; it does not precheck an
+existing sign-in or start the polling worker. Normal worker startup checks/reuses
+saved provider authentication. Cannot promise --login is a no-op when already signed
+in; recommend checking status first if that behavior is requested. No real login,
+authentication changes, model calls, code change, archive rebuild or commit.
+
+2026-12-08 — Portable dedicated client and release maintenance — 0.29.0 complete
+User approved Linux/macOS client packaging, stable conversation resume and README
+maintenance guidance. Added root client_agent.sh, private pinned Python/MCP bootstrap,
+verified provider installation, full dependency-free help, platform archive builder,
+client README and checksum manifests. No system Python/Node/sudo needed by archives;
+Codex0.174.0 and Claude2.1.122 use each user's own login. Tokens are excluded from
+journals/releases; model jobs retain existing short-lived scoped credentials/grants.
+Startup selection is durable per paper/chat. Restarts and directory moves retain
+native IDs; --new-session preserves old history, --session-id/--chat-id select an
+existing conversation. Lost creation responses retry the saved idempotency key,
+including switching papers. Separate chats/inbox contexts stay separate. Profiles
+partition website/agent/provider; state binds cwd and verifies legacy service ownership.
+Additive worker protocol1 discovery supports old0.28 clients; new client supports
+0.28.x or advertised protocol1 and refuses incompatible versions before work.
+Root README covers version/lockfile updates, immutable migrations/releases, old/new
+client contracts, backups, supported upgrade paths and matching code/data restore.
+Website0.29 upgrade floor is0.28; no database migration. Release fixture bounds now
+remain fixed to their0.27 test scenario rather than inheriting changing live bounds.
+Validation:78 client/worker/MCP cases,48 deployment/setup cases,44 backend cases
+(43 pass,1 PostgreSQL-only skip):169 passes total. Frontend/typecheck, schema export,
+no-new-migrations, shell/Python syntax and whitespace checks pass. Final copied Linux
+archive installs offline, handles path spaces/relocation, restarts same native ID,
+creates explicit new session, resumes earlier ID, stops gracefully and supports
+synthetic0.28/protocol1 peers. Fresh root launcher install-only works with public
+pinned downloads. Both real provider binaries checked with --version only.
+Three final48-file archives with source/hash verification in
+paper_platform/.runtime/client-releases/0.29.0/:linux-x86_64,linux-aarch64,darwin-aarch64.
+Linuxx86_64 native smoke only; ARM Linux/macOS built and inspected, not executed here.
+Intel macOS omitted: locked cryptography50.0.2 has no Intel wheel; no dependency downgrade.
+Linux requiresglibc2.34+;macOS13+ Apple Silicon. Research tools/data remain user-provided.
+Website package .runtime/releases/papertrail-0.29.0.tar.gz (149files), release
+64cedbf3214a1ed78a5055abf48112f93141ce384d9956ae7c995aa09177ab7a;
+verified compatible with immutable0.28.0 and unchanged migration hashes; not deployed.
+Evidence:test-results/client-*; final client archive hashes in client-final-archives.json.
+Sandbox socket run interrupted then passed with permitted local sockets. Packaging
+quota hit resolved by removing only generated test copies/public caches; final archives
+and logs retained. No real model calls, provider login changes, live-service restart,
+credential-script reads, user content changes or commit. Preserve user AGENTS.md and
+unrelated files. Existing live website remains0.28.0; no further task work pending.
+
+2026-12-08 — Portable client-agent and maintenance workflow audit — planned after 0.28.0
+User requested distributable client_agent.sh (archive/README allowed), complete
+runtime dependencies/help, persistent conversation resume unless explicitly new,
+and README guidance for maintaining compatible releases. Read AGENTS/AGENT,
+SUMMARY/PLAN/NOTES, PAPER_TASKS and agent_pending. Source baseline caa65d2.
+Existing client_bundle is only a stdio MCP adapter with offline Python wheels;
+it requires preinstalled matching Python and omits the polling worker/runtime files.
+Worker journals native sessions per website chat, but successful --paper-id startup
+without --session-id forgets the created chat and creates another on the next start.
+Default state directory is only provider-scoped; portable profiles should separate
+website/agent identities. Keep separate website chats and shared-inbox contexts
+separate rather than reusing one native conversation across every request.
+Proposed platform-specific archive with private Python/dependencies, worker/launcher,
+README/help, official missing-provider installation, stable startup chat/session,
+explicit --new-session/--session-id, compatibility tests and maintenance documentation.
+Requested scope approval under AGENTS.md and OS selection (Linux/macOS recommended;
+Linux-only or Windows-via-WSL alternatives). Approval/target response still pending.
+Read openai-docs skill; checked installed help/versions only: Codex0.174.0 and
+Claude2.1.122. Consulted official Codex CLI/app-server and Claude setup/headless docs;
+Codex resumes thread.id via thread/resume, Claude supports explicit --resume ID.
+No authentication changes, model turns, dependency installs, service changes, code
+implementation, test run or commit. Do not inspect credential scripts. Next: confirm
+scope/targets, implement bundle/session persistence and README maintenance, then
+validate copied installation, restart/new-session and supported-version contracts.
+References: https://learn.chatgpt.com/docs/codex/cli,
+https://learn.chatgpt.com/docs/app-server,
+https://code.claude.com/docs/en/setup,
+https://code.claude.com/docs/en/headless.
+
 2026-12-03 — Requested source checkpoint — 0.28.0
 User requested commit of the completed two-command installation and optional email
 setup. Reviewed repository instructions, task references, change scope and validation:

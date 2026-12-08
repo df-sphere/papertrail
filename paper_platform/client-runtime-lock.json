@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "python_version": "3.13.18",
+  "providers": {
+    "codex": "0.174.0",
+    "claude": "2.1.122"
+  },
+  "platforms": {
+    "linux-x86_64": {
+      "python": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "sha256": "6b9a3ca15bd1a14613d89ad374d7bd2e020e7a5ac7df2ad0159fd10d8605a182"
+      },
+      "codex": {
+        "url": "https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-x86_64-unknown-linux-musl.tar.gz",
+        "sha256": "f724403204e9c42ce4d4f7d4a3de15b1d7aadb267cd0dd86e1f8d6e6da54aca1",
+        "member": "codex-x86_64-unknown-linux-musl"
+      },
+      "claude": {
+        "url": "https://downloads.claude.ai/claude-code-releases/2.1.122/linux-x64/claude",
+        "sha256": "5525f482dd1fa6e3fe5fa48ae7a82dd9e2db7293af165a56c95fcc7899cd8468"
+      }
+    },
+    "linux-aarch64": {
+      "python": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+        "sha256": "13df21530cd9a7b6eb08dc9ee3d8a20ddfc68bf4ab8b06c209d026d59a893291"
+      },
+      "codex": {
+        "url": "https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-aarch64-unknown-linux-musl.tar.gz",
+        "sha256": "0e9d1672dababe7ff0acdb78126d44faefaba7481805e7f1adad6f96e371275f",
+        "member": "codex-aarch64-unknown-linux-musl"
+      },
+      "claude": {
+        "url": "https://downloads.claude.ai/claude-code-releases/2.1.122/linux-arm64/claude",
+        "sha256": "ec608f447cf8d8a323e174a7b95f664d4835a77562c31f8562fa35b01e326d07"
+      }
+    },
+    "darwin-aarch64": {
+      "python": {
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-aarch64-apple-darwin-install_only_stripped.tar.gz",
+        "sha256": "268742d897c489ab565f7d6d00079ddf27cf5960abae4901dfb9abe51a774474"
+      },
+      "codex": {
+        "url": "https://github.com/openai/codex/releases/download/rust-v0.174.0/codex-aarch64-apple-darwin.tar.gz",
+        "sha256": "129aec211a2fcaffc7292fca4b7d9a413daa87b1cb562b83b31ed3058bb222d0",
+        "member": "codex-aarch64-apple-darwin"
+      },
+      "claude": {
+        "url": "https://downloads.claude.ai/claude-code-releases/2.1.122/darwin-arm64/claude",
+        "sha256": "4b01075bd923084fe56124bfb647f5eca98c2b1fa34cb039d2e75ccc84af4b86"
+      }
+    }
+  }
+}

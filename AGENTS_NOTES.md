@@ -1,3 +1,21 @@
+CURRENT — 2026-12-08: Portable client0.29.0 COMPLETE; source checkpoint requested, not deployed.
+Approved Linux/macOS scope fulfilled: root client_agent.sh + tar bundles/private
+Python3.13.18/offline wheels/provider pins, full help, stable startup resume, explicit
+--new-session/--session-id/--chat-id and private origin/agent/provider/cwd binding.
+Final archives48files each at paper_platform/.runtime/client-releases/0.29.0:
+linux-x86_64,linux-aarch64,darwin-aarch64; hashes in test-results/client-final-archives.json.
+Only Linuxx86_64 executed natively; other targets inspected. Intel macOS unavailable
+because cryptography50.0.2 removed Intel wheels; no downgrade.169 tests pass,1PGskip;
+real copied archive final smoke + fresh source install-only pass. No model/login calls.
+Website package149files/release64cedbf3214a1ed78a5055abf48112f93141ce384d9956ae7c995aa09177ab7a,
+compatible from0.28.0; no migration. Live gnr-2 not restarted/upgraded. Source version0.29.
+Root README maintenance and client README complete. Public download/test caches removed
+after quota pressure; final archives/logs retained. Existing MCP-only bundle preserved.
+Do not read/run token.sh,zagent.sh,ztoken.sh; preserve user AGENTS.md/unrelated files.
+Source checkpoint title: Add portable agent client with persistent sessions.
+Includes RUN.txt and login clarification; no further implementation required;
+do not automatically launch agents, change authentication or restart live services.
+
 CURRENT — 2026-12-03: Two-command install/run0.28.0 COMPLETE, source checkpoint requested.
 Checkpoint title: Add two-command installation and optional email setup.
 User approved BOTH modes. ./install.sh and ./run.sh implemented with full --help,

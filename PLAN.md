@@ -1,5 +1,34 @@
 # Paper platform plan
 
+## 2026-12-08 — Portable client-agent and release maintenance — 0.29.0 complete
+
+Purpose: distribute the dedicated worker with client_agent.sh, dependencies and help;
+resume its selected chat by default and document compatible repository maintenance.
+
+- [x] Audit adapter bundle, worker journal/startup, runtime adapters and release checks.
+- [x] Verify local Codex/Claude help/version and official installation/resume documentation.
+- [x] User approved the plan; Linux and macOS client targets.
+- [x] Package worker, private Python/dependencies, launcher, README and integrity/platform metadata.
+- [x] Bootstrap/check the selected provider and authentication without bundling user credentials.
+- [x] Persist selected chat/resume identity across restarts; explicit new-session retains old chats.
+- [x] Keep distinct website chats and automatic shared-inbox contexts separated.
+- [x] Add full help and client/server/runtime compatibility validation and tests.
+- [x] Expand root README: version updates, lock files, API compatibility, immutable migrations,
+      supported old/new-version tests, release packaging, backups and upgrade/rollback workflow.
+- [x] Test fresh copied bundle, repeat startup, explicit new sessions and failure recovery;
+      record actual platform coverage and any untested targets.
+- [x] Review and record requested source checkpoint: Add portable agent client with persistent sessions.
+
+169 automated checks pass, one PostgreSQL-only skip. Final copied Linux archive
+passes offline setup, spaces/relocation, restart/native ID retention, explicit new
+session/resume and shutdown with synthetic peers. Fresh source install-only and real
+provider --version checks pass. Frontend/schema/syntax/source-integrity checks pass.
+Final three archives: paper_platform/.runtime/client-releases/0.29.0 (Linux x86_64,
+Linux ARM64, Apple Silicon macOS); only Linux x86_64 executed here. Intel macOS is
+unavailable because the locked cryptography package has no Intel wheel.0.29 website
+package verified compatible with0.28.0; no migration/deployment/model call. Source checkpoint requested.
+Root README now documents maintenance, compatibility, release and restore workflow.
+
 ## 2026-12-03 — Two-command installation and optional email setup — 0.28.0 complete
 
 Purpose: clone, ./install.sh, then ./run.sh; both local/SSH and public HTTPS approved.

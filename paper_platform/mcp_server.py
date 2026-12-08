@@ -11,7 +11,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHand
 from uuid import UUID, uuid4
 from typing import Any
 
-VERSION = '0.28.0'
+VERSION = '0.29.0'
 
 MONITORING = {
     'terminal_check_seconds': 60,
