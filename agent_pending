@@ -1,3 +1,15 @@
+Implemented/packaged 2026-12-09 — R01 private destination installer0.31.0.
+- --install-dir/prompt; app/private Python/Node/PostgreSQL/Caddy, data/cache/temp/logs/
+  backups under chosen storage. Small system registrations/sockets explicitly listed.
+- Interrupted setup safely reuses complete stages and rebuilds owned partial artifacts;
+  never automatically resets data or clears unknown/completed files. Versioned recovery.
+- User approved narrow0711 HTTPS traversal; private data/credentials/backups retained,
+  no recursive or outside-root permission changes. Local directories remain0700.
+-110 focused tests and final build/package pass; real copied lifecycle and PostgreSQL
+  interrupted-restore evidence retained. See PLAN/SUMMARY for coverage/limitations.
+- Actual destination systemd/NFS/SELinux/publicTLS still needs deployment verification.
+  Source checkpoint requested; no push/live deployment or automatic legacy RPM/user cleanup.
+
 Implemented/packaged, 2026-12-08 — R01 native RHEL9 and configurable ports (0.30.0):
 - install.sh prompts for application port and managed/existing HTTPS proxy; explicit
   --port/--proxy flags. run.sh --set-port retains data, safely restarts if active,

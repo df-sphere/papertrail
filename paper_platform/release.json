@@ -1,9 +1,9 @@
 {
   "format": 1,
-  "version": "0.30.0",
+  "version": "0.31.0",
   "upgrade_from": {
     "min": "0.28.0",
-    "max_exclusive": "0.31.0"
+    "max_exclusive": "0.32.0"
   },
   "python": {
     "min": "3.11",

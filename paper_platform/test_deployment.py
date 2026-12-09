@@ -27,7 +27,7 @@ class BundleFixture(unittest.TestCase):
         for name in ('manage.py', 'serve.py', 'runtime_lock.py', 'mcp_server.py', 'requirements.lock.txt',
                      'requirements.txt', 'latex-setup.sh', 'latex-bootstrap.tex', 'latex-bootstrap-revtex.tex',
                      'DEPLOYMENT.md', 'SECURITY.md', 'config/settings.py', 'workspace/migrations/0001_initial.py',
-                     'deploy/manage.py', 'deploy/release.py'):
+                     'deploy/manage.py', 'deploy/release.py', 'deploy/runtime-lock.json', 'deploy/python-lock.txt'):
             path = self.app / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_text('fixture\n')
         self.frontend = self.root / 'frontend'; self.frontend.mkdir()
         (self.frontend / 'index.html').write_text('<html>fixture</html>')

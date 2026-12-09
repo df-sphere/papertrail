@@ -30,9 +30,9 @@ JOURNAL = APP / '.runtime/launcher/installing.json'
 SYSTEM_MANAGER = Path('/opt/papertrail/current/deploy/manage.py')
 
 
-def execute(args, *, env=None, capture=False, input=None):
+def execute(args, *, env=None, capture=False, input=None, pass_fds=()):
     result = subprocess.run([str(a) for a in args], env=env, cwd=APP,
-                            text=True, input=input, stdout=subprocess.PIPE if capture else None)
+                            text=True, input=input, stdout=subprocess.PIPE if capture else None, pass_fds=pass_fds)
     if result.returncode:
         raise DeploymentError(f'{Path(str(args[0])).name} failed (exit {result.returncode}). Correct the error above and retry.')
     return result.stdout.strip() if capture else None
@@ -54,7 +54,7 @@ def read_state():
     state = json.loads(STATE.read_text())
     if state.get('format') != 1 or state.get('mode') not in ('local', 'https'):
         raise DeploymentError('Unsupported installation record. Use a compatible installer.')
-    if state['mode'] == 'local' and state.get('config') != str(LOCAL_CONFIG):
+    if state.get('layout') != 2 and state['mode'] == 'local' and state.get('config') != str(LOCAL_CONFIG):
         raise DeploymentError('This installation was moved. Restore its original path; runtime paths and virtual environments are not relocatable.')
     return state
 
@@ -353,10 +353,113 @@ def install_https(args, state):
         print('Public HTTPS also needs the generated route installed in your existing proxy; see /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx.')
 
 
+def build_private(layout, identity):
+    from deploy import private_runtime
+    path = layout.temp / ('build-' + identity[:24])
+    output = layout.cache / ('release-' + identity + '.tar.gz')
+    if output.exists():
+        inspect_bundle(output)
+        return output
+    if path.exists(): layout.remove_partial(path)
+    layout.artifact(path)
+    path.mkdir(mode=0o700)
+    for name, source in source_files().items():
+        destination = path / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    spec = private_runtime.pins()['node']
+    node = private_runtime.tool(layout, 'node', spec, spec['directory'] + '/bin/node')
+    env = dict(layout.environment(), PATH=str(node.parent) + os.pathsep + os.environ.get('PATH', ''))
+    execute([node.parent/'npm', '--prefix', path/'frontend', 'ci'], env=env, pass_fds=layout.lock_fds)
+    execute([node.parent/'npm', '--prefix', path/'frontend', 'run', 'build'], env=env, pass_fds=layout.lock_fds)
+    temporary = output.with_suffix('.partial')
+    temporary.unlink(missing_ok=True)
+    build_bundle(path, path/'frontend/dist', temporary)
+    inspect_bundle(temporary)
+    if source_identity()[0] != identity:
+        raise DeploymentError('Source changed during installation. Restore its original revision before retrying.')
+    temporary.replace(output)
+    layout.remove_partial(path)
+    return output
+
+
+def install_private(args, state):
+    from deploy.storage import Layout, read_json
+    from deploy.portable import install as private_install
+    if args.repair:
+        raise DeploymentError('--repair applies to legacy local layouts. Private layouts automatically rebuild interrupted artifacts; completed releases require trusted recovery.')
+    pending = read_json(STATE.with_name('destination.json')) or {}
+    destination = args.install_dir or (state or pending).get('install_dir')
+    layout = Layout(destination)
+    if state and state.get('layout') != 2:
+        raise DeploymentError('This checkout belongs to a legacy installation. Keep its existing upgrade path or use a separate clone for a new private installation; data is not migrated automatically.')
+    if state and Path(state['install_dir']) != layout.root:
+        raise DeploymentError('The saved installation directory is preserved. Moving an installed database/runtime requires an explicit migration.')
+    if (layout.control/'port-change.json').exists():
+        raise DeploymentError('A port change is interrupted. Resume ./run.sh --set-port with its original target before installation.')
+    layout.check()
+    identity, migrations = source_identity()
+    with layout.lock():
+        installed = read_json(layout.installation)
+        if installed:
+            check_upgrade(dict(installed, mode='local'), json.loads((APP/'release.json').read_text()), identity, migrations)
+        record = private_install(layout, args, identity, lambda: build_private(layout, identity))
+        atomic_json(STATE, record)
+        STATE.with_name('destination.json').unlink(missing_ok=True)
+    print('Next: ./run.sh (optional email setup can be skipped).')
+
+
+def run_private(args, pointer):
+    from deploy.storage import Layout, read_json
+    from deploy import portable
+    layout = Layout(pointer['install_dir']); layout.check()
+    with layout.lock():
+        state = read_json(layout.installation)
+        if not state: raise DeploymentError('Installation is incomplete. Rerun ./install.sh.')
+        atomic_json(STATE, state)
+        email_flags = args.configure_email or args.email_from or args.email_url or args.email_key_stdin
+        action = args.action or 'start'
+        if args.restore:
+            if email_flags or args.skip_email: raise DeploymentError('Run restore separately from email options.')
+            portable.restore(layout, args.restore)
+            atomic_json(STATE, read_json(layout.installation)); return
+        if layout.operation.exists() and action not in ('stop','status'):
+            raise DeploymentError('An interrupted installation/restore exists. Resume the original install or restore command.')
+        if args.set_port is not None:
+            if email_flags or args.skip_email: raise DeploymentError('Run --set-port separately from email options.')
+            portable.change_port(layout, state, args.set_port)
+            atomic_json(STATE, read_json(layout.installation)); return
+        if (args.skip_email and email_flags) or (action not in ('start','restart') and email_flags):
+            raise DeploymentError('Email configuration applies to start/restart and cannot be combined with --skip-email.')
+        if args.email_key_stdin and not args.email_from:
+            raise DeploymentError('--email-key-stdin requires --email-from.')
+        if action == 'status':
+            print(json.dumps({'installation':state,'running':portable.active(layout,state),
+                              'interrupted':read_json(layout.operation)},indent=2));return
+        if action == 'stop':portable.stop(layout,state,all_services=True);return
+        if action == 'check':portable.manage(layout,state,'check_installation','--latex');return
+        if action == 'backup':
+            was_running = portable.active(layout,state)
+            backup = portable.snapshot(layout,state)
+            if was_running:portable.start(layout,state)
+            print('Backup: '+str(backup));return
+        if (layout.control/'port-change.json').exists():
+            raise DeploymentError('Port change interrupted. Retry ./run.sh --set-port with the recorded target.')
+        changed = email_setup(args,state)
+        if action == 'restart' or changed:portable.stop(layout,state)
+        portable.start(layout,state)
+        url = 'https://'+state['domain']+'/' if state['mode']=='https' else f'http://127.0.0.1:{state["port"]}/'
+        print('Host: '+socket.getfqdn()+'\nOpen '+url+'\nInstallation: '+str(layout.root))
+        if state['mode']=='local':
+            print('On your own computer: ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:'+str(state['port'])+':127.0.0.1:'+str(state['port'])+' '+getpass.getuser()+'@'+socket.getfqdn())
+
+
 def install(args):
     if os.geteuid() == 0:
         raise DeploymentError('Run ./install.sh as your regular OS user; it requests sudo only for system provisioning.')
     state = read_state()
+    if args.install_dir or (state or {}).get('layout') == 2 or STATE.with_name('destination.json').exists():
+        return install_private(args, state)
     if STATE.with_name('port-change.json').exists():
         raise DeploymentError('A port change is incomplete. Retry ./run.sh --set-port with its original target before installing.')
     if state and state['mode'] == 'https':
@@ -387,6 +490,12 @@ def install(args):
 
 
 def backend_command(state, *args, **kwargs):
+    if state and state.get('layout') == 2:
+        from deploy.storage import Layout
+        from deploy.portable import manage
+        layout = Layout(state['install_dir']); layout.check(state['mode'])
+        command = {'email-status': ['configure_email', '--status'], 'configure-email': ['configure_email']}.get(args[0], [args[0]])
+        return manage(layout, state, *command, *args[1:], **kwargs)
     if state and state['mode'] == 'https':
         return administrator([SYSTEM_MANAGER.parents[1] / '.venv/bin/python', SYSTEM_MANAGER, *args], **kwargs)
     environment = local_environment() if state else dict(os.environ, PAPER_DEMO_LOGIN='0')
@@ -528,6 +637,12 @@ def email_setup(args, state):
 
 def run_site(args):
     state = read_state()
+    if not state and STATE.with_name('destination.json').exists():
+        raise DeploymentError('Installation is incomplete. Rerun ./install.sh using the same source revision.')
+    if state and state.get('layout') == 2:
+        return run_private(args, state)
+    if args.restore or args.action in ('backup','check'):
+        raise DeploymentError('These lifecycle options require a new private installation. Use the documented legacy backup/check/restore procedure for this installation.')
     if args.set_port is not None:
         return set_port(args, state)
     action = args.action or 'start'
@@ -585,6 +700,7 @@ def parser():
     commands = cli.add_subparsers(dest='command', required=True)
     setup = commands.add_parser('install')
     setup.add_argument('--mode', choices=('local', 'https'))
+    setup.add_argument('--install-dir', metavar='PATH', help='Dedicated absolute installation directory for software, private dependencies, data, caches and backups.')
     setup.add_argument('--domain')
     setup.add_argument('--port', type=port_number, help='Local application port; prompts on first interactive setup (local default 8766, HTTPS default 8765).')
     setup.add_argument('--proxy', choices=('managed', 'external'))
@@ -596,6 +712,9 @@ def parser():
     for name in ('start', 'stop', 'restart', 'status'):
         actions.add_argument('--' + name, '-' + name, dest='action', action='store_const', const=name)
     actions.add_argument('--set-port', type=port_number, metavar='PORT', help='Change the installed application port and restart it if running.')
+    actions.add_argument('--backup', dest='action', action='store_const', const='backup', help='Stop, make a complete private-layout backup, and restart if previously running.')
+    actions.add_argument('--restore', metavar='BACKUP', help='Restore matching code and data from a private-layout backup.')
+    actions.add_argument('--check', dest='action', action='store_const', const='check', help='Validate the installed application and LaTeX compiler.')
     run.add_argument('--configure-email', action='store_true')
     run.add_argument('--skip-email', action='store_true')
     run.add_argument('--email-from')

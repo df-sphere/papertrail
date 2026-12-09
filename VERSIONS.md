@@ -1,5 +1,13 @@
 # Application versions
 
+0.31.0 — 2026-12-09, private installation/recovery implemented and packaged; not deployed.
+Selectable destination, pinned private runtimes, safe interrupted retries, backups,
+restore, version/migration guards and explicitly approved narrow service traversal.
+110 affected tests pass; broader and real installer/PG recovery evidence retained.
+Final158-file release_id b61fbfb769e01136bc7d9e23ffbedf50285ac776065bec7ee3dfede0cc33e2e2.
+Compatible with0.28/.29/.30 manifests; no schema change. Actual public destination
+systemd/NFS/SELinux/TLS remains untested. Source checkpoint requested; no push.
+
 0.30.0 — 2026-12-08, RHEL9/ports implemented and packaged; not deployed.
 Native HTTPS accepts RHEL9 with system Python3.11+, fresh AppStream PostgreSQL16
 and official Caddy COPR; existing supported PostgreSQL/data and SELinux preserved.

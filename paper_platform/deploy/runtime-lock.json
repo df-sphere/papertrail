@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "platform": "linux-x86_64",
+  "python": {
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.13.18%2B20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+    "sha256": "6b9a3ca15bd1a14613d89ad374d7bd2e020e7a5ac7df2ad0159fd10d8605a182"
+  },
+  "micromamba": {
+    "url": "https://github.com/mamba-org/micromamba-releases/releases/download/2.10.0-0/micromamba-linux-64",
+    "sha256": "701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd"
+  },
+  "caddy": {
+    "version": "2.11.9",
+    "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz",
+    "sha256": "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
+  },
+  "postgresql": {
+    "version": "16.16",
+    "packages": [
+      {
+        "name": "libzlib",
+        "version": "1.3.2",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libzlib-1.3.2-hc0fcb76_4.conda",
+        "sha256": "0b0ff174da9faea7d76cbb844cc6bc566a1bb2ab7a03d1d4d2959ea984d247c3"
+      },
+      {
+        "name": "libgomp",
+        "version": "16.2.0",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libgomp-16.2.0-he0feb66_7.conda",
+        "sha256": "92a0bb350c7be6a4eedcb4e111c60aefd176018e6b1c009a6e025dbe9bbcd758"
+      },
+      {
+        "name": "_openmp_mutex",
+        "version": "4.5",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/_openmp_mutex-4.5-20_gnu.conda",
+        "sha256": "1dd3fffd892081df9726d7eb7e0dea6198962ba775bd88842135a4ddb4deb3c9"
+      },
+      {
+        "name": "libgcc",
+        "version": "16.2.0",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libgcc-16.2.0-ha9f2e26_7.conda",
+        "sha256": "e031634c3a928f9594eba868bc46ef5230d6571a364a0c63215b06c4563bfcea"
+      },
+      {
+        "name": "libiconv",
+        "version": "1.18",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libiconv-1.18-h0cb94f2_3.conda",
+        "sha256": "f943117edb9cd4d9c61cc972eee5a34291dc55ea7a6e9e38da104995841cbcb6"
+      },
+      {
+        "name": "liblzma",
+        "version": "5.8.5",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/liblzma-5.8.5-h7cc23a3_0.conda",
+        "sha256": "1c8eed71afb44eb91bb021853327bf9ae32d42087cb099a2af129000b1cebabb"
+      },
+      {
+        "name": "ncurses",
+        "version": "6.6",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/ncurses-6.6-hdb14827_1.conda",
+        "sha256": "5d46557214ed184381dafe835b7c94a474a1c3b307a08a250b1ea4779b44ffb3"
+      },
+      {
+        "name": "keyutils",
+        "version": "1.6.3",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/keyutils-1.6.3-h7cc23a3_1.conda",
+        "sha256": "dd053c96dcb0dcfd59422aefea9d2fe937a190167f34fba7893ec1e10a7e8963"
+      },
+      {
+        "name": "tzcode",
+        "version": "2026f",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/tzcode-2026f-hebe6cf0_1.conda",
+        "sha256": "d781f43089eedbc35f08763512ab1e1547b87f5f538b2c3dcd34e6c25dea8c12"
+      },
+      {
+        "name": "libstdcxx",
+        "version": "16.2.0",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libstdcxx-16.2.0-h934c35e_7.conda",
+        "sha256": "fa7018298629fc429971fffd6ecba3d27a7b02e4e890d6a93ea01ffebe8cb745"
+      },
+      {
+        "name": "readline",
+        "version": "8.3",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda",
+        "sha256": "01b3fe073a66e321970d09e04b388708f8cbdca5cdfbfcb7c9eeb470ad10383d"
+      },
+      {
+        "name": "libedit",
+        "version": "3.1.20260512",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libedit-3.1.20260512-pl5321h373387f_0.conda",
+        "sha256": "45301f14f4eb66da57cfaf2d265f3eeee73f8b07e99614ee3afc5b26eea91126"
+      },
+      {
+        "name": "icu",
+        "version": "79.1",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/icu-79.1-py314hb486520_0.conda",
+        "sha256": "9a339bedff62e63bb949383edc656956abef1f23663c879f7fcb66a004a18ef9"
+      },
+      {
+        "name": "libxml2-16",
+        "version": "2.15.4",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda",
+        "sha256": "3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3"
+      },
+      {
+        "name": "libxml2",
+        "version": "2.15.4",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda",
+        "sha256": "e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4"
+      },
+      {
+        "name": "tzdata",
+        "version": "2026e",
+        "url": "https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda",
+        "sha256": "2b7ca858879f183ce2dcc65b300f48a0133d5430550f35b23d80d405a0788dbf"
+      },
+      {
+        "name": "ca-certificates",
+        "version": "2026.11.20",
+        "url": "https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-hbd8a1cb_0.conda",
+        "sha256": "8c104262bf331b14478e36c6cedd63b558d4b7ff96f218742a91878353edeed1"
+      },
+      {
+        "name": "openssl",
+        "version": "3.6.5",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/openssl-3.6.5-h781a0a9_0.conda",
+        "sha256": "9c1533f1cf784f0e250919c0c9762d0b0e6bc727a79290ffb7cea1ceca1d038c"
+      },
+      {
+        "name": "krb5",
+        "version": "1.22.3",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/krb5-1.22.3-hcdfc7bb_1.conda",
+        "sha256": "371de7877c5bd7298e7aa4c541b8d401166e142de7c21baef8b631e1c53647b5"
+      },
+      {
+        "name": "libpq",
+        "version": "16.16",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/libpq-16.16-hb2dfd55_0.conda",
+        "sha256": "b7a7832b462f904e019ee62212dad5dc5b57833a58f26b416345b89054aa56f6"
+      },
+      {
+        "name": "postgresql",
+        "version": "16.16",
+        "url": "https://conda.anaconda.org/conda-forge/linux-64/postgresql-16.16-h67b7a7f_0.conda",
+        "sha256": "b7a08094e64111fcb8eb397a8762e077b879df6d0982a7a2d993fce12b00bb22"
+      }
+    ]
+  },
+  "node": {
+    "url": "https://nodejs.org/dist/v22.23.5/node-v22.23.5-linux-x64.tar.xz",
+    "sha256": "cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8",
+    "directory": "node-v22.23.5-linux-x64"
+  }
+}

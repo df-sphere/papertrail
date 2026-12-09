@@ -9,10 +9,32 @@ After cloning on a supported Linux machine:
 ./run.sh
 ```
 
-Installation offers **local/SSH** or **public HTTPS**, asks for the application port, installs dependencies,
+Installation asks for a **destination directory**, offers **local/SSH** or **public HTTPS**, asks for the application port, installs private dependencies,
 builds the website and prepares the database and LaTeX compiler. Choose the
 website `root` password at the hidden prompt. No default login or demonstration
 data is created. Existing installations keep their accounts and papers.
+
+To use a large disk or suitable NFS mount instead of the root filesystem:
+
+```bash
+./install.sh --install-dir /mnt/storage/papertrail --mode https --domain papertrail.stochastic-rnd.com --port 8770
+./run.sh
+```
+
+New installations keep application releases, private Python/Node/PostgreSQL/Caddy,
+papers, database, caches, temporary work, logs and backups in that directory.
+Existing OS tools must already be available; missing tools are reported without
+installing system packages. Only small systemd registrations, transient sockets
+and launcher records remain outside the destination. NFS requires a hard mount
+and PostgreSQL/HTTPS; local SQLite mode needs local storage.
+
+If interrupted, rerun `./install.sh` from the **same source revision**. Saved
+settings and verified downloads are reused; only registered incomplete artifacts
+are rebuilt. Existing data/passwords are preserved. Do not delete control records.
+Use `./run.sh --backup` for a complete stopped snapshot and `./run.sh --restore
+/absolute/backup/path` for matching code/data recovery. Earlier releases and tools
+must be retained. Completed older installations keep their legacy layout; using
+`--install-dir` does not automatically migrate their data.
 
 Startup offers optional Resend configuration when email is not configured.
 Press Enter to skip and continue. Users configure their receiving addresses and
@@ -44,7 +66,7 @@ port. If 443 is busy, the existing server can route this hostname to Papertrail:
 ./run.sh
 ```
 
-Apply `/etc/papertrail/proxy-snippet.caddy` or `proxy-snippet.nginx` to the existing
+Apply `<install-dir>/config/proxy-snippet.caddy` or `proxy-snippet.nginx` to the existing
 HTTPS server and reload it. Changing the application port later updates a managed
 proxy automatically; for an external proxy, apply the regenerated snippet. Update
 SSH tunnels/direct local URLs too. See [ports and existing proxies](paper_platform/DEPLOYMENT.md#ports-and-existing-web-servers).
@@ -101,13 +123,19 @@ keys, credentials, native sessions, databases or research data in source/release
    `mcp_server.VERSION`, the final OpenAPI schema version, frontend `package.json`
    and its root lockfile versions, health expectations and release documentation.
    A patch fixes behavior compatibly; a minor version adds compatible features.
-3. Declare the **tested** upgrade interval in `release.json`. 0.30.0 accepts
-   website upgrades from 0.28.x and 0.29.x; older sites must first install a supported
+3. Declare the **tested** upgrade interval in `release.json`. 0.31.0 accepts
+   website upgrades from 0.28.x through 0.30.x; older sites must first install a supported
    intermediate release. Never edit/delete applied database migrations. Add a
    migration, check forward compatibility with retained data, and restore matching
    code/data together if rollback is necessary. A database downgrade is not a
    supported recovery shortcut.
-4. Keep Python/npm dependency lockfiles committed. Update client Python/provider
+4. Keep Python/npm dependency lockfiles committed. Private website runtime pins
+   live in `deploy/runtime-lock.json`; verify checksums from their official releases
+   and the explicit conda-forge package metadata. When Python requirements change,
+   regenerate `deploy/python-lock.txt` from the Linux x86_64 / CPython3.13 wheels
+   and test installation with `--require-hashes`. Test cold PostgreSQL backups
+   with the selected major version before changing its runtime lock.
+   Update client Python/provider
    pins in `client-runtime-lock.json` from official release metadata and regenerate
    matching `client-python-lock.tsv`; verify SHA-256 checksums. Update the static
    help from `client_launch.parser().format_help()`. Test provider protocol peers,

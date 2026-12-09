@@ -1,5 +1,29 @@
 # Paper platform plan
 
+## 2026-12-09 — Selectable destination and interrupted-install recovery — 0.31.0 implemented/packaged
+
+Purpose: keep software/data/cache/backup payloads on chosen large storage and
+resume interrupted setup without clearing existing data. User approved scope and
+explicitly approved limited0711 service traversal permissions.
+
+- [x] --install-dir flag/prompt and persistent paths/settings; private pinned runtimes.
+- [x] Serialized setup, owner/host/mount checks, verified downloads, partial-only cleanup.
+- [x] Atomic PG initialization, consistent backup/restore and activation/retry journals.
+- [x] Root password, startup/email/ports; real install, retry, upgrade/rollback tests.
+- [x] Nonrecursive approved HTTPS traversal; data/keys/passwords/backups stay private.
+- [x] Safe service registration/stdin, private execution after UID change, access checks.
+- [x] Tests, full help/docs and final immutable0.31 package; prior manifests compatible.
+- [x] Requested source checkpoint: Add resumable private-directory installation.
+
+Final validation:110 affected regression tests, frontend/typecheck, syntax/schema and
+systemd unit verification. Prior broader runtime/MCP/security tests and real copied
+install/upgrade/port/cold restore plus PG interrupted restore passed. No new migration.
+158-file package and hashes:paper_platform/test-results/private-install-031/final-package.json.
+Source checkpoint requested; no deployment/push. Actual target systemd/NFS/SELinux/publicTLS verification
+remains deployment-time work; external ancestor permissions are never changed.
+Old amrnd package cleanup requires its DNF inventory; no shared RPM/user/database
+removals inferred. Completed legacy layouts are not automatically migrated.
+
 ## 2026-12-08 — Native RHEL 9 HTTPS installation and configurable ports — 0.30.0 implemented/packaged
 
 Purpose: run the public HTTPS installer on the user's RHEL9.6 destination.

@@ -2,92 +2,101 @@ Papertrail installation
 
 Usage: ./install.sh [OPTIONS]
 
-After cloning, run these two commands from the repository:
-  ./install.sh
-  ./run.sh
-
-Without options, setup asks for local/SSH or public HTTPS installation and port.
-It installs dependencies, builds the website, prepares the database and isolated
-LaTeX compiler, then prompts privately for the WEBSITE root password twice.
-There is no default password, demo account or sample paper. Choose at least
-12 characters; common, numeric-only and username-similar passwords are rejected.
-The password is hashed in the database, never stored in this checkout's config.
-Existing root passwords, collaborators, papers and preferences are preserved.
+After cloning: ./install.sh, then ./run.sh.
+First setup asks for an installation directory, local/HTTPS mode, application
+port and the WEBSITE root password (hidden, confirmed twice). No default/demo
+password. Use at least 12 characters, avoiding common or username-like passwords.
 
 Options:
-  --mode local             Bind to 127.0.0.1; access locally or through SSH.
-  --mode https             Public HTTPS with PostgreSQL and a reverse proxy.
-  --domain HOSTNAME        HTTPS hostname; prompted if omitted on first install.
-  --port NUMBER            Application port, 1024–65535; prompted on first setup.
-                           Default: local 8766, HTTPS 8765. Retained on reinstall.
-  --proxy managed          Dedicated Caddy owns public ports 80/443 (default).
-  --proxy external         Existing HTTPS server routes to the application port.
-                           HTTPS asks which proxy to use when omitted.
-  --no-system-packages     Do not install packages via apt/dnf. Missing tools fail.
-                           HTTPS still uses sudo for database/service provisioning.
-  --root-password-stdin    Local-only automation: read one password line from a
-                           private pipe. Never pass a password as an argument.
-  --repair                 Local-only: rebuild dependencies/compiler for the same
-                           installed source version, preserving accounts/data.
-  -h, --help               Show this complete help without installing anything.
+  --install-dir PATH       Dedicated absolute directory, prompted on first setup.
+                           Default: paper_platform/.runtime/installation.
+                           Software, private dependencies, papers, database,
+                           caches, temporary files, logs and backups live here.
+                           Remembered on retry, update and ./run.sh.
+  --mode local             Loopback access locally or through an SSH tunnel;
+                           SQLite database, tmux background service.
+  --mode https             Public HTTPS with private PostgreSQL and systemd.
+  --domain HOSTNAME        Public hostname; prompted if omitted in HTTPS mode.
+  --port NUMBER            Local application port, 1024–65535; prompted initially.
+                           Default: local 8766, HTTPS 8765. Public HTTPS uses 443.
+  --proxy managed          Private Caddy manages public ports 80/443 (default).
+  --proxy external         An existing HTTPS proxy routes to the application port.
+                           HTTPS prompts for proxy ownership if omitted.
+  --no-system-packages     Missing OS tools fail without apt/dnf installations.
+                           New private layouts always follow this policy.
+  --root-password-stdin    Read one root-password line from a private pipe.
+                           Never supply secrets as command-line arguments.
+                           Legacy HTTPS installations require a terminal instead.
+  --repair                 Legacy local dependency repair. New layouts verify
+                           complete artifacts and rebuild incomplete ones on retry;
+                           modified completed artifacts need explicit recovery.
+  -h, --help               Complete help; no downloads, prompts or changes.
 
 Examples:
-  ./install.sh --mode local
-  ./install.sh --mode local --port 8770
-  ./install.sh --mode https --domain papers.example.org
-  ./install.sh --mode https --domain papers.example.org --port 8770 --proxy external
-  ./install.sh --mode local --no-system-packages
+  ./install.sh --mode local --install-dir /large-disk/papertrail
+  ./install.sh --mode https --domain papers.example.org --install-dir /mnt/nfs/papertrail
+  ./install.sh --mode https --domain papers.example.org --install-dir /mnt/nfs/papertrail --port 8770 --proxy external
+  ./install.sh                         # resume saved destination/settings
+  ./run.sh --set-port 8771             # change port after installation
 
-Requirements and downloads:
-  Linux x86_64, Python 3.11–3.13, network access for locked Python/npm packages,
-  a verified compiler download and its LaTeX package cache. Node 22.12+ is needed
-  to build; a private Node 22 is downloaded from nodejs.org if necessary and its
-  published SHA-256 checksum is verified. Existing system Node is unchanged.
-  Ubuntu 24.04 / Debian 12 / Debian 13 support automatic system dependencies via
-  apt and sudo. RHEL 9 uses dnf, Python 3.11+, PostgreSQL 16 on a fresh database,
-  and official Caddy COPR packages for a managed proxy. Existing PostgreSQL 15–19
-  is retained; no database stream is automatically switched. On other Linux/HPC
-  systems, prerequisites must be available:
-  Python with venv/pip, git, OpenSSH client, curl, tar, sha256sum, tmux,
-  /usr/bin/bwrap and /usr/bin/prlimit. Required user namespaces must be permitted.
-  An unsupported/missing prerequisite is reported; the sandbox is never disabled.
-  Use a regular OS user. Setup invokes sudo only for system changes when needed.
+Requirements for NEW installations:
+  Linux x86_64, glibc 2.34+ (including RHEL 9, Ubuntu 24.04, Debian 12/13).
+  Existing Python 3.9–3.13 bootstraps private Python 3.13. Private Node, Caddy,
+  PostgreSQL and Python wheels have pinned SHA-256 checksums; npm uses its lock.
+  Downloads/builds/caches stay in the selected directory. No existing Conda
+  environment is activated or changed; no system runtime RPMs are installed.
+  Existing OS tools: git, OpenSSH client, curl, tar, sha256sum, findmnt,
+  /usr/bin/bwrap, /usr/bin/prlimit; tmux for local mode; sudo/systemd for HTTPS (ss for managed public ports).
+  Trusted OS CA certificates and permitted user namespaces are required.
+  Missing prerequisites are reported for your administrator. The LaTeX sandbox,
+  SELinux and firewall are never disabled automatically.
+  Run as your regular OS account, not root. HTTPS uses sudo only to register and
+  control systemd services. Private files remain owned by your account.
+  Remaining local files: small systemd definitions in /etc/systemd/system,
+  transient database sockets in /run, OS service journal entries, and small source
+  launcher records in paper_platform/.runtime/launcher. Root usage is not zero.
+  Allow several GB for tools/builds, plus papers and full upgrade backups.
 
-HTTPS mode:
-  Ubuntu 24.04, Debian 12/13 or RHEL 9 with systemd, administrator access, a public DNS
-  hostname pointing here, and inbound ports 80/443. DNS/firewall setup is external.
-  DNS A records select an IP, not a port. --port selects the loopback application
-  listener, not public HTTPS. If 443 is busy, select --proxy external and apply
-  /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx to the existing proxy.
-  Existing websites are not stopped or overwritten; proxy ownership is retained
-  on upgrades. SELinux/firewall policy is preserved; consult DEPLOYMENT.md.
-  Managed Caddy obtains/renews certificates. Installation checks the backend and
-  starts the service; ./run.sh offers email setup and ensures it is running.
-  Production data lives in PostgreSQL and /var/lib/papertrail; configuration is
-  private under /etc/papertrail; releases are under /opt/papertrail.
+Storage and NFS:
+  Use an empty dedicated directory owned by your OS account, not writable by
+  other users/groups. It must preserve permissions, locks, atomic rename and
+  fsync; allow executing binaries. NFS requires a hard mount and HTTPS/PostgreSQL.
+  Your storage administrator must provide durable server-side fsync/export behavior.
+  Local SQLite mode requires a local filesystem. Owner, host and mount are checked
+  on every operation; a missing/changed mount blocks startup without creating data.
+  Systemd must be able to traverse service paths. Root-squashed NFS can require
+  administrator configuration for parent directories. HTTPS grants traverse-only
+  0711 to the install root, tools, config, logs, tmp and the selected compiler
+  directory. Files/credentials and data/control/backup directories remain private.
+  This is nonrecursive and never changes paths outside the installation root.
+  Paths/environments are not relocatable by moving the directory. Keep its mount
+  available across reboots; systemd units require that mount.
 
-Repeating / updating:
-  Change the port later: ./run.sh --set-port 8770. Data/passwords are preserved;
-  a running site restarts. Managed Caddy updates automatically; external proxies
-  and SSH tunnels must be updated to point to the new port. Public URL is unchanged.
-  Repeat ./install.sh with the same version to verify it without resetting root.
-  Stop the site before replacing local source: ./run.sh --stop. After obtaining
-  compatible new source, run ./install.sh then ./run.sh. No git pull is automatic.
-  Versions, migration checksums and supported upgrade ranges are checked.
-  Changing installed source without increasing its version is refused.
-  Backups precede migrations. Failed installation blocks startup; retry the exact
-  source/package. Never delete installation journals to bypass recovery checks.
-  A local backup includes runtime/config and, for managed local installs, the
-  previous release package and source archive. Legacy local adoption has a
-  data-only first backup. --repair rebuilds a restored local checkout's tools.
-  Switching local/HTTPS does NOT convert a database; use a separate clone and an
-  explicitly planned data transfer. See paper_platform/DEPLOYMENT.md for recovery.
+HTTPS and ports:
+  DNS A records choose an IP, not a port. Managed Caddy needs inbound 80/443 and
+  obtains/renews certificates. If 443 belongs to another website, select --proxy
+  external and apply <install-dir>/config/proxy-snippet.caddy or proxy-snippet.nginx
+  to that server. Existing websites are not overwritten. --port sets the loopback
+  listener. Later ./run.sh --set-port NUMBER updates managed Caddy; external proxy
+  routes and SSH tunnels need updating too. Public HTTPS still uses 443.
 
-Local storage and help:
-  paper_platform/.runtime/preview/          Accounts, papers and private data
-  paper_platform/.runtime/launcher/         Private config, state, startup log
-  paper_platform/.runtime/backups/          Private pre-install snapshots
-  paper_platform/.runtime/latex/            Compiler and cached packages
-  paper_platform/.venv/                     Isolated Python dependencies
-  ./run.sh --help                           Startup, SSH access and email options
-  Exit codes: 0 success/help; 1 setup error; 2 invalid options; 130 cancelled.
+Interruption, updates and recovery:
+  Rerun the SAME source revision and command, or ./install.sh with saved settings.
+  Verified downloads/completed tools are reused. Registered incomplete build,
+  dependency or database-initialization candidates are cleared and rebuilt safely.
+  Existing databases, papers, passwords and settings are not reset. Never delete
+  control records/journals to force a retry. Interrupted migrations retain the
+  original backup. Interrupted activation blocks normal startup until resumed.
+  Successful releases are immutable: changed source requires a new version;
+  downgrades, unsupported upgrade jumps and modified old migrations are refused.
+  ./run.sh --backup creates a stopped, checksummed private-layout snapshot.
+  ./run.sh --restore /absolute/path/to/backup restores matching code and data.
+  Earlier releases/tools remain available for recovery; keep them with backups.
+  Existing 0.30 and older completed installations keep their legacy storage and
+  lifecycle, including native apt/dnf prerequisites. No automatic data migration.
+  Leftover packages/accounts from a deleted legacy attempt are not removed blindly.
+  Use a separate clone for a fresh private install if the old checkout still has a
+  legacy installation record. Inspect old services/ports before removing anything.
+
+More: ./run.sh --help and paper_platform/DEPLOYMENT.md.
+Exit codes: 0 success/help; 1 setup error; 2 invalid options; 130 cancelled.

@@ -11,7 +11,7 @@ From the cloned repository:
   ./install.sh
   ./run.sh
 
-Installation asks for the setup mode, application port and website root password. Startup prints
+Installation asks for the destination directory, setup mode, application port and website root password. Startup prints
 the website URL and, for local/SSH mode, the SSH tunnel command. Run that printed
 tunnel command on your local computer to access the remote website.
 
@@ -29,16 +29,30 @@ An existing external proxy must use the regenerated proxy snippet and be reloade
 
 Public HTTPS on RHEL 9.6 / Ubuntu 24.04 / Debian 12 or 13:
 
-  ./install.sh --mode https --domain papertrail.stochastic-rnd.com --port 8770
+  ./install.sh --install-dir /mnt/storage/papertrail --mode https --domain papertrail.stochastic-rnd.com --port 8770
   ./run.sh
 
 If another web server already owns public 443, choose existing proxy at the prompt
-or supply --proxy external. Apply /etc/papertrail/proxy-snippet.caddy or
+or supply --proxy external. Apply /mnt/storage/papertrail/config/proxy-snippet.caddy or
 proxy-snippet.nginx in that server's configuration and reload it. Its certificate
 must cover papertrail.stochastic-rnd.com. DNS A records select an IP, not a port.
 The public URL stays https://papertrail.stochastic-rnd.com even when the local
 application port is changed. Never point external traffic directly at the HTTP
 application listener; it is bound only to 127.0.0.1.
+
+Destination /mnt/storage/papertrail is an example: replace it with your chosen
+large disk/NFS directory. It contains private runtimes, data, caches and backups.
+NFS must use a hard mount and HTTPS/PostgreSQL; local SQLite mode needs local disk.
+The destination is remembered. If interrupted, rerun ./install.sh from the SAME
+source revision: incomplete installer work is rebuilt and existing data retained.
+Do not delete its control records to force a retry. OS packages from a previous
+legacy attempt are not removed automatically; inspect those separately.
+
+New-layout backup and matching code/data restore:
+
+  ./run.sh --backup
+  ./run.sh --restore /mnt/storage/papertrail/backups/BACKUP_NAME
+  ./run.sh
 
 Full help:
 

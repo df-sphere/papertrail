@@ -1,3 +1,164 @@
+2026-12-09 — Requested source checkpoint — 0.31.0
+User requested commit of the completed private-directory installation and safe
+interrupted-install recovery. Read repository instructions/history and reviewed
+scope/whitespace; current bundled source matches the validated158-file0.31 package.
+Commit title: Add resumable private-directory installation.
+Include installer/runtime code, tests, version metadata, docs and required work logs.
+Exclude user AGENTS.md, unrelated pending_paper.txt/run-meeting.sh, credential scripts
+and generated/runtime files. Existing110 focused tests, prior integration/security
+results and package compatibility checks retained; no implementation changes or
+redundant test run for this checkpoint. Baseline6ca04a6 on master. No push/deployment.
+Actual destination NFS/systemd/SELinux/publicTLS verification remains as documented.
+
+2026-12-09 — Approved destination permissions and completed private installer — 0.31.0 implemented/packaged
+User explicitly approved traverse-only0711 on selected installation directories,
+then asked to confirm all installation payloads stay under the chosen path. Explained
+small /etc/systemd unit, /run socket and OS journal exceptions; no automatic system
+runtime package installs for new private layouts. An omitted path prompts with a
+default inside the cloned repository, which can itself reside on the root filesystem.
+Applied nonrecursive0711 only during HTTPS setup to install root/tools/config/logs/
+tmp/selected tools/latex-* directory. Validate every target before chmod; reject
+outside paths and symlinks. Local layouts remain0700; private files0600 and data,
+database, control and backup directories0700 are preserved. Ancestors never changed.
+Resolved prior automatic-review permission block using the user's explicit approval.
+Systemd v252 official source confirms executable resolution precedes UID change;
+units now execute OS /usr/bin/env, then private Python/code as the installation user,
+without opening private Python ancestors as root. Static unit text still uses stdin;
+read-only stat reports inaccessible external ancestors without changing them.
+Validation:110 focused storage/installer/deployment/port checks pass, including exact
+permission boundaries, idempotency, symlink/outside rejection and HTTPS registration
+ordering. Systemd syntax passes including paths with spaces; Python/shell/whitespace
+checks pass. Final frontend/typecheck build passes with its existing chunk-size
+advisory. Previous real copied install, retry, port/backup/restore, synthetic patch
+upgrade/rollback, PG migration/interrupted restore and account retention evidence
+remain valid; no database schema or application behavior changed in this step.
+Final158-file package /home/hice1/dfranco32/amrnd/rnd/paper_rnd/paper_platform/.runtime/releases/papertrail-0.31.0.tar.gz
+release_id b61fbfb769e01136bc7d9e23ffbedf50285ac776065bec7ee3dfede0cc33e2e2
+archive SHA256 93b874bf5d98a5013d5aaaf8325ac2af48eb05ef6a8ef3ba9972b5c045a57de6
+Verified compatible with retained0.28.0/0.29.0/0.30.0 manifests and migration checksums.
+Completed implementation and docs/help. No commit/push, host package/service change,
+real website restart or destination deployment. Actual amrnd systemd/NFS/SELinux/TLS
+still requires deployment-time verification; don't claim it was tested here.
+Evidence:paper_platform/test-results/private-install-031. All temporary test services
+remain stopped. No approval remains pending for this task.
+Source inspected: https://github.com/systemd/systemd/blob/v252/src/core/execute.c
+
+2026-12-09 — Resumed private installer; validated recovery, NFS permission decision remains — 0.31.0 candidate
+User resumed the approved --install-dir/interruption task. Re-read instructions,
+history and references. Fixed local stop by verifying recorded PID/UID/host/command
+and signaling the service wrapper rather than tmux's active pane. Added serialized
+bootstrap/reservation, symlink-safe locks inherited by dependency children, initial
+mount persistence, PG cluster ownership marker/data checksums, same-version refusal
+before mutation, and a reboot-safe application activation guard during migration/
+restore. Static unit registration now passes text via stdin so privileged install
+need not read operator-private NFS files. Root traversal probe fails safely without
+changing directory permissions or installing inaccessible units.
+Validation:168 installer/runtime/MCP/client checks passed; subsequently30 focused
+private tests passed including2 new NFS registration/probe cases. Real copied CLI
+passed interrupted port retry, start/stop, cold backup/restore, compilation and root
+hash retention. Synthetic0.31.1 exists ONLY in the disposable copy: upgrade and
+matching older code/data restore passed. Private PG integration migrated0025->0026,
+repeated setup and interrupted cold restore, preserving accounts/preferences/comments
+and paper file. Prior37 security/account checks passed with1 PG-only skip. Private
+frontend build, Python3.9 bootstrap syntax, schema/version and systemd unit syntax
+pass. Candidate manifest compatible with retained0.28/.29/.30. No final publication.
+Outstanding: root-squashed NFS systemd namespace setup can require directory
+traversal. Automatic approval review rejected changing selected installer directories
+0700->0711 as a persistent confidentiality weakening not specifically authorized.
+That permission patch DID NOT APPLY; directories remain private. Safer stdin unit
+registration and a read-only accessibility probe were completed. Need user approval
+for traverse-only directories, or a separately chosen storage/service arrangement.
+Do not claim generic root-squash deployment readiness. Real destination systemd,
+SELinux/NFS and public certificates remain untested. No host packages/services were
+changed, real website untouched, all temporary servers stopped. No commit/push.
+Evidence:paper_platform/test-results/private-install-031; /tmp/papertrail-031-cli
+(disposable installed/source fixture), /tmp/papertrail-031-private-test (tools and
+candidate archives), /tmp/papertrail-031-pg-restore.log. Pending approval is the next
+step; final immutable0.31 package should be built only after that decision.
+
+2026-12-09 — Paused at user's explicit request — 0.31.0 IN PROGRESS, NOT RELEASED
+User asked to stop for dinner. Saved implementation/test checkpoint; no further
+feature work after that request. Stopped only the verified temporary test server
+at /tmp/papertrail-031-cli/installation by its recorded PID after checking owner,
+host and /proc command; real website/system services unchanged. Private PG test
+cluster was already stopped. No commit/push or destination deployment.
+Implemented so far: --install-dir bootstrap/persistence, selected-directory private
+Python/Node/PostgreSQL/Caddy and hashed Python wheels, mount/owner/host guards,
+registered partial-artifact cleanup, staged database/release setup, lifecycle/backup/
+restore/port routing, help/docs,0.31 version/schema metadata. NOT YET COMPLETE.
+Validation:110 isolated installer/runtime tests passed before the latest three
+additional tests and bootstrap guards;37 backend tests passed with1 PostgreSQL-only
+skip. Real private PG initialization/SCRAM provisioning/retry preserved a test row.
+Real copied install.sh completed with hashed wheels, root bootstrap, migrations and
+isolated LaTeX. Repeat install preserved accounts; background start passed.
+Blocking finding: private stop/change-port uses tmux send-keys target =session,
+which is invalid for a pane. Change to a valid exact session/pane target and rerun
+real lifecycle. Backup/restore/port real flow therefore NOT yet validated; unit
+recovery cases pass. Temporary copied checkout has pending target18775 journal.
+Generated systemd units pass systemd-analyze verify after scalar path quote fix;
+actual privileged systemd/NFS root-squash/SELinux/public TLS still untested.
+Website built using private Node with caches/builds entirely under /tmp destination.
+Two test bundles exist only in /tmp; no final0.31 immutable release package yet.
+See AGENTS_NOTES.md for exact paths, outstanding issues and resume order. Do not
+use the current worktree for deployment until completion and validation.
+
+2026-12-08 — Private installation and interrupted retry implementation — 0.31.0 in progress
+User approved --install-dir and automatic recovery of incomplete installer artifacts.
+Working on master after6ca04a6. Added destination ownership/mount checks, private
+Python/Node/PostgreSQL/Caddy bootstrap, staged release preparation and lifecycle
+wiring; implementation/testing still in progress, not a completed release. Cleanup
+is limited to registered incomplete tool/build/release directories; database
+initialization is staged and existing data is never reset. Initial real Python3.13,
+PostgreSQL16 and Caddy tools installed in /tmp/papertrail-031-private-test. No host
+packages/services changed, no deployment or commit. Next: interrupted lifecycle,
+backup/restore tests, full help/docs, compatibility/version checks and packaging.
+
+2026-12-08 — Fresh database setup confirmed by user — 0.30.0 unchanged
+User confirms SQL was not used on amrnd before this installation. Treat the deleted
+PostgreSQL directory as part of the fresh Papertrail attempt, with no reported
+preexisting database workload to preserve. This does not establish which packages,
+service accounts/units or launcher records remain; those still require inspection.
+The --install-dir/private-dependency/storage proposal is awaiting explicit large-change
+approval per AGENTS.md. No implementation, package removal, service operation, test,
+deployment or commit performed. Updated recovery notes and plan with this clarification.
+
+2026-12-08 — User-reported deletion of interrupted installation — 0.30.0 unchanged
+User reports deleting /opt/papertrail, /var/cache/papertrail, /var/lib/papertrail,
+/var/lib/papertrail-proxy, /etc/papertrail, /var/lib/pgsql/data and
+/var/backups/papertrail on amrnd; says website was not run for the first time yet.
+Reviewed installation order: PostgreSQL initialization/start occur during prerequisite
+setup, and successful HTTPS installation also starts the application without run.sh.
+Thus no manual first run does not establish that there was no database/state. Need
+confirm no preexisting PostgreSQL databases: its data directory is shared cluster
+storage, not Papertrail-only. Deleted directories do not uninstall RPMs or remove
+system users/units/wrapper/source launcher state; current fresh-install guard may
+refuse retained papertrail users after the operation journal was deleted.
+Explain conditional fresh-install recovery, request read-only destination status and
+clarification before cleanup/reinitialization. No server access, deletion, service
+operation or installer change performed here. --install-dir proposal remains pending
+approval; continuing old install would still use root filesystem. Updated planning
+notes with the reported state; no tests/commit for this diagnostic response.
+
+2026-12-08 — Custom installation destination and cleanup audit — 0.30.0 unchanged
+User stopped installation on amrnd because root filesystem is small; requested
+selectable destination on NFS, clarified a generic flag/prompt rather than providing
+a fixed path. Also requests current Caddy location and other added packages for cleanup.
+Read/acknowledged instructions/history; masterHEAD6ca04a6 confirmed. Inspected fixed
+native /opt,/var,/etc paths, systemd templates, PostgreSQL provisioning, temporary/
+compiler caches and incomplete-install journals. Caddy is a DNF-managed /usr/bin/caddy
+binary; conditional prerequisite list is in deploy/platforms.py. The destination's
+actual transaction history is unavailable here; no claim which packages were newly
+installed. Recommend RPM file listing, DNF history and removal preview before deletion.
+Official PostgreSQL16 documentation permits NFS with hard mounts and appropriate
+server-side durability; Red Hat documents root-squash ownership restrictions. A custom
+directory alone does not relocate system RPM payloads. Proposed --install-dir plus
+private runtime/data/cache/backup layout, persisted lifecycle paths, mount/permission
+checks, compatible interrupted-install recovery and tests. Plan approval pending per
+AGENTS.md;0.31.0 is a proposed feature version only. Planning/history files updated;
+no implementation, package removal, host changes, deployment, tests or commit this turn.
+Sources: postgresql.org/docs/16/creating-cluster.html; Red Hat RHEL9 DNF and NFS guides;
+dnf.readthedocs.io/en/latest/command_ref.html. Preserve existing install journals/data.
+
 2026-12-08 — Requested source checkpoint — 0.30.0
 User requested commit of native RHEL9 installation, interactive application port
 selection, managed/existing HTTPS proxy support and safe post-install port changes.

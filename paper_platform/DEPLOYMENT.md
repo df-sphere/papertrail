@@ -1,59 +1,147 @@
 # Install and update Papertrail
 
-## Two-command installation from a clone (0.30.0)
+## Two-command installation from a clone (0.31.0)
 
 Run as your regular operating-system user:
 
 ```bash
-./install.sh
+./install.sh --install-dir /mnt/storage/papertrail
 ./run.sh
 ```
 
-The installer offers local/SSH (loopback HTTP, SQLite, tmux) or managed public
-HTTPS (PostgreSQL, systemd, managed Caddy or an existing proxy). It asks for a
-local application port, installs locked dependencies, builds the
-frontend, configures the compiler/cache, migrates the database and privately asks
-for a website `root` password. It does not run the developer demo-seeding commands.
-Use `--mode local` or `--mode https --domain papers.example.org` to choose explicitly.
-Public HTTPS prerequisites are the same as those below: supported Linux, administrator
-access, a working public DNS name, available ports and permitted user namespaces.
-System prerequisites are installed via apt on Ubuntu/Debian and dnf on RHEL 9;
-other Linux systems must provide the listed prerequisites. A compatible private Node is downloaded if
-needed. Existing websites, DNS and firewall rules are not changed.
+The directory is optional on the command line: interactive setup asks for it.
+The default is `paper_platform/.runtime/installation`. A dedicated directory on
+a large disk or supported NFS mount holds **all private application runtimes and
+persistent state**. Setup asks for local/SSH or HTTPS, loopback application port,
+proxy ownership and a hidden, confirmed website root password. No demo data is
+seeded. Repeat installs preserve accounts, settings and papers.
 
-`./run.sh` starts the saved installation. It also accepts `--start`, `--stop`,
-`--restart`, `--status`, `--set-port PORT` and the older single-dash action aliases. Both scripts
-work from another current directory when invoked by their path. `--help` needs
-no Python/Node dependencies and documents every flag, default and storage path.
+Use `--mode https --domain papers.example.org --port 8770` for a public site.
+`--proxy external` uses an existing web server on 443; otherwise private Caddy
+manages 80/443. DNS and firewalls must already route traffic to that server.
+`./run.sh --help` covers start/stop/status, optional Resend email, port changes,
+backup and restore. Both help pages work without installing dependencies.
 
-An interactive start offers optional email setup when unconfigured. Enter skips;
-`--configure-email` configures explicitly and `--skip-email` suppresses the dialog.
-The sender and website URL can be supplied with `--email-from` and `--email-url`.
-API keys are hidden prompts or private pipes (`--email-key-stdin`); never arguments.
-Successful changes restart this installation to activate its private sender file.
-No test message is sent. Receiving-address verification and per-user notification
-preferences remain in Account & agents. Noninteractive starts do not prompt.
+### Private storage and OS prerequisites
 
-Local installation data remains under `paper_platform/.runtime/preview`. A private
-`launcher/local.json` contains a random application secret and disables demo login;
-`launcher/installation.json` records version, source identity, migrations and port.
-Before replacing local source, stop it. After obtaining a compatible release, rerun
-the two commands. Installation refuses active runtimes, downgrades, incompatible
-jumps, changed existing migrations and changed source at the same version.
-Full local runtime/config backups are retained under `.runtime/backups`; managed
-local upgrades include the previous application release package and source archive. The first adoption
-of an older development preview has only a data/config backup. A failed install
-retains `launcher/installing.json`; resume the exact source instead of deleting it.
+Linux x86_64 with glibc 2.34+ is required, including RHEL 9, Ubuntu 24.04 and
+Debian 12/13. Existing Python 3.9–3.13 bootstraps pinned standalone Python3.13.
+Private Node22 builds the frontend. HTTPS downloads pinned Caddy and a private
+PostgreSQL16 distribution from conda-forge using explicit, checksum-verified
+packages. This does not use or modify the operator's Conda environment.
+Python wheels are installed with required hashes; npm uses package-lock integrity.
 
-Local recovery is an operator procedure while stopped: preserve the failed state,
-restore the matching trusted runtime/config and previous checkout/release plus
-dependencies (./install.sh --repair), and verify migrations before starting. Do not restore data alone
-under newer code. Managed HTTPS uses the tested package backup/restore commands
-below. Switching modes does not convert or transfer a database. Use a separate
-clone for a separate installation and plan any SQLite-to-PostgreSQL transfer.
+Existing OS prerequisites: Git, OpenSSH client, curl, tar, sha256sum, findmnt,
+`/usr/bin/bwrap`, `/usr/bin/prlimit`, trusted CA certificates and permitted user
+namespaces. Local mode also needs tmux; HTTPS needs sudo and running systemd, plus ss for managed public ports.
+Missing prerequisites fail with a list: **new private installs do not run apt/dnf**.
+SELinux/firewall restrictions remain in force; an administrator must supply any
+needed destination-specific policy. Do not disable SELinux to bypass a failure.
 
-The package-based instructions below remain available for build machines and
-administrators who want separate release building and server provisioning.
+The installing OS account owns the destination. Dependency setup, database tools
+and migrations never run as root. Sudo only copies static service definitions
+and controls uniquely named `papertrail-<destination-id>-*` units. Application,
+database and proxy run under that account in separate restricted mount namespaces;
+the application cannot write release/tool files or read the database administrator
+credential, database files or backups through its service namespace. This is a
+trusted installation-owner model: the OS owner can deliberately modify services'
+code/config. It does not sandbox that human administrator from their installation, or provide
+a strong boundary between mutually hostile processes sharing the same UID. A
+dedicated OS installation account is recommended for a public server.
+
+Inside the destination:
+
+| Directory | Contents |
+| --- | --- |
+| `tools`, `releases` | Verified runtimes, compiler and immutable application versions |
+| `data`, `database` | Papertrail files and private PostgreSQL cluster (HTTPS) |
+| `config`, `control` | Private application settings and recovery/ownership journals |
+| `cache`, `tmp` | Downloads, build caches and staged/recovery files |
+| `logs`, `proxy` | Rotating service logs and Caddy certificate state |
+| `backups` | Checksummed matching data/config/database snapshots |
+
+Outside it, only small source launcher records, systemd unit files/enablement
+links, ephemeral sockets under `/run/papertrail-<id>`, and OS journal records are
+needed by Papertrail. Existing OS prerequisites remain system-managed. Allow
+several GB for tools/builds plus application data and full backup copies.
+
+### NFS and unavailable mounts
+
+Use a dedicated directory owned by the installing account with private permissions,
+write/execute access, working locks, atomic rename and fsync. NFS requires a **hard**
+mount; soft mounts are rejected. Local SQLite mode on NFS is rejected: choose HTTPS
+with PostgreSQL. Filesystem work runs as the installing user, and static systemd unit text is passed
+through stdin so root does not need to read private files on NFS. However, systemd
+still needs directory traversal while constructing its mount namespace. The installer
+checks that access with a read-only privileged stat before registering units.
+For HTTPS setup, only the selected installation root, `tools`, `config`, `logs`,
+`tmp`, and the selected `tools/latex-*` directory receive traverse-only mode0711.
+Other OS users can follow known paths through them but cannot list their contents;
+private files remain0600 and data/database/control/backup directories remain0700.
+The change is nonrecursive and never touches ancestors outside the selected root.
+Local installations keep0700. An inaccessible ancestor or restrictive NFS policy
+still requires storage-administrator configuration; the installer reports it safely.
+The initial service executable is `/usr/bin/env`: systemd opens this OS utility,
+switches to the installation user, and only then opens private Python/NFS code.
+
+The storage administrator must ensure server-side durability, including appropriate
+export behavior. Client checks cannot prove that the server truly persists fsync.
+See [PostgreSQL's filesystem requirements](https://www.postgresql.org/docs/16/creating-cluster.html).
+Ownership, hostname, mount source/type/target are recorded and checked on each
+operation. systemd requires the mount. A missing/changed mount fails without
+initializing replacement data. Keep the mount stable across reboot; relocation or
+moving service ownership between hosts requires an explicit migration.
+
+### Interruption, update and recovery
+
+Rerun the same source revision and `./install.sh`. The saved destination/settings
+are remembered before downloads. Completed downloads/tools are verified/reused;
+only precisely registered incomplete build, environment or initialization trees
+can be cleared. Database initialization is atomic: its candidate becomes the real
+database only after successful initdb/fsync, with data checksums and an installation
+identity marker. Unknown/existing database files are
+preserved. A committed database is never automatically removed or reinitialized.
+
+Exclusive bootstrap/reservation and installation locks prevent competing operations.
+Dependency subprocesses retain the installation lock if the launching process dies,
+so a retry cannot clear files while an earlier installer child still writes them.
+Before upgrades,
+the website/database are stopped for a consistent full snapshot. Migration and
+activation phases are journaled; retries keep the original backup. An activation
+guard also prevents systemd from launching the application during an unfinished
+migration or restore, including after reboot. Normal startup
+is blocked until the interrupted operation completes. Never delete control journals
+to force installation. Modified completed releases require explicit trusted recovery.
+Downgrades, unsupported upgrade jumps, changed old migrations and changing source
+contents at the same release version are refused.
+
+```bash
+./run.sh --backup
+./run.sh --restore /mnt/storage/papertrail/backups/BACKUP_NAME
+./run.sh
+```
+
+Restore verifies checksums and installation identity before stopping services. It
+restores matching database, application files/config and the retained release;
+replaced data is retained under `tmp/before-restore-*` for operator inspection.
+Interrupted restore resumes with the same command. Backups reference immutable
+release/tool directories: preserve those as well, and copy the complete installation
+for off-machine disaster recovery. Private backups contain credentials; restrict access.
+Incomplete `.incomplete-*` backup directories are never accepted as backups and may
+be removed explicitly while the installer is stopped after checking their contents.
+
+### Older installations and a deleted first attempt
+
+Completed 0.30-and-earlier installations keep their native/local layout and existing
+upgrade paths. The destination flag does not migrate their data. Their apt/dnf
+prerequisite behavior and package-management commands below remain available.
+For a fresh private installation after deleting an unsuccessful native attempt,
+use a separate clone if its launcher still records the old installation. Retained
+`papertrail` users or distro PostgreSQL/Caddy packages do not collide with the
+private layout's unique units and Unix socket. A leftover process may still own
+80/443 or the chosen app port: the installer reports it rather than killing it.
+Inspect DNF history and service state before removing old RPMs/users. Never blindly
+remove a shared database directory or undo a transaction containing core updates.
 
 ## Ports and existing web servers
 
@@ -77,9 +165,9 @@ If public port 443 already serves another website, choose **existing web proxy**
 at setup or pass `--proxy external`. Papertrail installs only its application
 service and leaves that proxy untouched. It generates two alternatives:
 
-- `/etc/papertrail/proxy-snippet.caddy`: a site block to add/import in the existing
+- `<install-dir>/config/proxy-snippet.caddy` (legacy: `/etc/papertrail/proxy-snippet.caddy`): a site block to add/import in the existing
   Caddy configuration. Retain the existing global configuration and other sites.
-- `/etc/papertrail/proxy-snippet.nginx`: a location block to add to an existing
+- `<install-dir>/config/proxy-snippet.nginx` (legacy: `/etc/papertrail/proxy-snippet.nginx`): a location block to add to an existing
   TLS server block with `server_name papertrail.stochastic-rnd.com`, `listen 443 ssl`
   and a valid certificate for that hostname. It does not provision certificates.
 

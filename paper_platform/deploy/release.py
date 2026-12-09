@@ -139,7 +139,8 @@ def build_bundle(app, frontend, output):
             values[path.relative_to(app).as_posix()] = path.read_bytes()
     for name in ('release.json', 'manage.py', 'serve.py', 'runtime_lock.py', 'mcp_server.py',
                  'requirements.lock.txt', 'requirements.txt', 'latex-setup.sh',
-                 'latex-bootstrap.tex', 'latex-bootstrap-revtex.tex', 'DEPLOYMENT.md', 'SECURITY.md'):
+                 'latex-bootstrap.tex', 'latex-bootstrap-revtex.tex', 'DEPLOYMENT.md', 'SECURITY.md',
+                 'deploy/runtime-lock.json', 'deploy/python-lock.txt'):
         values[name] = (app / name).read_bytes()
     for path in frontend.rglob('*'):
         if path.is_symlink():

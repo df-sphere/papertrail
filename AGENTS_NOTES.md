@@ -1,4 +1,266 @@
-CURRENT — 2026-12-08: RHEL9 and configurable ports0.30.0 IMPLEMENTED/PACKAGED, not deployed.
+CURRENT — 2026-12-09: Private installer0.31.0 COMPLETE/PACKAGED; source checkpoint requested.
+User explicitly approved the previously blocked0711 traversal change. No permission
+question remains. Clarified chosen path holds all payloads; small systemd definitions,
+/run sockets, journal/source pointer and existing OS prerequisites remain elsewhere.
+New install path omitted -> prompt, default inside checkout (may itself be root disk).
+
+FINAL APPROVED IMPLEMENTATION:
+Layout.prepare_service_paths validates exact owned directories and changes only root,
+tools, config, logs, tmp and selected tools/latex-* to0711 for HTTPS. Nonrecursive;
+local layouts700, privatefiles600, data/database/control/backups700. No ancestors
+changed. Unsafe compiler/outside/symlink fails before chmod. Called after PG init and
+before service registration. Systemd resolves its initial executable before dropping
+UID (verified officialv252execute.c), so ExecStart uses /usr/bin/env -- privatepython
+wrapperargs. Root never needs to open private Python paths on root-squashed NFS.
+stdin unit registration/read-only stat checks retained; inaccessible ancestors or
+server policy need admin configuration, never silently broadened by installer.
+
+VALIDATION:110 focused tests pass after final changes; permission bounds/idempotency/
+symlink and integration ordering covered. Unit syntax passes inclspaces, shell/Python/
+whitespace okay. Final frontend build passes (existing bundle-size advisory).
+Earlier168 broad runtime/MCP/client tests + additional NFS cases, real fresh copied
+install/retry/start/stop/port/cold backup/restore/root retention, synthetic.31.1 patch
+upgrade+restore, real PG0025->0026+interrupted cold restore all passed. Backend37 with
+1PG-only skip also retained. No schema change. No actual privileged target/systemd
+execution or root-squashed NFS/SELinux/publicTLS test on amrnd; disclose that limit.
+
+FINAL PACKAGE: paper_platform/.runtime/releases/papertrail-0.31.0.tar.gz
+158 files, release_id b61fbfb769e01136bc7d9e23ffbedf50285ac776065bec7ee3dfede0cc33e2e2
+SHA256 93b874bf5d98a5013d5aaaf8325ac2af48eb05ef6a8ef3ba9972b5c045a57de6
+Verified previous manifests .28/.29/.30; earlier archives untouched. Preserve final
+archive immutability: new bundled changes require a patch version. Test evidence and
+final-package.json in paper_platform/test-results/private-install-031.
+
+Source checkpoint: Add resumable private-directory installation (baseline6ca04a6,
+master). No push/live restart or host package/service change; see git log for hash. Preserve user's AGENTS.md,pending_paper.txt,
+run-meeting.sh and NEVER read/run/diff token.sh,zagent.sh,ztoken.sh.
+No active tool sessions/goals/subagents. Prior temporary local andPGservers stopped.
+/tmp/papertrail-031-cli is a disposable test clone/controller at synthetic.31.1,
+installed restored old.31.0 and stopped; do not copy its version into real source.
+/tmp/papertrail-031-private-test keeps prepared tool cache and older testcluster;
+oldcluster predates newclusteridentity marker, don't adopt/reset it automatically.
+
+To run new install on chosen server:
+./install.sh --install-dir /YOUR/NFS/PATH/papertrail --mode https --domain papertrail.stochastic-rnd.com --port 8770
+./run.sh
+If interrupted rerun same source/command; completed stages/data preserved, known
+incomplete artifacts safely rebuilt. No automatic removal of prior system RPMs.
+Completed legacy layouts stay on old lifecycle; explicitnewpath withlegacyrecord
+requires separateclone/migration. No other task work should be inferred.
+
+HISTORY — CURRENT — 2026-12-09: Resumed task; implementation/tests done except NFS permission decision.
+NOT PAUSED; user resumed. Do not commit unless asked. master HEAD6ca04a6 unchanged.
+See latest SUMMARY. Local tmux stop bug FIXED via verified recorded wrapper PID and
+SIGTERM (no tmux pane dependency). Root/private installation files remain0700/0600.
+
+IMPORTANT APPROVAL REVIEW REJECTION:
+Tried to permit traverse-only0711 on root, tools, config, logs, tmp, selected
+ tools/latex-* so root-squashed systemd namespace construction can reach bind paths.
+Automatic review rejected as broader access not specifically authorized. Patch did
+NOT apply. Do not retry/bypass without new user authorization or a genuinely safer
+alternative. We DID safely change root unit copy to install /dev/stdin, plus a
+read-only sudo stat preflight. Preserve0700 until decision. Need user approval for
+this six-directory category change, explaining other OS users can follow known
+paths but cannot list these directories; private files, runtime/control/backups
+remain private. Ancestors outside selected root may still need admin configuration.
+Do not claim generic root-squash systemd startup verified. Public target untested.
+
+DONE SINCE PAUSE:
+- Serialized source bootstrap + destination reservations; safe no-symlink0600 locks.
+- Child dependency commands inherit lifecycle lock after launcher death; background
+  tmux service explicitly does not inherit it. Initial mount saved in source pointer.
+- Early same-version/source immutability check before creating new operation journal.
+- PG init data checksums and cluster installation-id marker; never reset existing DB.
+- Activation guard outside control blocks automatic app start during migration/restore.
+- Real local port retry/backup/restore/start/stop/compile/root hash retention allpass.
+- Actual synthetic patch upgrade0.31.1 and restore to0.31.0 in /tmp copy allpass.
+- Real PG0025->0026 and interrupted cold restore allpass with accounts/preferences/
+  discussions/files retained. Test is test_private_postgres.py, opt-in
+  PAPER_TEST_PRIVATE_TOOLS=/tmp/papertrail-031-private-test (uses NEW disposable DB).
+-168 broad regression passes. After new registration/probe tests:30 focused private
+  passes (previous28); combined logical total170. Prior backend37,1skip retained.
+- Candidate build completed: 7f6fb721ef73cb08ae2f2fe482d909d5e49c27801381081553cf3a03ac80f543 (158 files).
+  Exact artifact path is recorded in test-results/private-install-031/candidate.json.
+ 0.28/.29/.30 manifest compatibility passed. No final publication until permission
+ decision; no tool sessions remain. Previous candidate was superseded.
+- systemd-analyze verify exit0, Python3.9 bootstrap syntax, frontend/typecheck pass.
+- Documentation now explicitly states NFS systemd traversal requirements and same-UID
+  service mounts are defense-in-depth, not strong hostile-process isolation.
+
+FIXTURE STATE:
+/tmp/papertrail-031-cli/source is a disposable COPY of current source at synthetic
+0.31.1, controller permits restore; installed runtime has been RESTORED to old
+0.31.0-ccf2bb2438272873 and STOPPED. Never copy fixture version into real repository.
+No port-change journal remains. Backups071006-9745acd5 and071917-30cb4154 available.
+/tmp/papertrail-031-private-test old DB stopped; it predates cluster marker feature,
+so do NOT silently adopt/reinitialize it. Opt-in PG test creates a separate temp DB.
+Its control/install.lock was0600-fixed only in disposable fixture (old helper had
+created644 before CLI umask). New production locks always0600. All user/real data
+untouched. No running test servers. No active goals/subagents.
+
+NEXT: finish candidate collection/history, ask explicit narrowly scoped permission.
+Once authorized, apply permission changes only inside selected root, adjust tests/
+docs and NFS root-access checks; test/build/package final0.31, update statuses.
+If user declines, preserve0700 and determine alternate service/storage arrangement.
+No extra broad testing needed beyond changed behavior and final package validation.
+Preserve AGENTS.md, pending_paper.txt/run-meeting.sh and NEVER inspect credential
+scripts token.sh,zagent.sh,ztoken.sh. Tools need explicit /bin/bash login:false with
+approved require_escalated for workspace/isolated tests; no host privilege changes.
+
+HISTORY — CURRENT — 2026-12-09: USER REQUESTED PAUSE for dinner. Do not resume until asked.
+0.31.0 private destination installer is IN PROGRESS, NOT deployment-ready or committed.
+Worktree master at6ca04a6; user AGENTS.md/pending_paper.txt/run-meeting.sh retained.
+Never read/run/diff credential scripts token.sh,zagent.sh,ztoken.sh. No subagents.
+Mandatory instructions already read. Implementation approval persists; no reapproval
+needed on resume. Need finish approved --install-dir and safe interrupted retries.
+
+Added modules: paper_platform/install_bootstrap.py; deploy/storage.py,
+private_runtime.py, runtime-lock.json, python-lock.txt, portable.py,
+portable_services.py, portable_service.py; test_private_install.py.
+Modified entry.sh/setup_cli/release builder and fixture, metadata .31.0, source/MCP
+schema version+openapi.json, help, README/RUN/DEPLOYMENT/SECURITY and history docs.
+No live website restart, system package installation, service registration, commit/push.
+
+IMPLEMENTATION:
+- New installs: all heavy runtime/software/build/cache/data/backup files in selected
+  root owned by installing OS user; only static units/sockets/source pointer outside.
+  Private PBS Python3.13.18, Node22.23.5, Caddy2.11.9, conda-forge PG16.16 (21 exact
+  package hashes via private micromamba). No system apt/dnf for new layout; existing
+  OS small prerequisites (bwrap/prlimit/git/ssh/curl/findmnt/tmux or sudo/systemd/ss).
+- Python wheels in deploy/python-lock.txt have sha256, --only-binary and pip
+  --require-hashes. They match requirements.lock.txt/Linux x86_64/Python3.13.
+  Automatic review rejected an earlier attempt to remove require-hashes because
+  requirements.lock.txt lacked hashes; resolved SAFELY by generating this hash lock.
+- Layout marker records owner/id/host/mount. Source destination pointer saved before
+  bootstrap; exact owned incomplete artifact ledger permits rebuild, completed data
+  or unknown dirs never cleared. Atomic initdb candidate renamed only after success.
+- New NFS requires hard+HTTPS/PG; local SQLite NFS rejected. Check mount every op.
+  Service namespace recognizes systemd's readonly bind of same recorded filesystem;
+  operator check still rejects readonly/missing/changed mount. Needs destination test.
+- systemd static units same installing UID, separate mount namespaces; application
+  control/DB/backups hidden, code/tools readonly, mutable data/temp/logs allowed.
+  Unit names hash(destination), /run same id private PG socket, no TCP DB listener.
+  sudo only install unit definitions and systemctl. No user code executed as root.
+- Portable install journal preserves same source/settings/backup, consistent cold
+  snapshots (app+PG stop), checksummed restore retains replaced data. Restore journal
+  resumes mid-swap; earlier release/tool paths retained, backups not standalone.
+- source ./run.sh routes private mode, email settings, set-port, backup/restore/check.
+  Legacy completed layouts use original path/managers (no automatic conversion).
+  New source-bootstrap supports initial3.9 and locates3.11+ for legacy if needed.
+  Pending new destination blocks accidental legacy-preview startup fallback.
+- Fresh interrupted legacy (user deleted root dirs on amrnd): no blind RPM/user
+  deletion. Private layout unique services avoids account conflict. If source record
+  completed legacy survives, use separate clone; stale public listeners need inspection.
+
+TEST RESULTS / EXACT PATHS:
+1. /tmp/papertrail-031-private-test: real Python/PG/Caddy/Node installed. PG cluster
+   init/auth/role+database provisioning/retry preserved recovery_probe row; STOPPED.
+   Its socket override was <root>/socket for isolated test (not production /run).
+   Config is HTTPS test papers.example.org. Never use it for local-mode config.
+   tools/python-6b9a3ca15bd1a146/python/bin/python3
+   tools/postgresql-220ce558c8e60b5f/bin, tools/caddy-5b8cb7faf8726a20/caddy
+   tools/latex-9de4457fa427be3c (real article+REVTeX cache prepared successfully).
+   First built bundle cache/release-612c290c15f83f04c4fed0f38ca88b5f62b330c801d279824ec42f0e5dce2671.tar.gz
+   prepared releases/0.31.0-af47aa478d374eec (earlier code snapshot, not final).
+   tmp/unit-validation/*.service: systemd-analyze verify exit0 after scalar-path fix.
+   Only warning unreadable unrelated node_exporter unit. No units installed.
+2. /tmp/papertrail-031-cli/source: copied checkout, full actual install.sh successful.
+   /tmp/papertrail-031-cli/installation: new local SQLite private install, release
+   0.31.0-ccf2bb2438272873. Generated random test-only root password not printed/saved.
+   install uses copied source (not latest worktree). install.sh repeat passed, accounts
+   preserved; run.sh start on18774 passed. Port change to18775 FAILED:
+   'can't find pane: =papertrail-a52d7bd35572' in portable.stop tmux send-keys.
+   stop also failed for same target. On pause verified recorded PID/host/uid/cmdline
+   then SIGTERM to temporary wrapper; it shut down cleanly. REAL SITE NOT TOUCHED.
+   This fixture retains control/port-change.json target18775. Database/account files
+   and all artifacts retained. No backup/restore actual flow completed in this fixture.
+   Fix send-keys pane target (e.g. =session:0.0, validate with real tmux) next.
+3. /tmp/papertrail-031-python-wheels:37 exact downloaded wheels used to generate
+   python-lock hashes; source copied install used PIP_NO_INDEX=1 and this directory.
+   /tmp/papertrail-031-runtime has original PG solver metadata/micromamba dry-run.
+4. /tmp/papertrail-031-regression.log:110 tests pass (private/deployment/setup/network/
+   legacy real port launcher/runtime lock/serve). This predates latest three added
+   private tests and bootstrap guards; rerun appropriate focused tests after fixes.
+   /tmp/papertrail-031-backend.log:37 tests,1 PG-only skip, other36 pass; isolated
+   PAPER_RUNTIME=/tmp/papertrail-031-backend-tests, workspace.test_security/accounts.
+   /tmp/papertrail-031-schema.log exported schema copied to source openapi.json.
+   Frontend built via private Node in destination, tsc+Vite passed (size advisory).
+   No ongoing tool sessions/tasks remain besides completed schema session76781
+   (may still be collectable). No subagents, no goal tool active.
+
+RESUME PRIORITIES / REVIEW GAPS:
+A. Fix/test tmux stop target. Extend real copied CLI run through port retry, backup,
+   restore, check, final stop and root password hash equality. Source copy is older;
+   don't overwrite immutable installed files. Controller code may be updated in the
+   isolated source for testing, or simulate proper patch upgrade with version0.31.1
+   ONLY inside test copy, then test restore to .31.0. Actual task release stays .31.0.
+B. Recheck backup/restore interrupted phases with real PG/migrations, not just mocks.
+   Source test_private_install.py added three tests after110-pass run, not yet run.
+C. Bootstrap/storage concurrency: reserve occurs before layout.lock. Source early
+   reservation id allows interrupted marker retry, but competing fresh launchers can
+   race writing destination pointer/marker. Add source bootstrap lock or robust
+   reservation serialization. Preserve exact root paths and unknown-directory guard.
+   Bootstrap pending now remembers explicit mode/domain/port/proxy before downloads.
+D. init_database recognizes existing PG_VERSION16 plus credentials; strengthen with
+   installation-id cluster marker if needed; no data deletion. --data-checksums useful.
+   New service check mount-bind matching verified only mocked; root-squashed NFS /
+   SELinux actual systemd execution unavailable here. Do not claim tested deployment.
+E. Runtime ready markers verify pinned archive identity/executable existence, not
+   every installed file. Release verify checks manifest files but dependency venv only
+   existence. Document trust model accurately. Malicious tar links blocked; review.
+F. Snapshot incomplete .incomplete-* directories preserved, not accepted; docs allow
+   explicit operator cleanup. No automatic cleanup of old complete releases/backups.
+   Preserve original backup on migration retries; resume restore swap covered by unit.
+G. Legacy compatibility: new release builder now requires deploy/runtime-lock.json
+   and python-lock.txt; test_deployment fixture adjusted. Old bundle inspection still
+   works. Verify final package against retained0.28/.29/.30 migration hashes/interval.
+H. Final tests/build/package: syntax, help everyarg, focused tests (110+new), security
+   if touched, no new migrations, schema, final frontend, immutable .31 bundle after
+   all bundled edits complete. No .31 artifact in repository yet. Old .30 archive
+   .runtime/releases/papertrail-0.30.0.tar.gz must not change. Existing .29 clients
+   remain protocol1-compatible; do not rebuild/bump needlessly.
+I. Review docs consistency (README/DEPLOYMENT now .31 private; older native sections
+   retained), update PLAN/VERSIONS/agent_pending/SUMMARY actual completion/pass counts.
+   No commit unless asked. Final user needs generic --install-dir example and same
+   command retry assurance; distinguish remaining OS prerequisites and real-server test.
+
+TOOLS: default exec sandbox fails ENOENT. Use /bin/bash login:false and approved
+require_escalated exec only for workspace edits/isolated /tmp tests, never root host
+changes. apply_patch works except delete+add samepath in single patch; use Update.
+Do not use shell command substitutions for user strings or print secrets.
+
+HISTORY — CURRENT — 2026-12-08: 0.31.0 approved implementation IN PROGRESS.
+User explicitly approved destination work and safe retry cleanup after interruption.
+New private layout modules and source routing are present but not yet fully tested.
+Actual pinned Python/PG/Caddy test prefix /tmp/papertrail-031-private-test.
+Continue portable lifecycle tests, help/docs, version bump, compatibility and package.
+No system packages/services/deployment/commit. Earlier approval-pending notes below
+are historical. Preserve user files and never access credential scripts.
+
+HISTORY — CURRENT — 2026-12-08: Configurable destination/cleanup audit; implementation approval pending.
+Latest: user reports deleting every listed native data/config/cache/backup directory,
+including /var/lib/pgsql/data and /opt/papertrail (journal lost), on amrnd. User says
+website not yet run, but install itself starts PostgreSQL and later the app. User now
+confirms SQL was not used on this machine previously: fresh database setup is appropriate.
+RPM packages, system users/units/wrapper and source launcher state can remain. Old
+installer refuses existing unmanaged papertrail users; plan controlled fresh recovery
+after inspecting destination state, not blind service-account or package deletion.
+Work on master (user switched); HEAD6ca04a6 contains0.30 installer. User halted own
+amrnd installation due small root filesystem, wants --install-dir PATH/prompt with
+NFS support and asks where Caddy/other newly added packages are for removal. Do not
+ask for a hardcoded destination again; implement generic flag after plan approval.
+Need actual amrnd DNF history to distinguish newly installed vs preexisting packages;
+cannot infer from this HPC host. Caddy/usr/bin/caddy installed via DNF; do not manually
+delete RPM-owned files or blindly undo transactions containing core-system upgrades.
+Proposed0.31 scope in PLAN: app/private deps/PG data/cache/temp/backups under chosen
+path; minimum system registration/prereqs explicitly reported; durable recorded paths,
+NFS hard-mount/root-squash/permissions/security checks, compatible interrupted recovery.
+NFS PostgreSQL supported conditionally per official docs; do not claim always unsafe
+or safe. Root ownership and root-executed code on writable NFS need explicit design.
+No installer edits/removals/live changes yet; planning and history files only.
+Current .30 release metadata/package untouched; no new tests needed for read-only audit.
+
+HISTORY — 2026-12-08: RHEL9 and configurable ports0.30.0 IMPLEMENTED/PACKAGED, not deployed.
 User approved RHEL support and requested install port prompt plus later port changes.
 ./install.sh --port PORT --proxy managed|external; interactive setup prompts.
 ./run.sh --set-port PORT; native equivalent sudo papertrail set-port --port PORT.

@@ -13,6 +13,11 @@ Actions (choose at most one):
   --set-port NUMBER        Change the saved application port (1024–65535).
                            Restart if running; preserve accounts and paper data.
                            Use separately from start/stop/restart and email flags.
+  --backup                 Private layout: stop, back up data/config/database,
+                           then restart if previously running. Prints backup path.
+  --restore BACKUP         Private layout: restore matching code and data from that
+                           absolute backup path; leave website stopped for checking.
+  --check                  Private layout: check database/application and compiler.
   -h, --help               Show this complete help; no setup or service changes.
 
 Optional email (Resend):
@@ -50,10 +55,24 @@ Examples:
   ./run.sh --status
   ./run.sh --stop
   ./run.sh --set-port 8770
+  ./run.sh --backup
+  ./run.sh --restore /mnt/nfs/papertrail/backups/BACKUP_NAME
   # Automation: have your secret manager pipe the key into:
   ./run.sh --email-from notify@example.org --email-key-stdin
 
 Access and process ownership:
+  New installations remember --install-dir; run needs no repeated path flag.
+  Logs are <install-dir>/logs/application/service.log, database/service.log and
+  proxy/service.log, with bounded rotation. HTTPS units use a destination-specific
+  name: papertrail-<id>-application/database/proxy. --status shows saved settings.
+  They run as the installing OS account; only systemd control uses sudo.
+  New existing-proxy snippets live in <install-dir>/config/. The legacy /etc paths
+  and preview log below apply only to installations made before 0.31.
+  Interrupted setup: rerun ./install.sh with the same source revision. Never delete
+  control records. Missing/changed mounts or another host block startup safely.
+  --backup/--restore/--check require the new private layout. Before --check after
+  stopping HTTPS, start it so PostgreSQL is available. Keep earlier releases/tools
+  alongside backups; paths are not relocatable by moving the installed directory.
   --set-port rejects occupied ports before stopping a healthy site. A startup
   failure restores the old port; if interrupted, retry the same --set-port value.
   A stopped site stays stopped. HTTPS updates its managed Caddy route; when using
