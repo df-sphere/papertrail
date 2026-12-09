@@ -1,4 +1,4 @@
-# Security model and review — 0.31.0
+# Security model and review — 0.31.1
 
 Passwords use Django's salted PBKDF2 hash, not plaintext or reversible encryption.
 New passwords require at least 12 characters, reject common/numeric passwords and

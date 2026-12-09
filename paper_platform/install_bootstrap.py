@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import uuid
 import shutil
+import socket
 import subprocess
 
 from deploy.release import DeploymentError
@@ -23,11 +24,62 @@ def argument(args,name):
     return None
 
 
+def mount_identity(path):
+    # lstat distinguishes a missing directory from permission/I/O errors and
+    # dangling symlinks. None of those errors is evidence of an unused path.
+    while True:
+        try:
+            path.lstat()
+            break
+        except FileNotFoundError:
+            path=path.parent
+    observed=mount_info(path)
+    return {key:observed[key] for key in ('target','source','fstype')}
+
+
+def require_unused_destination(layout, pending=None):
+    """Reset only a setup choice, never an installation or its recovery journal."""
+    if pending:
+        if pending.get('reserved'):
+            raise DeploymentError('Installation files were already created in '+pending['install_dir']+
+                                  '. Resume that installation; --fresh does not erase existing work.')
+        if pending.get('host',socket.getfqdn())!=socket.getfqdn():
+            raise DeploymentError('The saved destination belongs to another host. Resume setup there.')
+        if str(layout.root)!=pending['install_dir']:
+            raise DeploymentError('The saved destination path changed. Restore it before retrying.')
+        if not pending.get('mount') or pending['mount']!=mount_identity(layout.root):
+            raise DeploymentError('The saved installation mount changed or cannot be verified. '
+                                  'Restore it before retrying; --fresh cannot bypass this check.')
+    try:
+        layout.root.lstat()
+    except FileNotFoundError:
+        return
+    if not layout.root.is_dir() or any(layout.root.iterdir()):
+        raise DeploymentError('Destination contains existing files: '+str(layout.root)+
+                              '. Resume the installation there; --fresh only resets setup '
+                              'before installation files exist. Nothing was removed.')
+
+
 def launch():
     action=sys.argv[1];args=sys.argv[2:]
+    fresh='--fresh' in args
+    if fresh:
+        if action!='install':
+            raise DeploymentError('--fresh is an install.sh option, not a run.sh option.')
+        args=[value for value in args if value!='--fresh']
     state=read_json(APP/'.runtime/launcher/installation.json')
     pending=read_json(APP/'.runtime/launcher/destination.json')
     requested=argument(args,'--install-dir')
+    if fresh:
+        if state or (APP/'.runtime/launcher/installing.json').exists():
+            raise DeploymentError('--fresh cannot reset an installed site or a legacy installation in progress. '
+                                  'Resume its existing setup; all data was preserved.')
+        if not requested:
+            raise DeploymentError('--fresh requires --install-dir PATH. Choose a new or empty directory.')
+        if pending:
+            require_unused_destination(Layout(pending['install_dir']),pending)
+        require_unused_destination(Layout(requested))
+        pending=None
     portable=bool(requested or (state or {}).get('layout')==2 or (pending or {}).get('install_dir'))
     if action=='install' and not state and not portable:
         default=str(APP/'.runtime/installation')
@@ -40,16 +92,23 @@ def launch():
             raise DeploymentError('This checkout belongs to a legacy installation. Use a separate clone for a fresh private installation; its existing data is not moved or removed.')
         root=requested or (state or pending)['install_dir']
         if pending and Path(root).expanduser().resolve()!=Path(pending['install_dir']):
-            raise DeploymentError('Resume the interrupted installation in '+pending['install_dir']+'. Its files were preserved.')
+            if action!='install' or state:
+                raise DeploymentError('Resume the interrupted installation in '+pending['install_dir']+'. Its files were preserved.')
+            require_unused_destination(Layout(pending['install_dir']),pending)
+            require_unused_destination(Layout(root))
+            print('The previous destination was unused; starting setup in '+str(Path(root).expanduser().resolve())+'.',flush=True)
+            pending=None
         layout=Layout(root)
         if action=='install':
             if state and state.get('layout')==2:layout.check()
             else:
-                pending=pending or {'install_dir':str(layout.root),'reservation_id':uuid.uuid4().hex}
-                existing=layout.root
-                while not existing.exists():existing=existing.parent
-                observed=mount_info(existing)
-                identity={key:observed[key] for key in ('target','source','fstype')}
+                pending=pending or {'install_dir':str(layout.root),'reservation_id':uuid.uuid4().hex,
+                                    'host':socket.getfqdn()}
+                if pending.get('host',socket.getfqdn())!=socket.getfqdn():
+                    raise DeploymentError('The saved destination belongs to another host. Resume setup there.')
+                if pending.get('reserved'):
+                    layout.check()
+                identity=mount_identity(layout.root)
                 if pending.get('mount') and pending['mount']!=identity:
                     raise DeploymentError('The interrupted installation mount changed or disappeared. Restore it before retrying; no replacement data was created.')
                 pending['mount']=identity
@@ -63,6 +122,8 @@ def launch():
                 pending['options']=selected
                 atomic_json(APP/'.runtime/launcher/destination.json',pending)
                 layout.reserve(pending.get('reservation_id'))
+                pending['reserved']=True
+                atomic_json(APP/'.runtime/launcher/destination.json',pending)
         else:layout.check()
         with layout.lock():interpreter=python(layout)
         os.execve(str(interpreter),[str(interpreter),str(APP/'setup_cli.py'),action,*args],layout.environment())

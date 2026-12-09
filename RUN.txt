@@ -48,6 +48,15 @@ source revision: incomplete installer work is rebuilt and existing data retained
 Do not delete its control records to force a retry. OS packages from a previous
 legacy attempt are not removed automatically; inspect those separately.
 
+Wrong destination before installation files were created:
+
+  ./install.sh --fresh --install-dir /home/diego/amrnd/projects_rnd/DFT/papertrail_service --mode https --domain papertrail.stochastic-rnd.com --port 8770
+
+That path is Diego's chosen destination; other users should substitute their own.
+--fresh resets unused setup choices only, never files or installed data. A changed
+or unavailable mount blocks it. Supplying a corrected --install-dir also recovers
+an unused old destination automatically. After files exist, omit --fresh on retries.
+
 New-layout backup and matching code/data restore:
 
   ./run.sh --backup

@@ -36,6 +36,13 @@ Use `./run.sh --backup` for a complete stopped snapshot and `./run.sh --restore
 must be retained. Completed older installations keep their legacy layout; using
 `--install-dir` does not automatically migrate their data.
 
+If a mistyped destination was never created (or remains empty), give the correct
+`--install-dir` to start setup there. To explicitly reset unused setup choices, use
+`./install.sh --fresh --install-dir /mnt/storage/papertrail` and supply your mode,
+domain and port again. This checks the previous mount and never deletes files.
+Once installation files exist, retry without `--fresh` to resume. It cannot reset
+an installed site or bypass an unavailable mount.
+
 Startup offers optional Resend configuration when email is not configured.
 Press Enter to skip and continue. Users configure their receiving addresses and
 notification preferences in the website separately.
@@ -123,8 +130,8 @@ keys, credentials, native sessions, databases or research data in source/release
    `mcp_server.VERSION`, the final OpenAPI schema version, frontend `package.json`
    and its root lockfile versions, health expectations and release documentation.
    A patch fixes behavior compatibly; a minor version adds compatible features.
-3. Declare the **tested** upgrade interval in `release.json`. 0.31.0 accepts
-   website upgrades from 0.28.x through 0.30.x; older sites must first install a supported
+3. Declare the **tested** upgrade interval in `release.json`. 0.31.1 accepts
+   website upgrades from 0.28.x through 0.31.0; older sites must first install a supported
    intermediate release. Never edit/delete applied database migrations. Add a
    migration, check forward compatibility with retained data, and restore matching
    code/data together if rollback is necessary. A database downgrade is not a

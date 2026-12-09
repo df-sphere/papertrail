@@ -1,3 +1,41 @@
+2026-12-09 — Requested source checkpoint — 0.31.1
+User requested commit of the unused-destination recovery and --fresh setup option.
+Read repository instructions/history and reviewed code, release metadata and scope.
+Commit title: Fix stale installation destinations and add safe fresh setup.
+Include bootstrap regression tests, help/docs, patch metadata and work records.
+Retain prior133 installer tests, health check, frontend/schema/syntax and package
+compatibility evidence; no implementation changes or redundant test run here.
+Exclude user AGENTS.md, pending_paper.txt, run-meeting.sh, credential scripts and
+generated/runtime files. Baseline7fb9b3b on master. No push or deployment requested;
+updated source must still reach amrnd before the new installer flag is available.
+
+2026-12-09 — Recover unused installation destinations — 0.31.1 implemented/packaged
+User reported failed placeholder /your/nfs/path/papertrail blocking the actual
+/home/diego/amrnd/projects_rnd/DFT/papertrail_service path, and requested a flag to
+start over. Root cause: bootstrap saves destination.json before directory creation;
+a saved choice was always treated as a started installation. Explicit destination
+changes now recover unused old paths after validating the recorded mount. Added
+--fresh --install-dir PATH to reset unused path/mode/domain/port/proxy choices.
+Never deletes directories/data: refuse populated/reserved/completed/legacy state,
+changed/unverifiable mounts, changed paths/hosts, symlinks and access errors.
+Persist successful reservation/host; missing reserved paths cannot be recreated.
+Bootstrap lock serializes reset; normal resumable installation behavior retained.
+Added23 isolated bootstrap regression tests;133 combined bootstrap/storage/setup/
+network/deployment tests pass. Health/version test, Python3.9 syntax, shell/help,
+OpenAPI export, frontend typecheck/build and whitespace checks pass. Existing
+frontend chunk-size advisory remains. No dependencies, schema or runtime-pin change.
+Bumped immutable release metadata0.31.1;158-file package verified against retained
+0.28.0/0.29.0/0.30.0/0.31.0 manifests and unchanged migration hashes.
+Package:paper_platform/.runtime/releases/papertrail-0.31.1.tar.gz
+release_id ac2dd061e3b6442bb9070c237e8af9047292043a2b67ea1764408fa45ff02f1c
+SHA256 16d7e71448c5319042e9fba19f31e5f1fc9e53d71b6cf6cf45b62a3e0eaba31e
+Evidence:paper_platform/test-results/installer-recovery-0311/package.json.
+Updated help, README, RUN.txt, deployment docs and work records. No commit/push,
+real service restart or destination access/deployment. Baseline7fb9b3b on master.
+User must transfer updated checkout to amrnd before using --fresh. After files
+exist, omit --fresh and resume normally. Existing destination NFS/systemd/SELinux/
+publicTLS limitations remain; not tested on amrnd. Unrelated user files retained.
+
 2026-12-09 — Requested source checkpoint — 0.31.0
 User requested commit of the completed private-directory installation and safe
 interrupted-install recovery. Read repository instructions/history and reviewed

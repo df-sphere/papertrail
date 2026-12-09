@@ -1,3 +1,13 @@
+Implemented/packaged 2026-12-09 — R01 unused-destination recovery0.31.1.
+- Corrected --install-dir can replace an unused saved path after mount validation.
+- --fresh resets unused setup choices; no data/file deletion or bypass of real
+  interrupted installation, existing site, changed host/path or unavailable mount.
+-23 new bootstrap tests;133 installer regressions+health check, frontend/schema/
+  syntax/help and0.28/.29/.30/.31 package compatibility pass. Source checkpoint
+  requested: Fix stale installation destinations and add safe fresh setup. No deployment.
+- User must update source checkout on amrnd; thereafter --fresh with real path works
+  before files exist. Normal interrupted setup still resumes without --fresh.
+
 Implemented/packaged 2026-12-09 — R01 private destination installer0.31.0.
 - --install-dir/prompt; app/private Python/Node/PostgreSQL/Caddy, data/cache/temp/logs/
   backups under chosen storage. Small system registrations/sockets explicitly listed.

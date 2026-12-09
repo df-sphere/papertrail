@@ -1,5 +1,15 @@
 # Application versions
 
+0.31.1 — 2026-12-09, unused destination recovery implemented/packaged; not deployed.
+Corrected --install-dir recovers an uncreated/empty saved path; --fresh explicitly
+resets unused setup choices. Existing data/reservations and unavailable mounts
+block resetting. New host/reservation records protect retries. No schema change.
+133 installer regressions plus health/version check pass; frontend/schema/syntax
+and package compatibility from0.28.0/0.29.0/0.30.0/0.31.0 verified.158-file release_id
+ac2dd061e3b6442bb9070c237e8af9047292043a2b67ea1764408fa45ff02f1c.
+Source checkpoint requested; no push or amrnd deployment. Source installer must
+also be updated there.
+
 0.31.0 — 2026-12-09, private installation/recovery implemented and packaged; not deployed.
 Selectable destination, pinned private runtimes, safe interrupted retries, backups,
 restore, version/migration guards and explicitly approved narrow service traversal.

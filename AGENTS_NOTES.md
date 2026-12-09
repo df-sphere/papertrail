@@ -1,4 +1,26 @@
-CURRENT — 2026-12-09: Private installer0.31.0 COMPLETE/PACKAGED; source checkpoint requested.
+CURRENT — 2026-12-09: Installer destination recovery0.31.1 COMPLETE/PACKAGED; source checkpoint requested.
+Baseline master7fb9b3b. A failed placeholder mkdir left destination.json and prevented
+selecting real path. install_bootstrap now checks unused prior path/mount and permits
+explicit path change; --fresh --install-dir resets unused options only. Does NOT
+abandon/reset a real partial or completed installation. Missing/changed mount,
+started reservation, files, permission errors, changed host/path or symlinks refuse.
+Host/reserved journal fields added after successful reserve; normal resume preserves
+files, and missing reserved directories cannot be recreated. No real server access.
+23 new bootstrap cases;133 combined installer regressions+1health check pass. Frontend
+build/typecheck, schema, Python3.9/shell/help and bundle compatibility checks pass.
+Package .runtime/releases/papertrail-0.31.1.tar.gz (relative to paper_platform),158files;
+release_id ac2dd061e3b6442bb9070c237e8af9047292043a2b67ea1764408fa45ff02f1c.
+SHA256 16d7e71448c5319042e9fba19f31e5f1fc9e53d71b6cf6cf45b62a3e0eaba31e.
+Evidence paper_platform/test-results/installer-recovery-0311/package.json.
+Source checkpoint: Fix stale installation destinations and add safe fresh setup.
+No running test processes/services or push/deployment. Old archives unchanged.
+Updated source must reach amrnd; installed archives alone do not contain source
+bootstrap. There run:
+./install.sh --fresh --install-dir /home/diego/amrnd/projects_rnd/DFT/papertrail_service --mode https --domain papertrail.stochastic-rnd.com --port 8770
+After files exist retry without --fresh. Never read/run/diff user credential scripts
+(token.sh/zagent.sh/ztoken.sh); preserve unrelated AGENTS.md/pending_paper.txt/run-meeting.sh.
+
+HISTORY — CURRENT — 2026-12-09: Private installer0.31.0 COMPLETE/PACKAGED; source checkpoint requested.
 User explicitly approved the previously blocked0711 traversal change. No permission
 question remains. Clarified chosen path holds all payloads; small systemd definitions,
 /run sockets, journal/source pointer and existing OS prerequisites remain elsewhere.

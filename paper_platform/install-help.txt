@@ -13,6 +13,13 @@ Options:
                            Software, private dependencies, papers, database,
                            caches, temporary files, logs and backups live here.
                            Remembered on retry, update and ./run.sh.
+  --fresh                  Restart setup choices before installation files exist.
+                           Requires --install-dir PATH (new or empty directory).
+                           Clears saved path/mode/domain/port/proxy choices only;
+                           never deletes files or resets an installed site.
+                           Refused if the previous destination contains files or
+                           its recorded mount is unavailable. After files are
+                           created, retry without --fresh to resume safely.
   --mode local             Loopback access locally or through an SSH tunnel;
                            SQLite database, tmux background service.
   --mode https             Public HTTPS with private PostgreSQL and systemd.
@@ -37,6 +44,7 @@ Examples:
   ./install.sh --mode https --domain papers.example.org --install-dir /mnt/nfs/papertrail
   ./install.sh --mode https --domain papers.example.org --install-dir /mnt/nfs/papertrail --port 8770 --proxy external
   ./install.sh                         # resume saved destination/settings
+  ./install.sh --fresh --install-dir /mnt/storage/papertrail --mode local
   ./run.sh --set-port 8771             # change port after installation
 
 Requirements for NEW installations:
@@ -81,6 +89,11 @@ HTTPS and ports:
   routes and SSH tunnels need updating too. Public HTTPS still uses 443.
 
 Interruption, updates and recovery:
+  If an earlier destination was never created (or is still empty), specifying a
+  different --install-dir starts new setup automatically after checking its mount.
+  Use --fresh with --install-dir to discard unused setup choices explicitly,
+  including choices for the same empty path. It is not an uninstall/data-reset
+  option. Once installation files exist, use normal resume without --fresh.
   Rerun the SAME source revision and command, or ./install.sh with saved settings.
   Verified downloads/completed tools are reused. Registered incomplete build,
   dependency or database-initialization candidates are cleared and rebuilt safely.

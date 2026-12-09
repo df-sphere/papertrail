@@ -1,5 +1,23 @@
 # Paper platform plan
 
+## 2026-12-09 — Recover unused installer destinations — 0.31.1 implemented/packaged
+
+Purpose: a failed attempt at a placeholder directory must not block the real path.
+
+- [x] Trace saved destination written before directory creation in bootstrap.
+- [x] Recover unused old destinations on explicit path change; add --fresh for
+  restarting unused setup choices without removing files or bypassing mount checks.
+- [x] Record successful reservation; preserve started/installed/legacy state.
+- [x] Add isolated recovery/refusal tests and document help/retry behavior.
+- [x] Run installer regressions, refresh patch metadata/schema, and verify package.
+- [x] Log final results and requested source checkpoint: Fix stale installation
+  destinations and add safe fresh setup. No push or destination deployment requested.
+
+Validation:133 installer regressions+1 health check pass; frontend/typecheck, schema,
+Python3.9/shell/help and package compatibility0.28/.29/.30/.31 pass. No migration.
+158-file package retained; see SUMMARY for hashes. No access to amrnd; user must
+update that source checkout before using the corrected installer or --fresh.
+
 ## 2026-12-09 — Selectable destination and interrupted-install recovery — 0.31.0 implemented/packaged
 
 Purpose: keep software/data/cache/backup payloads on chosen large storage and

@@ -1,6 +1,6 @@
 # Install and update Papertrail
 
-## Two-command installation from a clone (0.31.0)
+## Two-command installation from a clone (0.31.1)
 
 Run as your regular operating-system user:
 
@@ -93,6 +93,20 @@ initializing replacement data. Keep the mount stable across reboot; relocation o
 moving service ownership between hosts requires an explicit migration.
 
 ### Interruption, update and recovery
+
+Before installation files exist, a saved destination is only a setup choice. If
+a wrong path could not be created, specify the correct `--install-dir`; the
+installer checks that the previous path is absent or empty on its recorded mount
+and then starts new setup. `--fresh --install-dir PATH` explicitly discards those
+unused choices, including mode, domain, port and proxy. Supply the desired options
+again. It also works for the same still-empty path.
+
+`--fresh` never deletes a directory or resets data. It refuses previously reserved
+destinations, existing files, installed sites, legacy interrupted installations,
+changed paths/hosts and unavailable or unverifiable mounts. After files have been
+created, omit `--fresh` and resume normally. The small saved destination record is
+in the checkout's `paper_platform/.runtime/launcher/destination.json`; it may exist
+even if creating the destination failed. Do not remove journals by hand.
 
 Rerun the same source revision and `./install.sh`. The saved destination/settings
 are remembered before downloads. Completed downloads/tools are verified/reused;
