@@ -10,6 +10,9 @@ Actions (choose at most one):
   --stop,    -stop          Stop the managed service, retaining all accounts/data.
   --restart, -restart       Stop, wait for shutdown, then start again.
   --status,  -status        Report service state without changing it.
+  --set-port NUMBER        Change the saved application port (1024–65535).
+                           Restart if running; preserve accounts and paper data.
+                           Use separately from start/stop/restart and email flags.
   -h, --help               Show this complete help; no setup or service changes.
 
 Optional email (Resend):
@@ -46,10 +49,18 @@ Examples:
   ./run.sh --restart --skip-email
   ./run.sh --status
   ./run.sh --stop
+  ./run.sh --set-port 8770
   # Automation: have your secret manager pipe the key into:
   ./run.sh --email-from notify@example.org --email-key-stdin
 
 Access and process ownership:
+  --set-port rejects occupied ports before stopping a healthy site. A startup
+  failure restores the old port; if interrupted, retry the same --set-port value.
+  A stopped site stays stopped. HTTPS updates its managed Caddy route; when using
+  an existing proxy, apply the regenerated /etc/papertrail/proxy-snippet.caddy or
+  proxy-snippet.nginx and reload that proxy. Port changes do not change DNS/443.
+  Update SSH tunnels and direct local URLs after a local application port change.
+  Custom local email URLs are retained; use --configure-email to update if needed.
   Local mode binds ONLY to 127.0.0.1, default port 8766. It prints the actual host,
   website URL and the exact SSH-forwarding command for your own computer. Keep
   that tunnel open, then open the printed URL locally. tmux keeps the server and

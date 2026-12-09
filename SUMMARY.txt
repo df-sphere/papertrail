@@ -1,3 +1,59 @@
+2026-12-08 — Requested source checkpoint — 0.30.0
+User requested commit of native RHEL9 installation, interactive application port
+selection, managed/existing HTTPS proxy support and safe post-install port changes.
+Reviewed repository instructions, change scope and recorded validation:167 passes,
+1 PostgreSQL-only skip; frontend/schema/syntax and0.28/0.29 package compatibility
+already verified. No implementation changes or redundant test run for this checkpoint.
+Commit title: Add RHEL installation and configurable application ports.
+Include implementation, regression tests, release metadata, help/docs and work history.
+Exclude user AGENTS.md, unrelated files, credential scripts and generated/runtime data.
+Baseline8397422. No push or deployment; full privileged RHEL destination testing remains.
+
+2026-12-08 — RHEL HTTPS and configurable application ports — 0.30.0 implemented/packaged
+User approved native RHEL9 support and asked for interactive port selection and
+changes after installation. Read/acknowledged repository instructions/history.
+Added RHEL AppStream/Python3.11+ provisioning, fresh PostgreSQL16 setup and official
+Caddy COPR installation; existing supported database streams/data remain intact.
+Equipped local RHEL/HPC accounts need no sudo. SELinux/firewall policy is preserved.
+install.sh now prompts for the application port and managed/existing HTTPS proxy;
+--port/--proxy support explicit setup. Existing port/proxy survive upgrades/resume.
+run.sh --set-port changes local/native listeners, restarting only if running,
+updating managed Caddy or generating external Caddy/Nginx route snippets. Occupied
+ports fail before stopping; rollback/recovery journals and cross-host checks protect
+the previous runtime. Native status remains authoritative after direct manager changes.
+Older backup managers cannot restore into unsupported custom-port/proxy settings;
+those combinations fail before data changes. Public HTTPS remains443; DNS A records
+do not set ports. Shared443 uses the existing proxy's hostname route, not replacement.
+README/RUN/deployment docs and both dependency-free help pages explain the workflow.
+Validation:90 installer/runtime cases (including real isolated tmux/HTTP switching),
+37 security/account cases with1 PostgreSQL-only skip,41 MCP/client cases:167 passes.
+Fixed the existing client-help test to ignore terminal-width wrapping. Initial backend
+invocation named a nonexistent module; corrected to the real security/account modules.
+Frontend/typecheck, schema export, unchanged migrations, syntax and whitespace pass.
+Immutable website package .runtime/releases/papertrail-0.30.0.tar.gz has151 files,
+release7b595ed5fce93bee6adcc5dbb6c94307115a42f3f08f993719418cd6c2c9ac65;
+verified compatible with existing0.28.0/0.29.0 manifests and migration checksums.
+Evidence:paper_platform/test-results/installer-* and launcher-help.txt.
+No live service restart, system-package change, destination deployment, commit or push.
+RHEL privileged provisioning, actual systemd/SELinux behavior and public certificate
+issuance still require validation on the user's amrnd destination. Existing0.29 client
+archives remain protocol1-compatible. Baseline8397422; unrelated/credential files retained.
+
+2026-12-08 — RHEL HTTPS installation diagnosis — 0.29.0 unchanged
+User supplied /etc/os-release from destination amrnd: RHEL9.6 x86_64 inferred
+from passing the installer's earlier architecture check. setup_cli.prerequisites
+and deploy.manage.preflight explicitly accept HTTPS only on Ubuntu24.04 or
+Debian12/13; provisioning currently uses apt packages and Debian/PostgreSQL paths.
+The rejection is the installer platform restriction, not a hostname validation
+failure. Proposed native RHEL9 HTTPS path, dependencies/services/platform checks,
+compatible upgrades and tests; large implementation requires AGENTS.md approval.
+No installer guard bypass, destination changes, package installation or commit.
+Earlier push investigation found HTTPS origin incorrectly using SSH alias
+ github_papertrail; SSH config maps it to github.com with a dedicated key. The
+read-only remote check was interrupted; no result or push was verified. On this
+turn origin already points to git@github_papertrail:df-sphere/papertrail.git,
+changed outside this agent's completed actions. Source checkpoint8397422 exists.
+
 2026-12-08 — Requested source checkpoint — 0.29.0
 User requested commit of the completed portable client and launch documentation.
 Reviewed repository instructions, completed scope and recorded validation:169 checks

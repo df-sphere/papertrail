@@ -19,6 +19,8 @@ from urllib.request import urlopen
 
 from deploy.release import DeploymentError, build_bundle, digest, inspect_bundle, version
 from deploy.manage import atomic_json, domain_name
+from deploy.platforms import supported_os, system_python
+from deploy.network import check_port, network_settings
 from runtime_lock import RuntimeLock, RuntimeInUse, check_available
 
 APP = Path(__file__).resolve().parent
@@ -68,15 +70,35 @@ def distro():
     return values.get('ID', '').strip('"'), values.get('VERSION_ID', '').strip('"')
 
 
-def prerequisites(mode, no_system_packages=False):
+def prerequisites(mode, no_system_packages=False, proxy='managed'):
     if platform.system() != 'Linux' or platform.machine() != 'x86_64':
         raise DeploymentError('This release supports Linux x86_64 (including Linux under WSL2). The LaTeX sandbox requires Linux.')
-    if mode == 'https' and distro() not in (('ubuntu', '24.04'), ('debian', '12'), ('debian', '13')):
-        raise DeploymentError('HTTPS installation supports Ubuntu 24.04 and Debian 12/13. Use local mode on other Linux systems.')
+    if mode == 'https' and not supported_os(distro()):
+        raise DeploymentError('HTTPS installation supports Ubuntu 24.04, Debian 12/13 and RHEL 9. Use local mode on other Linux systems.')
+    if distro()[0] == 'rhel' and supported_os(distro()):
+        if mode == 'local':
+            needed = ('git', 'ssh', 'ssh-keygen', 'curl', 'tar', 'sha256sum', 'bwrap', 'prlimit', 'tmux')
+            venv_ok = subprocess.run([sys.executable, '-c', 'import venv, ensurepip'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            if all(shutil.which(name) for name in needed) and venv_ok:
+                return  # An equipped HPC account needs neither sudo nor system Python.
+            if no_system_packages:
+                raise DeploymentError('Missing system prerequisites for local mode. Ask your administrator to install the tools listed in --help.')
+        try: python = system_python()
+        except DeploymentError:
+            if no_system_packages: raise
+            administrator(['dnf', 'install', '-y', 'python3.11', 'python3.11-pip'])
+            python = system_python()
+        administrator([python, APP / 'deploy/platforms.py', mode, '--proxy', proxy,
+                       *(['--no-system-packages'] if no_system_packages else [])])
+        return
     needed = ['git', 'ssh', 'ssh-keygen', 'curl', 'tar', 'sha256sum', 'bwrap', 'prlimit']
-    needed += ['tmux'] if mode == 'local' else ['psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'caddy', 'systemctl', 'runuser']
+    needed += ['tmux'] if mode == 'local' else ['psql', 'pg_dump', 'pg_restore', 'createdb', 'dropdb', 'systemctl', 'runuser']
+    if mode == 'https' and proxy == 'managed': needed.append('caddy')
     missing = [name for name in needed if not shutil.which(name)]
     venv_ok = subprocess.run([sys.executable, '-c', 'import venv, ensurepip'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if mode == 'https':
+        try: system_python()
+        except DeploymentError: venv_ok = False
     if not venv_ok:
         missing.append('python3-venv')
     if missing:
@@ -84,12 +106,12 @@ def prerequisites(mode, no_system_packages=False):
             raise DeploymentError('Missing system prerequisites: ' + ', '.join(missing) + '. Ask your administrator to install these, then rerun ./install.sh.')
         packages = ['python3-venv', 'python3-pip', 'git', 'openssh-client', 'curl', 'ca-certificates', 'tar', 'xz-utils', 'bubblewrap', 'util-linux', 'tmux']
         if mode == 'https':
-            packages += ['postgresql', 'postgresql-client', 'caddy']
+            packages += ['postgresql', 'postgresql-client', *(['caddy'] if proxy == 'managed' else [])]
         print('Installing missing system prerequisites: ' + ', '.join(missing), flush=True)
         administrator(['apt-get', 'update'])
         # A fresh Caddy package must not start its default website on port 80.
         # Only create/remove our own temporary mask; preserve any existing service.
-        mask = mode == 'https' and not shutil.which('caddy')
+        mask = mode == 'https' and proxy == 'managed' and not shutil.which('caddy')
         if mask:
             existing = subprocess.run(['systemctl', 'show', 'caddy.service', '-p', 'LoadState', '--value'], capture_output=True, text=True)
             if existing.stdout.strip() not in ('not-found', ''):
@@ -245,6 +267,7 @@ def local_backup(runtime, state):
 
 
 def install_local(args, state):
+    args.port = args.port or (state or {}).get('port', 8766)
     release = json.loads((APP / 'release.json').read_text())
     identity, migrations = source_identity()
     check_upgrade(state, release, identity, migrations)
@@ -260,7 +283,7 @@ def install_local(args, state):
             return
         backup = journal['backup'] if journal else local_backup(runtime, state) if (runtime / 'accounts.sqlite3').exists() else None
         if not journal:
-            atomic_json(JOURNAL, {'version': release['version'], 'source_digest': identity, 'backup': backup})
+            atomic_json(JOURNAL, {'version': release['version'], 'source_digest': identity, 'backup': backup, 'port': args.port})
         prerequisites('local', args.no_system_packages)
         env = node_environment()
         print('Installing Python and frontend dependencies from lock files.', flush=True)
@@ -298,6 +321,7 @@ def install_local(args, state):
 
 
 def install_https(args, state):
+    args.port = args.port or (state or {}).get('port', 8765)
     if args.root_password_stdin:
         raise DeploymentError('--root-password-stdin applies to local installations; HTTPS setup prompts privately.')
     if args.repair:
@@ -305,7 +329,14 @@ def install_https(args, state):
     if os.geteuid() == 0:
         raise DeploymentError('Run ./install.sh as your regular user. It uses sudo only for system provisioning.')
     domain = domain_name(args.domain or (state or {}).get('domain') or ask('Public hostname (e.g. papers.example.org): '))
-    prerequisites('https', args.no_system_packages)
+    proxy = args.proxy or (state or {}).get('proxy')
+    if not proxy:
+        choice = ask('HTTPS: [1] Papertrail manages ports 80/443, [2] existing web proxy owns 443 [1]: ', '1') if sys.stdin.isatty() else '1'
+        if choice not in ('1', '2'): raise DeploymentError('Choose 1 or 2 for HTTPS proxy ownership.')
+        proxy = {'1':'managed', '2':'external'}[choice]
+    if state and proxy != state.get('proxy', 'managed'):
+        raise DeploymentError('The installed proxy mode is preserved; use its recorded mode.')
+    prerequisites('https', args.no_system_packages, proxy)
     env = node_environment()
     identity, _ = source_identity()
     release = json.loads((APP / 'release.json').read_text())
@@ -313,15 +344,23 @@ def install_https(args, state):
     if not bundle.exists():
         execute([sys.executable, APP / 'deploy/manage.py', 'package', '--output', bundle], env=env)
     inspect_bundle(bundle)
-    administrator(['/usr/bin/python3', APP / 'deploy/manage.py', 'install', '--bundle', bundle, '--domain', domain])
-    atomic_json(STATE, {'format': 1, 'mode': 'https', 'domain': domain, 'version': release['version']})
-    print('HTTPS installation is ready. Next: ./run.sh (optional email setup and service status).')
+    administrator([system_python(), APP / 'deploy/manage.py', 'install', '--bundle', bundle,
+                   '--domain', domain, '--port', str(args.port), '--proxy', proxy])
+    atomic_json(STATE, {'format': 1, 'mode': 'https', 'domain': domain, 'version': release['version'],
+                       'port': args.port, 'proxy': proxy})
+    print('Application installed. Next: ./run.sh (optional email setup and service status).')
+    if proxy == 'external':
+        print('Public HTTPS also needs the generated route installed in your existing proxy; see /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx.')
 
 
 def install(args):
     if os.geteuid() == 0:
         raise DeploymentError('Run ./install.sh as your regular OS user; it requests sudo only for system provisioning.')
     state = read_state()
+    if STATE.with_name('port-change.json').exists():
+        raise DeploymentError('A port change is incomplete. Retry ./run.sh --set-port with its original target before installing.')
+    if state and state['mode'] == 'https':
+        state = sync_https_state(state)
     mode = args.mode or (state or {}).get('mode')
     if not mode:
         choice = ask('Installation: [1] local / SSH tunnel, [2] public HTTPS [1]: ', '1')
@@ -330,23 +369,120 @@ def install(args):
         mode = {'1': 'local', '2': 'https'}[choice]
     if state and state['mode'] != mode:
         raise DeploymentError('This checkout already belongs to another installation mode. Use a separate clone; data is not converted automatically.')
-    if state and mode == 'local' and args.port != state['port'] and args.port != 8766:
-        raise DeploymentError('The existing installation port is preserved. Use its recorded port when reinstalling.')
-    if state and mode == 'local':
-        args.port = state['port']
+    saved_port = (state or {}).get('port', 8766 if mode == 'local' else 8765)
+    if state and args.port is not None and args.port != saved_port:
+        raise DeploymentError('Use ./run.sh --set-port PORT to change the installed port; reinstall preserves it.')
+    if not state and JOURNAL.exists():
+        saved_port = json.loads(JOURNAL.read_text()).get('port', saved_port)
+        if args.port is not None and args.port != saved_port:
+            raise DeploymentError(f'Resume the interrupted installation with port {saved_port}. Change it after installation.')
+    if args.port is None:
+        args.port = port_number(ask(f'Papertrail local application port [{saved_port}]: ', str(saved_port))) if not state and sys.stdin.isatty() else saved_port
+    if not state: check_port(args.port)
     if args.domain and mode != 'https':
         raise DeploymentError('--domain requires --mode https.')
-    if mode == 'https' and args.port != 8766:
-        raise DeploymentError('--port is local-only. HTTPS uses ports 80/443 and its managed internal port.')
+    if args.proxy and mode != 'https': raise DeploymentError('--proxy requires --mode https.')
     with RuntimeLock(APP / '.runtime/setup.lock'):
         (install_local if mode == 'local' else install_https)(args, state)
 
 
 def backend_command(state, *args, **kwargs):
     if state and state['mode'] == 'https':
-        return administrator(['/usr/bin/python3', SYSTEM_MANAGER, *args], **kwargs)
+        return administrator([SYSTEM_MANAGER.parents[1] / '.venv/bin/python', SYSTEM_MANAGER, *args], **kwargs)
     environment = local_environment() if state else dict(os.environ, PAPER_DEMO_LOGIN='0')
     return local_manage(*args, env=environment, **kwargs)
+
+
+def sync_https_state(state):
+    """The privileged installation is authoritative after direct manager commands."""
+    record = json.loads(backend_command(state, 'status', capture=True)).get('installation')
+    if not record:
+        raise DeploymentError('Managed installation record is missing. Resume ./install.sh on its original host.')
+    updated = {**state, **network_settings(record), 'version': record['version'], 'domain': record['domain']}
+    atomic_json(STATE, updated)
+    return updated
+
+
+def launcher_environment(state):
+    env = local_environment() if state else dict(os.environ)
+    if state:
+        env.update(PAPER_PORT=str(state['port']), PAPER_SESSION='papertrail-' + digest(str(APP).encode())[:12],
+                   PAPER_RUNTIME=str(APP / '.runtime/preview'))
+    return env
+
+
+def local_running(env):
+    """Reject another host or launcher before stopping this checkout's session."""
+    runtime = Path(env['PAPER_RUNTIME'])
+    ours = subprocess.run(['tmux', 'has-session', '-t', '=' + env['PAPER_SESSION']],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    try:
+        check_available(runtime)
+    except RuntimeInUse:
+        lock = runtime / 'service.lock'
+        owner = json.loads(lock.read_text()) if lock.exists() else {}
+        if owner.get('host') != socket.getfqdn() or not ours:
+            raise
+        return True
+    return ours
+
+
+def set_local_port(state, target):
+    journal = STATE.with_name('port-change.json')
+    pending = json.loads(journal.read_text()) if journal.exists() else None
+    if pending and pending['target'] != target:
+        raise DeploymentError(f'Resume the interrupted port change: ./run.sh --set-port {pending["target"]}')
+    original = pending['original'] if pending else state
+    old_env = launcher_environment(original)
+    active = local_running(old_env)  # Cross-host guard applies to recovery too.
+    if not pending and target == original['port']:
+        print(f'Application port is already {target}.')
+        return
+    if not pending: check_port(target)
+    was_running = pending['was_running'] if pending else active
+    atomic_json(journal, pending or {'original': original, 'target': target, 'was_running': was_running})
+    updated = {**original, 'port': target}
+    def launch(action, env):
+        execute(['bash', APP / 'local-run.sh', '--' + action], env=env)
+    try:
+        if active: launch('stop', old_env)
+        check_port(target)
+        atomic_json(STATE, updated)
+        if was_running: launch('start', launcher_environment(updated))
+        journal.unlink()
+    except BaseException:
+        try:
+            launch('stop', launcher_environment(updated))
+            atomic_json(STATE, original)
+            if was_running: launch('start', old_env)
+            journal.unlink()
+        except BaseException:
+            print('Port recovery is incomplete. Retry the same --set-port command; its journal was retained.', file=sys.stderr)
+        raise
+    print(f'Application port changed to {target}. Accounts and paper data are unchanged.')
+    print('Update any SSH tunnel to forward the new port. ' + ('The site has restarted.' if was_running else 'Run ./run.sh to start.'))
+
+
+def set_port(args, state):
+    if not state:
+        raise DeploymentError('No saved installation. Run ./install.sh first.')
+    if args.configure_email or args.email_from or args.email_url or args.email_key_stdin or args.skip_email:
+        raise DeploymentError('Run --set-port separately from email configuration flags.')
+    if JOURNAL.exists():
+        raise DeploymentError('Installation is incomplete. Resume ./install.sh before changing its port.')
+    with RuntimeLock(APP / '.runtime/setup.lock'):
+        if state['mode'] == 'https':
+            backend_command(state, 'set-port', '--port', str(args.set_port))
+            sync_https_state(state)
+        else:
+            validate_local_source(state)
+            set_local_port(state, args.set_port)
+
+
+def validate_local_source(state):
+    release = json.loads((APP / 'release.json').read_text())
+    if release['version'] != state['version'] or source_identity()[0] != state['source_digest']:
+        raise DeploymentError('Source differs from the installed version. Stop the service and run ./install.sh before starting.')
 
 
 def email_setup(args, state):
@@ -392,7 +528,11 @@ def email_setup(args, state):
 
 def run_site(args):
     state = read_state()
+    if args.set_port is not None:
+        return set_port(args, state)
     action = args.action or 'start'
+    if STATE.with_name('port-change.json').exists() and action in ('start', 'restart'):
+        raise DeploymentError('A port change is incomplete. Retry ./run.sh --set-port with its original target.')
     if JOURNAL.exists() and action in ('start', 'restart'):
         raise DeploymentError('Installation is incomplete. Rerun ./install.sh using the same source version before starting.')
     email_flags = args.configure_email or args.email_from or args.email_url or args.email_key_stdin
@@ -403,9 +543,7 @@ def run_site(args):
     if not state and not (APP / '.venv/bin/python').exists():
         raise DeploymentError('Not installed. Run ./install.sh first.')
     if state and state['mode'] == 'local' and action in ('start', 'restart'):
-        release = json.loads((APP / 'release.json').read_text())
-        if release['version'] != state['version'] or source_identity()[0] != state['source_digest']:
-            raise DeploymentError('Source differs from the installed version. Stop the service and run ./install.sh before starting.')
+        validate_local_source(state)
     if state and state['mode'] == 'https':
         if not SYSTEM_MANAGER.exists():
             raise DeploymentError('Managed installation is missing. Rerun ./install.sh on its original host.')
@@ -416,10 +554,7 @@ def run_site(args):
         if action in ('start', 'restart'):
             print('Open https://' + state['domain'] + '/ (sign in as root with your chosen password).')
         return
-    env = local_environment() if state else dict(os.environ)
-    if state:
-        env.update(PAPER_PORT=str(state['port']), PAPER_SESSION='papertrail-' + digest(str(APP).encode())[:12],
-                   PAPER_RUNTIME=str(APP / '.runtime/preview'))
+    env = launcher_environment(state)
     if action in ('start', 'restart'):
         runtime = Path(env.get('PAPER_RUNTIME', APP / '.runtime/preview'))
         try:
@@ -451,7 +586,8 @@ def parser():
     setup = commands.add_parser('install')
     setup.add_argument('--mode', choices=('local', 'https'))
     setup.add_argument('--domain')
-    setup.add_argument('--port', type=port_number, default=8766)
+    setup.add_argument('--port', type=port_number, help='Local application port; prompts on first interactive setup (local default 8766, HTTPS default 8765).')
+    setup.add_argument('--proxy', choices=('managed', 'external'))
     setup.add_argument('--no-system-packages', action='store_true')
     setup.add_argument('--root-password-stdin', action='store_true')
     setup.add_argument('--repair', action='store_true')
@@ -459,6 +595,7 @@ def parser():
     actions = run.add_mutually_exclusive_group()
     for name in ('start', 'stop', 'restart', 'status'):
         actions.add_argument('--' + name, '-' + name, dest='action', action='store_const', const=name)
+    actions.add_argument('--set-port', type=port_number, metavar='PORT', help='Change the installed application port and restart it if running.')
     run.add_argument('--configure-email', action='store_true')
     run.add_argument('--skip-email', action='store_true')
     run.add_argument('--email-from')
@@ -473,7 +610,7 @@ def main(argv=None):
     try:
         (install if args.command == 'install' else run_site)(args)
         return 0
-    except (DeploymentError, RuntimeInUse, OSError, ValueError, EOFError, tarfile.TarError) as error:
+    except (DeploymentError, RuntimeInUse, OSError, ValueError, argparse.ArgumentTypeError, EOFError, tarfile.TarError) as error:
         print('Error: ' + str(error), file=sys.stderr)
         return 1
     except KeyboardInterrupt:

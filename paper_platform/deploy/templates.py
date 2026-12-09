@@ -1,7 +1,8 @@
 """Dedicated services; existing web-server configuration is never overwritten."""
 
 
-def application_unit():
+def application_unit(port=8765):
+    from .network import port_number
     return '''[Unit]
 Description=Papertrail application and background workers
 After=network.target postgresql.service
@@ -38,7 +39,7 @@ LockPersonality=yes
 
 [Install]
 WantedBy=multi-user.target
-'''
+'''.replace('serve.py 8765', f'serve.py {port_number(port)}')
 
 
 def proxy_unit():
@@ -70,17 +71,15 @@ WantedBy=multi-user.target
 '''
 
 
-def caddyfile(domain):
+def caddyfile(domain, port=8765, standalone=True):
     # Domain validation happens before interpolation. Do not serve application
     # directories: all PDFs/attachments continue through authenticated endpoints.
-    return f'''{{
-    admin off
-}}
-{domain} {{
+    from .network import port_number
+    site = f'''{domain} {{
     request_body {{
         max_size 20MB
     }}
-    reverse_proxy 127.0.0.1:8765 {{
+    reverse_proxy 127.0.0.1:{port_number(port)} {{
         header_up Host {domain}
         header_up X-Forwarded-Proto {{scheme}}
         header_up X-Forwarded-For {{remote_host}}
@@ -88,5 +87,26 @@ def caddyfile(domain):
     header Strict-Transport-Security "max-age=3600"
     header X-Content-Type-Options "nosniff"
     header X-Frame-Options "DENY"
+}}
+'''
+    return ('''{
+    admin off
+}
+''' if standalone else '') + site
+
+
+def nginx_snippet(domain, port):
+    from .network import port_number
+    return f'''# Put this location inside the existing HTTPS server block for {domain}.
+# Keep that server's listen 443 ssl and certificate configuration.
+client_max_body_size 20m;
+location / {{
+    proxy_pass http://127.0.0.1:{port_number(port)};
+    proxy_set_header Host {domain};
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_read_timeout 300s;
 }}
 '''

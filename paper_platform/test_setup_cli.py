@@ -131,6 +131,7 @@ class SetupTests(unittest.TestCase):
 
     def test_missing_system_packages_are_reported_without_install_when_disabled(self):
         with patch('platform.system', return_value='Linux'), patch('platform.machine', return_value='x86_64'), \
+             patch.object(cli, 'distro', return_value=('debian', '12')), \
              patch.object(cli.shutil, 'which', return_value=None), \
              patch.object(cli, 'administrator') as admin:
             with self.assertRaisesRegex(DeploymentError, 'Missing system prerequisites'):
@@ -206,11 +207,12 @@ class SetupTests(unittest.TestCase):
 
     def test_https_delegates_to_existing_versioned_installer(self):
         self.mocks()
-        with patch.object(cli, 'inspect_bundle'), patch.object(cli, 'administrator') as admin:
+        with patch.object(cli, 'inspect_bundle'), patch.object(cli, 'system_python', return_value='/usr/bin/python3.11'), patch.object(cli, 'administrator') as admin:
             cli.install_https(self.args('install', '--mode', 'https', '--domain', 'papers.example.org'), None)
             command = [str(x) for x in admin.call_args.args[0]]
             self.assertIn('install', command); self.assertIn('--bundle', command)
-            self.assertEqual(command[-2:], ['--domain', 'papers.example.org'])
+            self.assertEqual(command[command.index('--domain')+1], 'papers.example.org')
+            self.assertEqual(command[-4:], ['--port', '8765', '--proxy', 'managed'])
         self.assertEqual(cli.read_state()['mode'], 'https')
 
     def test_bare_start_restart_status_and_stop_dispatch(self):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build releases as a user; manage a dedicated Ubuntu/Debian installation as root."""
+"""Build releases as a user; manage Ubuntu, Debian or RHEL 9 as root."""
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -14,7 +14,6 @@ import pwd
 import re
 import secrets
 import shutil
-import socket
 import subprocess
 import sys
 import tarfile
@@ -24,8 +23,10 @@ import warnings
 from urllib.request import Request, build_opener, ProxyHandler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from deploy.release import DeploymentError, build_bundle, compatible, digest, inspect_bundle, validate_manifest
-from deploy.templates import application_unit, caddyfile, proxy_unit
+from deploy.release import DeploymentError, build_bundle, compatible, digest, inspect_bundle, validate_manifest, version
+from deploy.templates import application_unit, caddyfile, proxy_unit, nginx_snippet
+from deploy.network import network_settings, port_number, check_port, public_ports
+from deploy.platforms import operating_system, supported_os, system_python, security_checks
 
 APP = Path(__file__).resolve().parents[1]
 PREFIX = Path('/opt/papertrail')
@@ -35,6 +36,7 @@ CACHE = Path('/var/cache/papertrail')
 PROXY_DATA = Path('/var/lib/papertrail-proxy')
 BACKUPS = Path('/var/backups/papertrail')
 UNITS = Path('/etc/systemd/system')
+WRAPPER = Path('/usr/local/bin/papertrail')
 USER = 'papertrail'
 
 
@@ -94,8 +96,8 @@ def running():
     return run(['systemctl', 'is-active', '--quiet', 'papertrail.service'], check=False).returncode == 0
 
 
-def ready(domain, expected, public=False):
-    request = Request('https://' + domain + '/healthz/' if public else 'http://127.0.0.1:8765/healthz/',
+def ready(domain, expected, public=False, port=8765):
+    request = Request('https://' + domain + '/healthz/' if public else f'http://127.0.0.1:{port}/healthz/',
                       headers={} if public else {'Host': domain, 'X-Forwarded-Proto': 'https'})
     # Default TLS verification is mandatory; no insecure bypass.
     with build_opener(ProxyHandler({})).open(request, timeout=10) as response:
@@ -104,10 +106,10 @@ def ready(domain, expected, public=False):
             raise DeploymentError('The service is not running the expected release.')
 
 
-def wait_ready(domain, expected):
+def wait_ready(domain, expected, port=8765):
     for _ in range(30):
         try:
-            ready(domain, expected)
+            ready(domain, expected, port=port)
             return
         except Exception:
             time.sleep(1)
@@ -132,19 +134,17 @@ def domain_name(value):
     return value
 
 
-def preflight(manifest):
+def preflight(manifest, proxy='managed'):
     if platform.system() != 'Linux' or platform.machine() != 'x86_64':
         raise DeploymentError('This package supports Linux x86_64. Other platforms need a separately tested compiler/package.')
     if not tuple(map(int, manifest['python']['min'].split('.'))) <= sys.version_info[:2] < tuple(map(int, manifest['python']['max_exclusive'].split('.'))):
         raise DeploymentError('Use Python 3.11–3.13 for this release.')
-    values = dict(line.split('=', 1) for line in Path('/etc/os-release').read_text().splitlines() if '=' in line)
-    distro, release = values.get('ID', '').strip('"'), values.get('VERSION_ID', '').strip('"')
-    if (distro, release) not in (('ubuntu', '24.04'), ('debian', '12'), ('debian', '13')):
-        raise DeploymentError('The native installer targets Ubuntu 24.04 and Debian 12/13. See DEPLOYMENT.md for requirements.')
+    if not supported_os(operating_system()):
+        raise DeploymentError('The native installer supports Ubuntu 24.04, Debian 12/13 and RHEL 9. See DEPLOYMENT.md.')
     needed = ('python3', 'systemctl', 'runuser', 'useradd', 'psql', 'pg_dump', 'pg_restore',
               'createdb', 'dropdb', 'git', 'ssh', 'ssh-keygen', 'curl', 'tar', 'sha256sum', 'bwrap', 'prlimit')
     missing = [name for name in needed if not shutil.which(name)]
-    if not Path('/usr/bin/caddy').is_file(): missing.append('/usr/bin/caddy')
+    if proxy == 'managed' and not Path('/usr/bin/caddy').is_file(): missing.append('/usr/bin/caddy')
     if missing:
         raise DeploymentError('Install prerequisites listed in DEPLOYMENT.md: ' + ', '.join(missing))
     major = int(postgres('psql', '-X', '-At', '-d', 'postgres', '-c', 'SHOW server_version_num').stdout.strip()) // 10000
@@ -222,7 +222,7 @@ def prepare_release(bundle, manifest):
     # Only the dependency environment is writable during setup. The service
     # must never be able to replace files later written by this root installer.
     directory(path / '.venv', pwd.getpwnam(USER), mode=0o755)
-    as_user(['python3', '-m', 'venv', path / '.venv'])
+    as_user([system_python(), '-m', 'venv', path / '.venv'])
     as_user([path / '.venv/bin/python', '-m', 'pip', 'install', '--disable-pip-version-check', '-r', path / 'requirements.lock.txt'])
     # Code becomes read-only to the service account after dependency installation.
     run(['chown', '-R', 'root:root', path])
@@ -257,16 +257,22 @@ def prepare_latex(release):
     return root
 
 
-def write_units(domain):
-    (UNITS / 'papertrail.service').write_text(application_unit())
-    (UNITS / 'papertrail-proxy.service').write_text(proxy_unit())
-    for name in ('papertrail.service', 'papertrail-proxy.service'):
-        (UNITS / name).chmod(0o644)
-    (CONFIG / 'Caddyfile').write_text(caddyfile(domain))
-    (CONFIG / 'Caddyfile').chmod(0o644)
-    run(['/usr/bin/caddy', 'validate', '--config', CONFIG / 'Caddyfile', '--adapter', 'caddyfile'])
-    wrapper = Path('/usr/local/bin/papertrail')
-    wrapper.write_text('#!/bin/sh\nexec /usr/bin/python3 /opt/papertrail/current/deploy/manage.py "$@"\n')
+def write_units(domain, network=None):
+    network = network_settings(network)
+    (UNITS / 'papertrail.service').write_text(application_unit(network['port']))
+    (UNITS / 'papertrail.service').chmod(0o644)
+    if network['proxy'] == 'managed':
+        (UNITS / 'papertrail-proxy.service').write_text(proxy_unit())
+        (UNITS / 'papertrail-proxy.service').chmod(0o644)
+        (CONFIG / 'Caddyfile').write_text(caddyfile(domain, network['port']))
+        (CONFIG / 'Caddyfile').chmod(0o644)
+        run(['/usr/bin/caddy', 'validate', '--config', CONFIG / 'Caddyfile', '--adapter', 'caddyfile'])
+    for name, contents in [('proxy-snippet.caddy', caddyfile(domain, network['port'], standalone=False)),
+                           ('proxy-snippet.nginx', nginx_snippet(domain, network['port']))]:
+        (CONFIG / name).write_text(contents)
+        (CONFIG / name).chmod(0o644)
+    wrapper = WRAPPER
+    wrapper.write_text('#!/bin/sh\nexec /opt/papertrail/current/.venv/bin/python /opt/papertrail/current/deploy/manage.py "$@"\n')
     wrapper.chmod(0o755)
     run(['systemctl', 'daemon-reload'])
 
@@ -292,10 +298,10 @@ def verify_installed(installed):
     return expected
 
 
-def state_for(manifest, domain):
+def state_for(manifest, domain, network=None):
     return {key: manifest[key] for key in ('format', 'storage_format', 'version', 'release_id')} | {
         'domain': domain, 'migrations': {name: checksum for name, checksum in manifest['files'].items()
-            if name.startswith('workspace/migrations/') and name.endswith('.py')}}
+            if name.startswith('workspace/migrations/') and name.endswith('.py')}, **network_settings(network)}
 
 
 def stopped():
@@ -399,12 +405,22 @@ def install_or_upgrade(args):
         raise DeploymentError('Resume the interrupted operation using its original hostname.')
     if installed and installed['domain'] != domain:
         raise DeploymentError('An upgrade cannot change the deployment hostname.')
+    network = network_settings(installed or journal)
+    requested_port, requested_proxy = getattr(args, 'port', None), getattr(args, 'proxy', None)
+    if requested_port is not None:
+        if (installed or journal) and requested_port != network['port']:
+            raise DeploymentError('The installed/interrupted port is preserved. Use set-port after completing installation.')
+        network['port'] = port_number(requested_port)
+    if requested_proxy is not None:
+        if (installed or journal) and requested_proxy != network['proxy']:
+            raise DeploymentError('The existing proxy mode is preserved; switching proxy ownership requires a separate migration.')
+        network['proxy'] = requested_proxy
     if installed and not journal:
         verify_installed(installed)
     if action == 'unchanged' and not journal:
         print('This exact release is already installed. Accounts, configuration and data are unchanged.')
         return
-    preflight(manifest)
+    preflight(manifest, network['proxy'])
     if installed and not journal:
         manage((PREFIX / 'current').resolve(), 'check_installation')
     if not installed and not journal:
@@ -412,26 +428,25 @@ def install_or_upgrade(args):
             "SELECT 1 FROM pg_roles WHERE rolname='papertrail' UNION ALL SELECT 1 FROM pg_database WHERE datname='papertrail'").stdout.strip()
         if reserved:
             raise DeploymentError('Existing unmanaged PostgreSQL role/database named papertrail; refusing to adopt it.')
-        for name in (USER, 'papertrail-proxy'):
+        for name in ((USER, 'papertrail-proxy') if network['proxy'] == 'managed' else (USER,)):
             try: pwd.getpwnam(name)
             except KeyError: pass
             else: raise DeploymentError(f'Existing system user {name}; refusing to adopt an unmanaged installation.')
         if DATA.exists() or (CONFIG / 'config.json').exists():
             raise DeploymentError('Existing unmanaged Papertrail data/configuration. Follow the documented migration procedure.')
-        for port in (80, 443, 8765):
-            with socket.socket() as probe:
-                try: probe.bind(('0.0.0.0', port))
-                except OSError: raise DeploymentError(f'Port {port} is already used. Do not replace another service; see DEPLOYMENT.md.') from None
+        check_port(network['port'])
+        if network['proxy'] == 'managed': public_ports()
+    security_checks(network['port'], network['proxy'])
     if journal is None:
         journal = {'kind': 'upgrade', 'release_id': manifest['release_id'], 'version': manifest['version'],
-                   'domain': domain, 'phase': 'preparing', 'backup': None}
+                   'domain': domain, 'phase': 'preparing', 'backup': None, **network}
         atomic_json(PREFIX / 'operation.json', journal)
     owner = create_user(USER, DATA)
-    proxy_owner = create_user('papertrail-proxy', PROXY_DATA)
+    proxy_owner = create_user('papertrail-proxy', PROXY_DATA) if network['proxy'] == 'managed' else None
     directory(CONFIG, mode=0o755)
     directory(DATA, owner)
     directory(CACHE, mode=0o755)
-    directory(PROXY_DATA, proxy_owner)
+    if proxy_owner: directory(PROXY_DATA, proxy_owner)
     directory(BACKUPS)
     (CONFIG / 'known_hosts').touch(mode=0o644, exist_ok=True)
     (CONFIG / 'known_hosts').chmod(0o644)
@@ -454,21 +469,24 @@ def install_or_upgrade(args):
             manage(release, 'bootstrap_root', '--password-stdin', input=password + '\n')
         manage(release, 'check', '--deploy', '--fail-level', 'WARNING')
         manage(release, 'check_installation', '--latex')
-        write_units(domain)
+        write_units(domain, network)
         activate_link(release)
         journal['phase'] = 'activating'
         atomic_json(PREFIX / 'operation.json', journal)
         service('start')
-        wait_ready(domain, manifest['version'])
-        service('restart', 'papertrail-proxy')
-        run(['systemctl', 'enable', 'papertrail.service', 'papertrail-proxy.service'])
-        atomic_json(PREFIX / 'installation.json', state_for(manifest, domain))
+        wait_ready(domain, manifest['version'], network['port'])
+        if network['proxy'] == 'managed': service('restart', 'papertrail-proxy')
+        run(['systemctl', 'enable', 'papertrail.service', *(['papertrail-proxy.service'] if network['proxy'] == 'managed' else [])])
+        atomic_json(PREFIX / 'installation.json', state_for(manifest, domain, network))
         (PREFIX / 'operation.json').unlink()
     except BaseException:
         service('stop', check=False)
         raise
     print(f'Installed Papertrail {manifest["version"]}. Open https://{domain}/ and sign in as root.')
     print('Verify certificate issuance with: sudo papertrail check --public')
+    print(f'Application listener: 127.0.0.1:{network["port"]}; proxy: {network["proxy"]}.')
+    if network['proxy'] == 'external':
+        print('Configure/reload the existing HTTPS proxy using /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx. Public access is not ready until that route is installed.')
     if journal['backup']: print('Pre-upgrade backup: ' + journal['backup'])
 
 
@@ -479,7 +497,10 @@ def restore(args):
         raise DeploymentError(f'Restore replaces current accounts and papers with this snapshot. Repeat with --confirm-restore {record["id"]}')
     installed = read_json(PREFIX / 'installation.json')
     if not installed: raise DeploymentError('Install this backup’s release on the destination first, then restore. See DEPLOYMENT.md.')
-    preflight(manifest)
+    network = network_settings(installed)
+    if version(saved['version']) < version('0.30.0') and network != network_settings():
+        raise DeploymentError('This backup predates configurable ports/proxies. Restore it on a legacy managed-proxy installation at port 8765; for this managed proxy, first use set-port --port 8765. No data was changed.')
+    preflight(manifest, network['proxy'])
     release = prepare_release(backup / 'release.tar.gz', manifest)
     toolchain = prepare_latex(release)
     staged = DATA.parent / ('.papertrail-restore-' + secrets.token_hex(6))
@@ -504,12 +525,13 @@ def restore(args):
         shutil.copyfile(backup / 'known_hosts', CONFIG / 'known_hosts')
         # Email sender file stays in the runtime; links use the restored host's URL.
         manage(release, 'check_installation', '--latex')
-        write_units(installed['domain'])
+        write_units(installed['domain'], network)
         activate_link(release)
         service('start')
-        wait_ready(installed['domain'], saved['version'])
-        service('restart', 'papertrail-proxy')
+        wait_ready(installed['domain'], saved['version'], network['port'])
+        if network['proxy'] == 'managed': service('restart', 'papertrail-proxy')
         saved['domain'] = installed['domain']
+        saved.update(network)
         atomic_json(PREFIX / 'installation.json', saved)
         (PREFIX / 'operation.json').unlink()
     except BaseException:
@@ -517,6 +539,49 @@ def restore(args):
         raise
     print('Restored code and data together. Previous snapshot: ' + str(previous))
     print('Previous runtime retained at: ' + str(old_data))
+
+
+def change_port(installed, target, pending=None):
+    target = port_number(target)
+    original = pending['original'] if pending else installed
+    old = network_settings(original)
+    if pending and (pending.get('kind') != 'port' or pending['target'] != target):
+        raise DeploymentError('Resume the interrupted port change with its original --port value.')
+    if not pending and target == old['port']:
+        print(f'Application port is already {target}.')
+        return
+    if not pending: check_port(target)  # Reject another listener before stopping ours.
+    was_running = pending['was_running'] if pending else running()
+    operation = pending or {'kind': 'port', 'original': original, 'target': target, 'was_running': was_running}
+    atomic_json(PREFIX / 'operation.json', operation)
+    changed = {**old, 'port': target}
+    try:
+        stopped()
+        check_port(target)
+        security_checks(target, changed['proxy'])
+        write_units(original['domain'], changed)
+        if was_running:
+            service('start')
+            wait_ready(original['domain'], original['version'], target)
+        if changed['proxy'] == 'managed': service('try-restart', 'papertrail-proxy')
+        atomic_json(PREFIX / 'installation.json', {**original, **changed})
+        (PREFIX / 'operation.json').unlink()
+    except BaseException:
+        try:
+            stopped()
+            write_units(original['domain'], old)
+            atomic_json(PREFIX / 'installation.json', original)
+            if was_running:
+                service('start')
+                wait_ready(original['domain'], original['version'], old['port'])
+            if old['proxy'] == 'managed': service('try-restart', 'papertrail-proxy')
+            (PREFIX / 'operation.json').unlink()
+        except BaseException:
+            print('Port recovery is incomplete. Retry the same set-port command; the recovery journal was retained.', file=sys.stderr)
+        raise
+    print(f'Application port changed to 127.0.0.1:{target}. Accounts and paper data are unchanged.')
+    if changed['proxy'] == 'external':
+        print('Update/reload your existing HTTPS proxy using /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx; its old route still points to the previous port.')
 
 
 @contextmanager
@@ -540,6 +605,10 @@ def parser():
         sub = commands.add_parser(name, help='Install/resume a compatible release; requires sudo on the destination.')
         sub.add_argument('--bundle', required=True)
         sub.add_argument('--domain', help='Required on first installation; DNS hostname pointing at this server.')
+        sub.add_argument('--port', type=port_number, help='Loopback application port (default: 8765 on first installation; retained on upgrade).')
+        sub.add_argument('--proxy', choices=('managed', 'external'), help='Manage Caddy on 80/443, or use an existing HTTPS proxy. Retained on upgrade.')
+    port = commands.add_parser('set-port', help='Change the local application port, retaining data and restoring the previous port on failure.')
+    port.add_argument('--port', type=port_number, required=True)
     for name in ('start', 'stop', 'status', 'backup', 'reset-root', 'abort-upgrade'):
         commands.add_parser(name)
     check = commands.add_parser('check')
@@ -585,6 +654,11 @@ def main(argv=None):
         if args.command == 'stop': return stopped()
         if not installed: raise DeploymentError('No completed managed installation exists. Resume the original install command.')
         if args.command == 'restore': return restore(args)
+        if args.command == 'set-port':
+            if journal and journal.get('kind') != 'port':
+                raise DeploymentError('Finish the interrupted installation before changing ports.')
+            verify_installed(installed)
+            return change_port(installed, args.port, journal)
         if args.command == 'abort-upgrade':
             if not journal or journal.get('kind') != 'upgrade' or journal.get('phase') != 'preparing' or journal.get('backup'):
                 raise DeploymentError('Only preparation before backup/migration can be aborted. Otherwise resume or restore.')
@@ -603,13 +677,14 @@ def main(argv=None):
             print(manage(release, 'configure_email', '--from', args.sender, '--url', args.url,
                          '--key-stdin', input=key + '\n').stdout.strip())
         elif args.command == 'start':
+            network = network_settings(installed)
             manage(release, 'check_installation', '--latex')
-            service('start'); wait_ready(installed['domain'], installed['version'])
-            service('start', 'papertrail-proxy')
+            service('start'); wait_ready(installed['domain'], installed['version'], network['port'])
+            if network['proxy'] == 'managed': service('start', 'papertrail-proxy')
         elif args.command == 'check':
             manage(release, 'check', '--deploy', '--fail-level', 'WARNING')
             manage(release, 'check_installation', '--latex')
-            ready(installed['domain'], installed['version'], args.public)
+            ready(installed['domain'], installed['version'], args.public, network_settings(installed)['port'])
             print('Configuration, database, schema, LaTeX sandbox and readiness checks passed.' + (' Public TLS verified.' if args.public else ''))
         elif args.command == 'backup':
             was_running = running()

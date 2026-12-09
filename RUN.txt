@@ -11,13 +11,34 @@ From the cloned repository:
   ./install.sh
   ./run.sh
 
-Installation asks for the setup mode and website root password. Startup prints
+Installation asks for the setup mode, application port and website root password. Startup prints
 the website URL and, for local/SSH mode, the SSH tunnel command. Run that printed
 tunnel command on your local computer to access the remote website.
 
 Stop the website:
 
   ./run.sh --stop
+
+Change its application port after installation (data and password are retained):
+
+  ./run.sh --set-port 8770
+
+A running site restarts on the new port; a stopped site stays stopped. Update your
+SSH tunnel for local mode. Managed Caddy updates automatically for public HTTPS.
+An existing external proxy must use the regenerated proxy snippet and be reloaded.
+
+Public HTTPS on RHEL 9.6 / Ubuntu 24.04 / Debian 12 or 13:
+
+  ./install.sh --mode https --domain papertrail.stochastic-rnd.com --port 8770
+  ./run.sh
+
+If another web server already owns public 443, choose existing proxy at the prompt
+or supply --proxy external. Apply /etc/papertrail/proxy-snippet.caddy or
+proxy-snippet.nginx in that server's configuration and reload it. Its certificate
+must cover papertrail.stochastic-rnd.com. DNS A records select an IP, not a port.
+The public URL stays https://papertrail.stochastic-rnd.com even when the local
+application port is changed. Never point external traffic directly at the HTTP
+application listener; it is bound only to 127.0.0.1.
 
 Full help:
 

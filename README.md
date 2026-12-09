@@ -9,7 +9,7 @@ After cloning on a supported Linux machine:
 ./run.sh
 ```
 
-Installation offers **local/SSH** or **public HTTPS**, installs dependencies,
+Installation offers **local/SSH** or **public HTTPS**, asks for the application port, installs dependencies,
 builds the website and prepares the database and LaTeX compiler. Choose the
 website `root` password at the hidden prompt. No default login or demonstration
 data is created. Existing installations keep their accounts and papers.
@@ -24,13 +24,30 @@ notification preferences in the website separately.
 ./run.sh --status
 ./run.sh --restart
 ./run.sh --stop
+./run.sh --set-port 8770    # Preserve data; restart on this port if running
 ```
 
 Local mode prints the URL and exact SSH tunnel command. Public HTTPS requires
-Ubuntu 24.04 or Debian 12/13, administrator access, a DNS name pointing at the
-server and available ports 80/443. On other Linux x86_64 systems, local mode
+Ubuntu 24.04, Debian 12/13 or RHEL 9 (including 9.6), administrator access and a DNS
+name pointing at the server. Choose a managed Caddy proxy on free ports 80/443,
+or an existing HTTPS server (`--proxy external`) and apply the generated route.
+On other Linux x86_64 systems, local mode
 requires the system prerequisites listed in help to be available. Neither script
 changes DNS/firewalls or disables the LaTeX sandbox.
+
+`--port` selects the local application listener (HTTPS default 8765, local default
+8766). It does not change public port 443. If 8080 is busy, choose another local
+port. If 443 is busy, the existing server can route this hostname to Papertrail:
+
+```bash
+./install.sh --mode https --domain papertrail.stochastic-rnd.com --port 8770 --proxy external
+./run.sh
+```
+
+Apply `/etc/papertrail/proxy-snippet.caddy` or `proxy-snippet.nginx` to the existing
+HTTPS server and reload it. Changing the application port later updates a managed
+proxy automatically; for an external proxy, apply the regenerated snippet. Update
+SSH tunnels/direct local URLs too. See [ports and existing proxies](paper_platform/DEPLOYMENT.md#ports-and-existing-web-servers).
 
 Both scripts provide complete, dependency-free usage help:
 
@@ -84,8 +101,8 @@ keys, credentials, native sessions, databases or research data in source/release
    `mcp_server.VERSION`, the final OpenAPI schema version, frontend `package.json`
    and its root lockfile versions, health expectations and release documentation.
    A patch fixes behavior compatibly; a minor version adds compatible features.
-3. Declare the **tested** upgrade interval in `release.json`. 0.29.0 accepts
-   website upgrades from 0.28.x; older sites must first install a supported
+3. Declare the **tested** upgrade interval in `release.json`. 0.30.0 accepts
+   website upgrades from 0.28.x and 0.29.x; older sites must first install a supported
    intermediate release. Never edit/delete applied database migrations. Add a
    migration, check forward compatibility with retained data, and restore matching
    code/data together if rollback is necessary. A database downgrade is not a
@@ -115,18 +132,20 @@ runtime for deployment rehearsals):
 
 ```bash
 .venv/bin/python -m unittest test_agent_client test_worker test_mcp test_mcp_bundle
+.venv/bin/python -m unittest test_setup_cli test_deployment test_network_setup test_port_launcher
 PAPER_RUNTIME=/tmp/papertrail-release-test .venv/bin/python manage.py test \
   workspace.test_chat workspace.test_security
 PAPER_RUNTIME=/tmp/papertrail-release-test .venv/bin/python manage.py makemigrations --check --dry-run
 PAPER_RUNTIME=/tmp/papertrail-release-test .venv/bin/python manage.py export_schema > openapi.json
 (cd frontend && npm ci && npm run build)
-.venv/bin/python deploy/manage.py package --output .runtime/releases/papertrail-0.29.0.tar.gz
+.venv/bin/python deploy/manage.py package --output .runtime/releases/papertrail-0.30.0.tar.gz
 .venv/bin/python build_agent_client.py --platform linux-x86_64 \
   --output .runtime/client-releases/papertrail-client-0.29.0-linux-x86_64.tar.gz
 ```
 
 Client compatibility is separate from website database upgrade compatibility:
 client 0.29 supports website 0.28.x and explicit `agent_worker.protocols: [1]`.
+The 0.30 website retains protocol 1; existing 0.29 client archives remain usable.
 Unknown older servers or incompatible protocols are rejected before work starts.
 Keep protocol 1 until its fields and behavior can no longer be supported.
 

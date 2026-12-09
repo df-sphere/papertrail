@@ -1,11 +1,13 @@
 From the repository root, run `./install.sh` then `./run.sh`. Setup offers local/SSH
-or managed HTTPS, prompts for the website root password and creates no sample data.
+or HTTPS, prompts for the application port and website root password, and creates no
+sample data. Public HTTPS supports Ubuntu 24.04, Debian 12/13 and RHEL 9; choose a
+managed Caddy or an existing proxy. Change the saved port with `./run.sh --set-port 8770`.
 Startup offers optional Resend settings; Enter skips, `--configure-email` opens the
 dialog explicitly, and `--skip-email` starts without prompting. Both scripts have
 complete `--help`. See [DEPLOYMENT.md](DEPLOYMENT.md) for requirements, upgrades and
 backups, and [SECURITY.md](SECURITY.md) for the password, HTTPS and proxy model.
 
-# Papertrail — paper collaboration, 0.28.0
+# Papertrail — paper collaboration, 0.30.0
 
 ### Complete MCP context and monitoring (0.27.1)
 

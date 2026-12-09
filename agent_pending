@@ -1,3 +1,16 @@
+Implemented/packaged, 2026-12-08 — R01 native RHEL9 and configurable ports (0.30.0):
+- install.sh prompts for application port and managed/existing HTTPS proxy; explicit
+  --port/--proxy flags. run.sh --set-port retains data, safely restarts if active,
+  updates managed Caddy or generates external Caddy/Nginx routes. Busy ports and
+  competing host runtimes are preserved; recovery journals handle interruption.
+- RHEL system Python3.11+, fresh PostgreSQL16 and official Caddy COPR; existing
+  supported DB streams, SELinux and firewall preserved. No automatic public-port change.
+-167 passes,1PGskip; real isolated launcher smoke, frontend/schema and0.28/0.29
+  package compatibility verified.151-file0.30 release; no DB migration/live upgrade.
+- Destination validation remains for RHEL systemd, policy, packages and public TLS.
+  README/RUN/help explain shared443 hostname routing and changing ports later.
+- Source checkpoint requested: Add RHEL installation and configurable application ports.
+
 Implemented/validated, 2026-12-08 — R01/R10 portable dedicated client (0.29.0):
 - client_agent.sh, full help/README, private Python/MCP/provider dependencies and
   verified tar bundles for Linuxx86_64/ARM64 and Apple Silicon macOS.

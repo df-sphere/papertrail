@@ -177,6 +177,8 @@ class LifecycleTests(BundleFixture):
             self.assertFalse((deploy.PREFIX / 'operation.json').exists())
 
     def test_failed_migration_stays_stopped_and_resume_reuses_original_backup(self):
+        self.installed.update(port=8870, proxy='external')
+        deploy.atomic_json(deploy.PREFIX / 'installation.json', self.installed)
         bundle, manifest = self.newer()
         candidate = deploy.PREFIX / 'candidate'; candidate.mkdir()
         args = SimpleNamespace(command='upgrade', bundle=str(bundle), domain=None)
@@ -189,7 +191,7 @@ class LifecycleTests(BundleFixture):
              patch.object(deploy, 'prepare_release', return_value=candidate), patch.object(deploy, 'prepare_latex', return_value=deploy.CACHE), \
              patch.object(deploy, 'stopped') as stop, patch.object(deploy, 'snapshot', return_value=backup) as snapshot, \
              patch.object(deploy, 'manage', side_effect=manage), patch.object(deploy, 'service') as service, \
-             patch.object(deploy, 'write_units'), patch.object(deploy, 'wait_ready'), patch.object(deploy, 'run'):
+             patch.object(deploy, 'write_units'), patch.object(deploy, 'wait_ready'), patch.object(deploy, 'run'), patch.object(deploy, 'security_checks'):
             with self.assertRaisesRegex(DeploymentError, 'migration failure'): deploy.install_or_upgrade(args)
             self.assertEqual(deploy.read_json(deploy.PREFIX / 'installation.json'), self.installed)
             self.assertEqual(deploy.read_json(deploy.PREFIX / 'operation.json')['phase'], 'migrating')
@@ -198,6 +200,8 @@ class LifecycleTests(BundleFixture):
             deploy.install_or_upgrade(args)
             snapshot.assert_called_once()
             self.assertEqual(deploy.read_json(deploy.PREFIX / 'installation.json')['version'], '0.27.1')
+            self.assertEqual(deploy.read_json(deploy.PREFIX / 'installation.json')['port'], 8870)
+            self.assertEqual(deploy.read_json(deploy.PREFIX / 'installation.json')['proxy'], 'external')
             self.assertFalse((deploy.PREFIX / 'operation.json').exists())
             self.assertEqual(deploy.read_json(deploy.CONFIG / 'config.json')['PAPER_SECRET_KEY'], 'original-private-secret')
 
@@ -232,6 +236,16 @@ class LifecycleTests(BundleFixture):
         with patch.object(deploy, 'postgres') as database, patch.object(deploy, 'stopped') as stop:
             with self.assertRaisesRegex(DeploymentError, 'confirm-restore'): deploy.restore(args)
             database.assert_not_called(); stop.assert_not_called()
+
+    def test_restore_legacy_manager_refuses_new_network_before_changes(self):
+        with patch.object(deploy, 'as_user', side_effect=lambda *a, **k: k['stdout'].write(b'dump')):
+            backup = deploy.snapshot(self.installed)
+        record, _, _ = deploy.inspect_backup(backup)
+        deploy.atomic_json(deploy.PREFIX / 'installation.json', {**self.installed, 'port': 8770})
+        args = SimpleNamespace(backup=str(backup), confirm_restore=record['id'])
+        with patch.object(deploy, 'stopped') as stop, patch.object(deploy, 'preflight') as preflight:
+            with self.assertRaisesRegex(DeploymentError, 'predates configurable ports'): deploy.restore(args)
+            stop.assert_not_called(); preflight.assert_not_called()
 
     def test_runtime_archive_rejects_path_escape_and_symlinks(self):
         for name, kind in [('../escape', tarfile.REGTYPE), ('link', tarfile.SYMTYPE)]:

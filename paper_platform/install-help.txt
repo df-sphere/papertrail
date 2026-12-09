@@ -6,7 +6,7 @@ After cloning, run these two commands from the repository:
   ./install.sh
   ./run.sh
 
-Without options, setup asks for local/SSH or public HTTPS installation.
+Without options, setup asks for local/SSH or public HTTPS installation and port.
 It installs dependencies, builds the website, prepares the database and isolated
 LaTeX compiler, then prompts privately for the WEBSITE root password twice.
 There is no default password, demo account or sample paper. Choose at least
@@ -16,11 +16,15 @@ Existing root passwords, collaborators, papers and preferences are preserved.
 
 Options:
   --mode local             Bind to 127.0.0.1; access locally or through SSH.
-  --mode https             Dedicated public server with PostgreSQL and Caddy.
+  --mode https             Public HTTPS with PostgreSQL and a reverse proxy.
   --domain HOSTNAME        HTTPS hostname; prompted if omitted on first install.
-  --port NUMBER            Local port, 1024–65535 (default: 8766).
-  --no-system-packages     Check prerequisites without invoking apt or sudo to
-                           install packages. Missing prerequisites cause an error.
+  --port NUMBER            Application port, 1024–65535; prompted on first setup.
+                           Default: local 8766, HTTPS 8765. Retained on reinstall.
+  --proxy managed          Dedicated Caddy owns public ports 80/443 (default).
+  --proxy external         Existing HTTPS server routes to the application port.
+                           HTTPS asks which proxy to use when omitted.
+  --no-system-packages     Do not install packages via apt/dnf. Missing tools fail.
+                           HTTPS still uses sudo for database/service provisioning.
   --root-password-stdin    Local-only automation: read one password line from a
                            private pipe. Never pass a password as an argument.
   --repair                 Local-only: rebuild dependencies/compiler for the same
@@ -31,6 +35,7 @@ Examples:
   ./install.sh --mode local
   ./install.sh --mode local --port 8770
   ./install.sh --mode https --domain papers.example.org
+  ./install.sh --mode https --domain papers.example.org --port 8770 --proxy external
   ./install.sh --mode local --no-system-packages
 
 Requirements and downloads:
@@ -39,22 +44,32 @@ Requirements and downloads:
   to build; a private Node 22 is downloaded from nodejs.org if necessary and its
   published SHA-256 checksum is verified. Existing system Node is unchanged.
   Ubuntu 24.04 / Debian 12 / Debian 13 support automatic system dependencies via
-  apt and sudo. On other Linux/HPC systems, prerequisites must be available:
+  apt and sudo. RHEL 9 uses dnf, Python 3.11+, PostgreSQL 16 on a fresh database,
+  and official Caddy COPR packages for a managed proxy. Existing PostgreSQL 15–19
+  is retained; no database stream is automatically switched. On other Linux/HPC
+  systems, prerequisites must be available:
   Python with venv/pip, git, OpenSSH client, curl, tar, sha256sum, tmux,
   /usr/bin/bwrap and /usr/bin/prlimit. Required user namespaces must be permitted.
   An unsupported/missing prerequisite is reported; the sandbox is never disabled.
   Use a regular OS user. Setup invokes sudo only for system changes when needed.
 
 HTTPS mode:
-  Ubuntu 24.04 or Debian 12/13 with systemd, administrator access, a public DNS
+  Ubuntu 24.04, Debian 12/13 or RHEL 9 with systemd, administrator access, a public DNS
   hostname pointing here, and inbound ports 80/443. DNS/firewall setup is external.
-  Existing websites are not stopped or overwritten. Dedicated ports are required.
-  Caddy obtains/renews certificates. Installation performs readiness checks and
+  DNS A records select an IP, not a port. --port selects the loopback application
+  listener, not public HTTPS. If 443 is busy, select --proxy external and apply
+  /etc/papertrail/proxy-snippet.caddy or proxy-snippet.nginx to the existing proxy.
+  Existing websites are not stopped or overwritten; proxy ownership is retained
+  on upgrades. SELinux/firewall policy is preserved; consult DEPLOYMENT.md.
+  Managed Caddy obtains/renews certificates. Installation checks the backend and
   starts the service; ./run.sh offers email setup and ensures it is running.
   Production data lives in PostgreSQL and /var/lib/papertrail; configuration is
   private under /etc/papertrail; releases are under /opt/papertrail.
 
 Repeating / updating:
+  Change the port later: ./run.sh --set-port 8770. Data/passwords are preserved;
+  a running site restarts. Managed Caddy updates automatically; external proxies
+  and SSH tunnels must be updated to point to the new port. Public URL is unchanged.
   Repeat ./install.sh with the same version to verify it without resetting root.
   Stop the site before replacing local source: ./run.sh --stop. After obtaining
   compatible new source, run ./install.sh then ./run.sh. No git pull is automatic.

@@ -1,5 +1,18 @@
 # Application versions
 
+0.30.0 — 2026-12-08, RHEL9/ports implemented and packaged; not deployed.
+Native HTTPS accepts RHEL9 with system Python3.11+, fresh AppStream PostgreSQL16
+and official Caddy COPR; existing supported PostgreSQL/data and SELinux preserved.
+Installer prompts for application port/proxy ownership; run.sh --set-port updates
+local/native listeners with busy-port checks, retained data, rollback and resume.
+Managed Caddy follows the port; existing proxies receive Caddy/Nginx route snippets.
+Upgrades keep port/proxy; old restore-manager limitations guarded before mutation.
+167 checks pass,1PGskip; real isolated tmux port switch, frontend/schema/syntax and
+0.28/0.29 package compatibility verified.151-file native package; no schema change.
+RHEL privileged installation/systemd/SELinux/public TLS awaits destination testing.
+Existing0.29 client archives remain compatible through protocol1. Source checkpoint
+requested: Add RHEL installation and configurable application ports.
+
 0.29.0 — 2026-12-08, portable client implemented/packaged; live site not upgraded.
 Root client_agent.sh and platform tar distributions include private pinned Python/MCP,
 provider bootstrap, full help/README, persistent per-paper/chat native resume selection,

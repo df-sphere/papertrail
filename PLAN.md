@@ -1,5 +1,28 @@
 # Paper platform plan
 
+## 2026-12-08 — Native RHEL 9 HTTPS installation and configurable ports — 0.30.0 implemented/packaged
+
+Purpose: run the public HTTPS installer on the user's RHEL9.6 destination.
+
+- [x] Identify both OS allowlists and current Debian-specific provisioning.
+- [x] User approved native RHEL9 support and requested interactive port selection/change after install.
+- [x] Configure application port, managed/existing proxy mode and post-install port changes.
+- [x] Add dependency/service setup and RHEL-specific platform/security checks.
+- [x] Retain version-aware upgrades and existing Ubuntu/Debian behavior.
+- [x] Add tests, update installer help/deployment docs and validate available targets.
+- [x] Review and record requested source checkpoint: Add RHEL installation and configurable application ports.
+
+Implementation approved. Existing local/SSH mode is separate from public HTTPS;
+an existing listener on443 must route the hostname instead of being replaced.
+Source baseline8397422 / version0.29.0. No destination/root service changes authorized here.
+167 checks pass,1 PostgreSQL-only skip; real isolated tmux/HTTP port switching and
+rollback/resume/ownership coverage. Frontend/schema/syntax pass; no new migrations.
+151-file0.30 package verified compatible with0.28/0.29. Source checkpoint requested;
+no live upgrade or push.
+Destination-only validation remains: RHEL package repositories, systemd, enforcing
+SELinux and public certificate issuance. External proxies require applying the
+generated route; public port443 and DNS remain unchanged by --set-port.
+
 ## 2026-12-08 — Portable client-agent and release maintenance — 0.29.0 complete
 
 Purpose: distribute the dedicated worker with client_agent.sh, dependencies and help;

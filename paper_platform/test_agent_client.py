@@ -182,7 +182,8 @@ class ClientTests(unittest.TestCase):
             with self.assertRaises(ValueError): server_identity(self.api)
 
     def test_help_matches_checked_in_and_selection_flags_are_exclusive(self):
-        self.assertEqual(parser().format_help(),Path(__file__).with_name('client-help.txt').read_text())
+        # argparse wraps to the active terminal width; compare the help content.
+        self.assertEqual(parser().format_help().split(),Path(__file__).with_name('client-help.txt').read_text().split())
         with patch('sys.stderr'), self.assertRaises(SystemExit):
             parser().parse_args(['--agent','codex','--new-session','--session-id','id'])
 

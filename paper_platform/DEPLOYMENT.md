@@ -1,6 +1,6 @@
 # Install and update Papertrail
 
-## Two-command installation from a clone (0.28.0)
+## Two-command installation from a clone (0.30.0)
 
 Run as your regular operating-system user:
 
@@ -10,18 +10,19 @@ Run as your regular operating-system user:
 ```
 
 The installer offers local/SSH (loopback HTTP, SQLite, tmux) or managed public
-HTTPS (PostgreSQL, Caddy, systemd). It installs locked dependencies, builds the
+HTTPS (PostgreSQL, systemd, managed Caddy or an existing proxy). It asks for a
+local application port, installs locked dependencies, builds the
 frontend, configures the compiler/cache, migrates the database and privately asks
 for a website `root` password. It does not run the developer demo-seeding commands.
 Use `--mode local` or `--mode https --domain papers.example.org` to choose explicitly.
 Public HTTPS prerequisites are the same as those below: supported Linux, administrator
 access, a working public DNS name, available ports and permitted user namespaces.
-System prerequisites are installed via apt on Ubuntu/Debian; other Linux systems
-must provide the listed prerequisites. A compatible private Node is downloaded if
+System prerequisites are installed via apt on Ubuntu/Debian and dnf on RHEL 9;
+other Linux systems must provide the listed prerequisites. A compatible private Node is downloaded if
 needed. Existing websites, DNS and firewall rules are not changed.
 
 `./run.sh` starts the saved installation. It also accepts `--start`, `--stop`,
-`--restart`, `--status` and the older single-dash action aliases. Both scripts
+`--restart`, `--status`, `--set-port PORT` and the older single-dash action aliases. Both scripts
 work from another current directory when invoked by their path. `--help` needs
 no Python/Node dependencies and documents every flag, default and storage path.
 
@@ -54,9 +55,106 @@ clone for a separate installation and plan any SQLite-to-PostgreSQL transfer.
 The package-based instructions below remain available for build machines and
 administrators who want separate release building and server provisioning.
 
+## Ports and existing web servers
+
+The DNS A record points a hostname at an IPv4 address; it does not select a port.
+Normal `https://papertrail.stochastic-rnd.com` uses public port 443. The HTTPS
+server forwards that hostname to Papertrail's separate loopback HTTP listener.
+`--port` sets that **application listener**, not the public HTTPS port:
+
+```bash
+./install.sh --mode https --domain papertrail.stochastic-rnd.com --port 8770
+./run.sh
+```
+
+Interactive first installation asks for this port; defaults are 8765 for HTTPS,
+8766 for local/SSH. Ports 1024–65535 are accepted, provided the listener is free.
+If 8080 is occupied, choosing 8770 avoids that conflict. Reinstallation/upgrades
+keep the selected port and proxy mode. Older installation records default to
+managed Caddy on application port 8765.
+
+If public port 443 already serves another website, choose **existing web proxy**
+at setup or pass `--proxy external`. Papertrail installs only its application
+service and leaves that proxy untouched. It generates two alternatives:
+
+- `/etc/papertrail/proxy-snippet.caddy`: a site block to add/import in the existing
+  Caddy configuration. Retain the existing global configuration and other sites.
+- `/etc/papertrail/proxy-snippet.nginx`: a location block to add to an existing
+  TLS server block with `server_name papertrail.stochastic-rnd.com`, `listen 443 ssl`
+  and a valid certificate for that hostname. It does not provision certificates.
+
+Use the snippet matching your server; validate its complete configuration and
+reload that server. No Papertrail files should be served directly from disk:
+authenticated requests, PDFs, attachments and `/mcp` all go to the application.
+The snippets replace forwarded identity/scheme headers and allow streaming.
+This external-proxy mode expects the proxy on the same machine; remote load
+balancers need a separately configured trusted-proxy network.
+
+With `--proxy managed`, Caddy owns free ports 80/443 and obtains/renews the TLS
+certificate. The installer refuses occupied public ports instead of stopping
+their owner. See [Caddy HTTPS requirements](https://caddyserver.com/docs/automatic-https).
+Changing managed/external ownership after install requires a separately planned
+proxy migration; upgrades do not silently switch it.
+
+Change the application port at any time after installation:
+
+```bash
+./run.sh --set-port 8771
+# Equivalent for a native HTTPS installation without its source checkout:
+sudo papertrail set-port --port 8771
+```
+
+A running application restarts; a stopped one stays stopped. Data, accounts,
+passwords, repository state and public hostname remain unchanged. The managed
+Caddy configuration follows the new port automatically. For an external proxy,
+apply the regenerated snippet and reload it; until then its route points at the
+old port. Local/SSH users update their tunnel/direct URL; manually configured
+local email URLs are retained and can be changed with `--configure-email`.
+
+Occupied targets are rejected before stopping the site. Failed activation tries
+to restore the original listener and running state. Interrupted changes retain a
+private journal; retry the **same target port** to recover. Start/upgrade cannot
+bypass an unfinished change. Use `--status` and service logs if recovery fails.
+
+Public ports other than 443 are not configured by this installer. Using, for
+example, HTTPS 8443 requires configuring that listener, certificate and public
+URL separately, and users must include `:8443`. An HTTP redirect still needs a
+reachable web server on the original port. Routing the hostname through the
+existing 443 listener is the supported shared-server setup here.
+
+## RHEL 9 preparation
+
+RHEL 9.6 is supported by the source installer. Run as a regular OS user with sudo
+and access to enabled RHEL BaseOS/AppStream repositories. It installs Python 3.11
+and uses a compatible interpreter under `/usr/bin`, rather than the default
+Python 3.9 or an operator's writable Conda environment for privileged management.
+Very early/pinned RHEL 9 repositories must supply Python 3.11 and PostgreSQL 16;
+missing repository packages are reported rather than bypassed.
+
+A fresh database uses `dnf module install postgresql:16/server`, followed by
+`postgresql-setup --initdb` and the `postgresql` systemd service. Existing supported
+PostgreSQL 15–19 packages/data are retained. Unsupported streams, mismatched major
+versions or nonempty uninitialized data directories require separate administrator
+recovery; the installer never switches an existing stream or initializes over data.
+See [Red Hat's PostgreSQL instructions](https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/9/html/configuring_and_using_database_servers/using-postgresql_configuring-and-using-database-servers).
+
+Managed Caddy uses its [official COPR package instructions](https://caddyserver.com/docs/install#fedora-redhat-centos);
+external-proxy mode does not install or manage Caddy. SELinux mode/policy and
+firewalld rules are preserved. Allow incoming 80/443 in the appropriate firewall
+zone for public HTTPS; never expose the loopback application port or PostgreSQL.
+The official Caddy package supplies executable labels; see [Caddy SELinux guidance](https://caddyserver.com/docs/running#selinux-considerations).
+For a confined existing Nginx/Apache proxy, ask its administrator to permit its
+connection to the chosen loopback port under the site's SELinux policy. Inspect
+`journalctl -u papertrail -u papertrail-proxy` and SELinux audit denials for failures;
+do not disable SELinux or the LaTeX sandbox to bypass them.
+
+Installer tests mock privileged provisioning. Real systemd startup, enforcing
+SELinux, repository access and public certificate issuance still need validation
+on the destination; isolated launcher tests do not establish those results.
+
 ## Package-based deployment
 
-This package installs one dedicated website on **Ubuntu 24.04 or Debian 12/13,
+This package installs one website on **Ubuntu 24.04, Debian 12/13 or RHEL 9,
 Linux x86_64**, with administrator (`sudo`) access. It uses PostgreSQL, Caddy for
 HTTPS, and systemd to restart the application after reboot. The existing
 `./run.sh` SSH preview is separate; these commands never adopt its database.
@@ -75,7 +173,7 @@ On a build machine with Python 3.11–3.13 and Node 22.12+:
 ```
 
 This installs the locked frontend dependencies, builds the website and produces
-`paper_platform/.runtime/releases/papertrail-0.28.0.tar.gz`. It includes the
+`paper_platform/.runtime/releases/papertrail-0.30.0.tar.gz`. It includes the
 application, compiled frontend, installer, dependency lock, release manifest and
 checksums. It excludes runtime data, local credentials, `.git`, and Node modules.
 The output file is never silently overwritten. The destination needs no Node.
@@ -85,7 +183,7 @@ into a new empty directory; use only a package built from source you trust:
 
 ```bash
 mkdir papertrail-release
-tar -xzf papertrail-0.28.0.tar.gz -C papertrail-release
+tar -xzf papertrail-0.30.0.tar.gz -C papertrail-release
 ```
 
 Checksums detect corruption and conflicting releases; they are not publisher
@@ -98,7 +196,7 @@ Point a DNS name, for example `papers.example.org`, at the server. Permit inboun
 TCP ports 80 and 443, and your administrator SSH port. Do not expose port 8765 or
 PostgreSQL. The installer does not change firewall rules or DNS.
 
-Install prerequisites on the destination:
+For a package-only installation, install prerequisites on Ubuntu/Debian:
 
 ```bash
 sudo apt-get update
@@ -115,13 +213,15 @@ sudo systemctl disable --now caddy
 sudo systemctl enable --now postgresql
 ```
 
-Do not stop an existing website's proxy. This first installer requires dedicated
-ports; it refuses occupied ports and does not rewrite another website's Caddyfile.
-For shared hosting, arrange a separate server or integrate the generated proxy
-configuration manually with your operator.
+Do not stop an existing website's proxy. Use `--proxy external` and integrate the
+generated route with its operator as described above. For package-only RHEL setup,
+first install system Python with `sudo dnf install python3.11 python3.11-pip`, then
+run `sudo /usr/bin/python3.11 papertrail-release/deploy/platforms.py https`
+(add `--proxy external` for an existing proxy). The source `./install.sh` does this
+automatically. Use `/usr/bin/python3.11` in place of `python3` below on RHEL.
 
 Required versions are declared in `release.json`: Python 3.11–3.13 and PostgreSQL
-15–19 for 0.27.0. PostgreSQL major upgrades and OS upgrades are separate operations;
+15–19 for 0.30.0. PostgreSQL major upgrades and OS upgrades are separate operations;
 the application updater never upgrades the database server itself. Local PostgreSQL
 uses its Unix socket and peer authentication: only the matching service account
 can authenticate as the application's non-superuser database role.
@@ -133,9 +233,9 @@ installation or backups. An external database needs a separately managed setup.
 
 ```bash
 sudo python3 papertrail-release/deploy/manage.py plan \
-  --bundle papertrail-0.28.0.tar.gz
+  --bundle papertrail-0.30.0.tar.gz
 sudo python3 papertrail-release/deploy/manage.py install \
-  --bundle papertrail-0.28.0.tar.gz --domain papers.example.org
+  --bundle papertrail-0.30.0.tar.gz --domain papers.example.org --port 8770
 sudo papertrail check --public
 ```
 
@@ -260,6 +360,11 @@ sudo papertrail check --public
 Restore replaces the database and paper state with the snapshot, including users,
 password hashes, permissions and comments. Later changes disappear from the active
 state. A pre-restore snapshot and the previous runtime directory are retained.
+Restores keep the destination's current application port/proxy mode. Backups older
+than 0.30 contain managers that only support managed Caddy/application port 8765;
+reset to that configuration before restoring such a backup, or restore on a separate
+legacy-compatible installation. An external-proxy installation must use the latter
+path. Unsupported network combinations are refused before stopping or changing data.
 Code and data are restored together. A failed/incomplete-state snapshot is marked
 for manual diagnosis and cannot be mistaken for a completed recovery point.
 
@@ -298,6 +403,17 @@ Do not run production setup on the PACE login host to test it. Repository tests 
 temporary runtimes, local test databases and simulated service commands. A real
 machine must pass `papertrail check --public` after installation; certificate issuance,
 firewall/DNS and host security policy are specific to that machine.
+
+### Validation performed for 0.30.0
+
+90 installer/runtime checks pass, including a real isolated tmux/HTTP port switch,
+busy-port preservation, stopped-state retention, failure recovery, cross-host
+guards, supported OS selection, RHEL package commands, interrupted upgrades and
+legacy restore guards. Privileged provisioning/services are mocked. 37 security/
+account cases complete with one PostgreSQL-only skip; 41 MCP/client checks pass.
+The frontend build, API schema export and unchanged database migrations are verified.
+Existing 0.28/0.29 release packages are checked for migration/upgrade compatibility.
+No public site, host package, firewall or live service is changed by these tests.
 
 ### Validation performed for 0.27.0
 

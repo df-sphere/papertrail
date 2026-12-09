@@ -1,4 +1,28 @@
-CURRENT — 2026-12-08: Portable client0.29.0 COMPLETE; source checkpoint requested, not deployed.
+CURRENT — 2026-12-08: RHEL9 and configurable ports0.30.0 IMPLEMENTED/PACKAGED, not deployed.
+User approved RHEL support and requested install port prompt plus later port changes.
+./install.sh --port PORT --proxy managed|external; interactive setup prompts.
+./run.sh --set-port PORT; native equivalent sudo papertrail set-port --port PORT.
+Busy-port check precedes stop; restart only if active; rollback/journals retained on
+failure; root-owned network metadata authoritative for source wrapper. Managed Caddy
+updated automatically; external HTTPS proxy requires applying regenerated snippets.
+DNS/443 unchanged. RHEL uses system Python3.11+, AppStream PG16 on fresh install,
+official Caddy COPR; existing DB streams/SELinux/firewall not replaced or disabled.
+167 checks pass,1PGskip. Real isolated tmux/HTTP fixture confirms running/stopped/
+occupied-port behavior and preserved test records. Root provisioning mocked; cannot
+claim actual RHEL systemd/enforcingSELinux/publicTLS until destination amrnd testing.
+Frontend/schema/syntax and old0.28/0.29 manifest/migration compatibility pass.
+Native151-file package .runtime/releases/papertrail-0.30.0.tar.gz, release
+7b595ed5fce93bee6adcc5dbb6c94307115a42f3f08f993719418cd6c2c9ac65.
+Evidence paper_platform/test-results/installer-*. Existing0.29 client archives kept;
+protocol1 unchanged. No live restart, package installation, credential read, commit or
+push during implementation. User subsequently requested source checkpoint:
+Add RHEL installation and configurable application ports. No deployment/push requested.
+Preserve user AGENTS.md, pending_paper.txt, run-meeting.sh and credential scripts.
+Never read/run token.sh,zagent.sh,ztoken.sh. Current hostgnr-1; live historygnr-2:8766.
+Default exec sandbox failed to create processes; explicit /bin/bash + approved
+escalated execution worked for isolated tests. No global/system changes performed.
+
+HISTORY — 2026-12-08: Portable client0.29.0 COMPLETE; source checkpoint8397422, not deployed.
 Approved Linux/macOS scope fulfilled: root client_agent.sh + tar bundles/private
 Python3.13.18/offline wheels/provider pins, full help, stable startup resume, explicit
 --new-session/--session-id/--chat-id and private origin/agent/provider/cwd binding.
